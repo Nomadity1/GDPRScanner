@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GDPRScanner.Application\GDPRScanner.Application.csproj" />
+    <ProjectReference Include="..\GDPRScanner.Domain\GDPRScanner.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Browser\" />
+    <Folder Include="Http\" />
+    <Folder Include="Configuration\" />
+    <Folder Include="Security\" />
+    <Folder Include="PrivacyPolicy\" />
+    <Folder Include="Scanning\" />
+  </ItemGroup>
+
+</Project>

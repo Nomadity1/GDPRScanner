@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="GDPRScanner.Api/GDPRScanner.Api.csproj" />
+  <Project Path="GDPRScanner.Application/GDPRScanner.Application.csproj" />
+  <Project Path="GDPRScanner.Domain/GDPRScanner.Domain.csproj" />
+  <Project Path="GDPRScanner.Infrastructure/GDPRScanner.Infrastructure.csproj" />
+  <Project Path="GDPRScanner.Shared/GDPRScanner.Shared.csproj" />
+</Solution>

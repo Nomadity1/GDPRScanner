@@ -11,8 +11,8 @@ public class ScanWorker : BackgroundService
 {
     private readonly IScanQueue _scanQueue;
     private readonly IScanStateStore _scanStateStore;
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<ScanWorker> _logger;
+    private readonly IServiceScopeFactory _scopeFactory; // Built in function from Microsoft.Extensions.DependencyInjection
+    private readonly ILogger<ScanWorker> _logger; // Built in function from Microsoft.Extensions.Logging
 
     public ScanWorker(
         IScanQueue scanQueue,

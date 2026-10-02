@@ -13,4 +13,8 @@
     <Folder Include="ValueObjects\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\GDPRScanner.Shared\GDPRScanner.Shared.csproj" />
+  </ItemGroup>
+
 </Project>

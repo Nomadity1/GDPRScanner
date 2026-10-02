@@ -1,5 +1,4 @@
-﻿using GDPRScanner.Domain.Models;
-
+﻿using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Application.Abstractions
 {

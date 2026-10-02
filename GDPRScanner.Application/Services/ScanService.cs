@@ -1,24 +1,34 @@
-﻿using GDPRScanner.Domain.Models;
+﻿using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
 using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 
 namespace GDPRScanner.Application.Services
 {
-    // Service responsible for handling scan operations
+    // ScanService orchestrates the scans through four main tasks:
+    // 1. Receive and validate URL 
+    // 2. Create scan runtime context 
+    // 3. Perform scan - later through different contexts
+    //      (e.g. policy-context) and separated services
+    //      (e.g. policy-service)
+    // 4. Update scan state and return result
     public class ScanService
     {
-        private readonly IWebsiteScanner _websiteScanner;
-        private readonly IScanStateStore _scanStateStore;
-        public ScanService(IWebsiteScanner websiteScanner, IScanStateStore scanStateStore)
+        // Injecting interfaces for website scanning and scan state storage
+        private readonly IScanStateStore _scanStateStore; // Stores the state of scans
+        private readonly IScanQueue _scanQueue; // Manages the queue of scans
+        public ScanService(IScanStateStore scanStateStore, IScanQueue scanQueue)
         {
-            _websiteScanner = websiteScanner;
             _scanStateStore = scanStateStore;
+            _scanQueue = scanQueue;
         }
 
-        public async Task<ScanResult> ScanAsync(string url)
+        // 1. Receive and validate URL
+        public async Task<ScanResult> StartScanAsync(string url, CancellationToken cancellationToken = default) // Här ska det nog inte vara ScanResult utan ScanTarget - alltså "modellen" för URL
         {
-            // Validate the URL
+            // Cancel if the operation is cancelled
+            cancellationToken.ThrowIfCancellationRequested();
+
             // Check if the URL is null or empty
             if (string.IsNullOrWhiteSpace(url))
                 throw new ArgumentException("URL is required.", nameof(url));
@@ -32,40 +42,52 @@ namespace GDPRScanner.Application.Services
                 throw new ArgumentException("Only HTTP or HTTPS URLs are allowed.", nameof(url));
 
 
-            // Create ScanId 
+            // Create unique ScanId 
             var scanId = Guid.NewGuid();
-            
+
             // Create initial state
             var state = new ScanState
             {
                 Id = scanId,
-                Url = url.ToString(),
+                Url = url,
                 Status = ScanStatus.Queued,
-                StartedAtUtc = DateTime.UtcNow
+                CreatedAtUtc = DateTime.UtcNow
             };
 
             // Store state in memory
-            _scanStateStore.Add(state); 
+            _scanStateStore.Add(state);
 
-            // Start scan
-            state.Status = ScanStatus.Running; 
+            var job = new ScanJob(scanId, state.Url);
 
             try
-            {                 // Perform the scan using the injected scanner
-                await _websiteScanner.ScanAsync(url);
-                state.Status = ScanStatus.Completed;
-            }
-            catch (Exception ex)
             {
-                state.Status = ScanStatus.Failed;
-                state.ErrorMessage = ex.Message;
+                // Wait for the queue to accept the job
+                // We are NOT waiting for the scan to complete
+                await _scanQueue.EnqueueAsync(job, cancellationToken);
             }
-            // Return results
+            catch (Exception)
+            {
+                // The queuing failed or was cancelled
+                // The job should therefore not remain as Queued
+                state.Status = ScanStatus.Failed;
+                state.ErrorMessage = "The scan could not be queued.";
+
+                _scanStateStore.Update(state);
+
+                // Propagate the error to the API's error handling
+                // Do not return a successful start receipt
+                throw;
+            }
+
+            // Return a start receipt
+            // Queued indicates that the job was accepted into the queue
+            // The worker may have already started when the frontend receives the response
             return new ScanResult
             {
                 ScanId = scanId,
-                Status = state.Status,
-                ErrorMessage = state.ErrorMessage
+                Url = state.Url,
+                Status = ScanStatus.Queued,
+                ErrorMessage = string.Empty
             };
         }
     }

@@ -5,9 +5,9 @@ import "./App.css";
 function App() {
   return (
     <>
-      <section id="center">
+      <section id="center" className="main-section">
         {/* Navbar to be developed */}
-        <div className="main">
+        <div className="section-content">
           <h1>Welcome to the GDPR Scanner</h1>
           <p>
             This is a tool for you to conduct a preliminary test of GDPR

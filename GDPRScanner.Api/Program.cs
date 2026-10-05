@@ -32,10 +32,18 @@ builder.Services.AddScoped<ScanService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Configure API documentation tools for local development.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    // Display Swagger UI using the generated OpenAPI document.
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint(
+            "/openapi/v1.json",
+            "GDPR Scanner API");
+    });
 }
 
 app.UseHttpsRedirection();

@@ -33,9 +33,9 @@ public class ScanController : ControllerBase
 
         // A valid ID does not necessarily belong to an existing scan.
         if (result is null)
-        {
+    {
             return NotFound(new
-            {
+        {
                 message = "Scan not found."
             });
         }

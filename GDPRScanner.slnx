@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="GDPRScanner.Api.Tests/GDPRScanner.Api.Tests.csproj" Id="27f34148-2e84-47ab-b840-51ceb022c9a8" />
   <Project Path="GDPRScanner.Api/GDPRScanner.Api.csproj" />
   <Project Path="GDPRScanner.Application/GDPRScanner.Application.csproj" />
   <Project Path="GDPRScanner.Domain/GDPRScanner.Domain.csproj" />

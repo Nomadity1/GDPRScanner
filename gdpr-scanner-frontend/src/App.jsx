@@ -1,42 +1,23 @@
 import ScanPage from "./pages/ScanPage";
-
 import "./App.css";
 
 function App() {
   return (
     <>
-      <section id="center" className="main-section">
-        {/* Navbar to be developed */}
-        <div className="section-content">
-          <h1>Welcome to the GDPR Scanner</h1>
-          <p>
-            This is a tool for you to conduct a preliminary test of GDPR
-            compliance for your website.
-          </p>
-          <p>
-            Ensure your website is publicly accessible for the scan to work
-            correctly.
-          </p>
-          <p>
-            The scan results will help you identify potential GDPR compliance
-            issues on your website.
-          </p>
-          <p>
-            Note that this tool provides a preliminary assessment and may not
-            cover all aspects of GDPR compliance.
-          </p>
-          <p>Note that no data will be saved between scans.</p>
-          <p>
-            Please enter the URL of your website below to push the button to
-            begin the scan.
-          </p>
-          <ScanPage />
-        </div>
-      </section>
-      {/* Closing the main section */}
-
-      {/* <div className="ticks"></div> */}
-      {/* <section id="spacer"></section> */}
+      <div className="app-splash">
+        <section className="app-page-header">
+          {/* Navbar/Header to be developed */}
+        </section>
+        <section className="app-page-main">
+          <div className="app-page__import-scan-page">
+            {/* Scan page component */}
+            <ScanPage />
+          </div>
+        </section>
+        <section className="app-page-footer">
+          {/* Footer to be developed */}
+        </section>
+      </div>
     </>
   );
 }

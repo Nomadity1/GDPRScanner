@@ -1,7 +1,7 @@
 // Service for interacting with the GDPR scan API
 // - provides a function to start a scan for a given URL
 
-export default async function startScan(url) {
+export async function startScan(url) {
   // CHANGE TO THIS LATER:
   // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 

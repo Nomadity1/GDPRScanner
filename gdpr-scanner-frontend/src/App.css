@@ -1,24 +1,31 @@
 /* Mobile first styles */
-.main-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 0 auto;
-  background: red;
-  box-sizing: border-box;
-
-  .section-content {
-    font-family:
-      Arial,
-      Helvetica Neue,
-      sans-serif;
-    font-size: 16px;
-    color: #000;
-    margin: 0 auto;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
+/* Root variables */
+:root {
+  --bg-dark: #000059; /* Dark background color */
+  --bg-light: #eeeefd; /* Light background color */
+  --text-dark: #000059; /* Dark text color */
+  --text-light: #eeeefd; /* Light text color */
+  --border-color: #000059; /* Border color */
+  --input-bg: #ffffff; /* Input background color */
+  --input-border: 1px solid var(--border-color); /* Input border style */
+  --button-bg: #000059; /* Button background color */
+  --button-text: #eeeefd; /* Button text color */
+  --button-border: 1px solid var(--border-color); /* Button border style */
 }
+/* Root background */
+:root {
+  background: var(--bg-dark);
+}
+/* Splash screen styles */
+.app-splash {
+  background: var(--bg-dark);
+  color: var(--text-light);
+  min-height: 100vh;
+}
+
+.app-page-header,
+.app-page-main,
+.app-page-footer {
+  padding: 16px;
+}
+/* No responsive styles defined yet */

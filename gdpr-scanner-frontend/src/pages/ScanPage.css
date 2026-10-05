@@ -1,0 +1,41 @@
+/* Scan page content */
+.scan-page-content {
+  background: var(--bg-light);
+  font-family: Arial, "Helvetica Neue", sans-serif;
+  font-size: 16px;
+  color: var(--text-dark);
+  padding: 24px;
+  margin: 0 auto;
+}
+.scan-page-intro {
+  margin-bottom: 12px;
+  margin-left: 12px;
+  margin-right: 12px;
+}
+.scan-page-assist {
+  font-size: 14px; /* Slightly smaller font for assistive text */
+  margin-bottom: 12px;
+}
+
+/* Responsive styles */
+/* Pad devices */
+@media (max-width: 768px) {
+  .scan-page-main {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+/* Small desktop */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .scan-page-main {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+/* Large desktop */
+@media (min-width: 1025px) {
+  .scan-page-main {
+    flex-direction: column;
+    text-align: center;
+  }
+}

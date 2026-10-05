@@ -8,10 +8,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\GDPRScanner.Application\GDPRScanner.Application.csproj" />
+    <ProjectReference Include="..\GDPRScanner.Infrastructure\GDPRScanner.Infrastructure.csproj" />
     <ProjectReference Include="..\GDPRScanner.Shared\GDPRScanner.Shared.csproj" />
   </ItemGroup>
 

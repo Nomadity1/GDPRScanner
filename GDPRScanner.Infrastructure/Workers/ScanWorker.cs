@@ -26,63 +26,64 @@ public class ScanWorker : BackgroundService
         _logger = logger;
     }
 
+    // Task to execute the worker
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
         try
         {
-            // Fortsätt hämta jobb tills applikationen stängs av.
+            // Continue until cancelled 
             while (!stoppingToken.IsCancellationRequested)
             {
-                // Väntar asynkront om kön är tom.
+                // Wait if the queue is empty
                 var job = await _scanQueue.DequeueAsync(stoppingToken);
 
-                // Hämta tillståndet som ScanService tidigare sparade.
+                // Get state that ScanService previously saved
                 var state = _scanStateStore.Get(job.ScanId);
 
+                // State fallback
                 if (state is null)
                 {
                     _logger.LogWarning(
                         "Scan state was not found for {ScanId}.",
                         job.ScanId);
 
-                    // Hoppa över jobbet och hämta nästa.
+                    // Go to next
                     continue;
                 }
 
-                // Skanningen börjar nu.
+                // Scanning starts here 
                 state.Status = ScanStatus.Running;
                 state.ErrorMessage = null;
                 _scanStateStore.Update(state);
 
-                // Avbryt vid antingen:
-                // - avstängning av applikationen
-                // - uppnådd tidsgräns för jobbet.
+                // Cancel if application is shutdown
+                // Cancel if job time limit is reached
                 using var timeoutCts =
                     CancellationTokenSource.CreateLinkedTokenSource(
                         stoppingToken);
 
-                // Exempelgräns för första prototypen.
+                // Example limit for the first prototype (60 seconds)
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(60));
 
                 try
                 {
-                    // Skapa ett eget scope för detta jobb.
-                    // Det gör att scannern kan registreras som scoped.
+                    // Create a separate scope (= lifetime) for this job
                     await using var scope =
                         _scopeFactory.CreateAsyncScope();
 
+                    // Get the scanner service from the scope
                     var scanner = scope.ServiceProvider
                         .GetRequiredService<IWebsiteScanner>();
 
-                    // Vänta tills detta jobb är färdigt.
-                    // Först därefter hämtas nästa jobb från kön.
+                    // Wait until the scan is done
+                    // ...then get next job to scan
                     await scanner.ScanAsync(
                         job.Url,
                         timeoutCts.Token);
 
-                    // Markera inte jobbet som lyckat om avbrytning
-                    // redan begärts när scannern returnerar.
+                    // Do not mark the job as successful if cancellation
+                    // has already been requested when the scanner returns
                     timeoutCts.Token.ThrowIfCancellationRequested();
 
                     state.Status = ScanStatus.Completed;
@@ -90,7 +91,7 @@ public class ScanWorker : BackgroundService
                 catch (OperationCanceledException)
                     when (stoppingToken.IsCancellationRequested)
                 {
-                    // Applikationen håller på att stängas av.
+                    // The application is about to turn off
                     state.Status = ScanStatus.Failed;
                     state.ErrorMessage =
                         "The scan was interrupted because the service stopped.";
@@ -98,19 +99,19 @@ public class ScanWorker : BackgroundService
                 catch (OperationCanceledException)
                     when (timeoutCts.IsCancellationRequested)
                 {
-                    // Skanningen överskred tidsgränsen.
+                    // Scan exceeded time limit
                     state.Status = ScanStatus.Failed;
                     state.ErrorMessage =
                         "The scan exceeded the time limit.";
                 }
                 catch (Exception ex)
                 {
-                    // Ett fel i en skanning ska inte stoppa nästa jobb.
+                    // An error cannot start next job
                     state.Status = ScanStatus.Failed;
                     state.ErrorMessage =
                         "The scan could not be completed.";
 
-                    // Tekniska detaljer loggas, inte skickas till användaren.
+                    // Logging technical details - will not be passed on to user
                     _logger.LogError(
                         ex,
                         "Scan {ScanId} failed.",
@@ -118,7 +119,7 @@ public class ScanWorker : BackgroundService
                 }
                 finally
                 {
-                    // Spara slutstatus oavsett hur skanningen avslutades.
+                    // Save final status irrespective of how/why scanning was ended
                     _scanStateStore.Update(state);
                 }
             }
@@ -126,7 +127,7 @@ public class ScanWorker : BackgroundService
         catch (OperationCanceledException)
             when (stoppingToken.IsCancellationRequested)
         {
-            // Normal avstängning när workern väntar på nästa jobb.
+            // Normal closure when the worker is waiting for next job
         }
     }
 }

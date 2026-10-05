@@ -4,27 +4,15 @@
 export async function startScan(url) {
   // CHANGE TO THIS LATER:
   // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
-  // export async function startScan(url) {
-  // const response = await fetch(
-  //     `${API_BASE_URL}/api/scans`,
-  //     {
-  //         method: "POST",
-  //         headers: {
-  //             "Content-Type": "application/json"
-  //         },
-  //         body: JSON.stringify({
-  //             url: url
-  //         })
-  //     }
-  // );
-
-  const response = await fetch("/api/scan", {
+  const API_BASE_URL = "https://localhost:7059/api";
+  const response = await fetch(`${API_BASE_URL}/scans`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({
+      url: url,
+    }),
   });
 
   if (!response.ok) {

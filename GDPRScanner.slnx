@@ -3,6 +3,7 @@
   <Project Path="GDPRScanner.Api/GDPRScanner.Api.csproj" />
   <Project Path="GDPRScanner.Application/GDPRScanner.Application.csproj" />
   <Project Path="GDPRScanner.Domain/GDPRScanner.Domain.csproj" />
+  <Project Path="GDPRScanner.Infrastructure.Tests/GDPRScanner.Infrastructure.Tests.csproj" Id="46270d62-e156-4f4e-9c16-abad7c3dab8f" />
   <Project Path="GDPRScanner.Infrastructure/GDPRScanner.Infrastructure.csproj" />
   <Project Path="GDPRScanner.Shared/GDPRScanner.Shared.csproj" />
 </Solution>

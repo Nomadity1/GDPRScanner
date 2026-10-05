@@ -1,6 +1,8 @@
 using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage;
+using GDPRScanner.Application.Services;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,8 +16,19 @@ builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 
 // ===== API configuration =====
 
-builder.Services.AddControllers();
+// Serialize enum values as names, such as "Queued" and "Running".
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter());
+    });
+
 builder.Services.AddOpenApi();
+
+// Register the application service for each HTTP request.
+builder.Services.AddScoped<ScanService>();
+
 
 var app = builder.Build();
 

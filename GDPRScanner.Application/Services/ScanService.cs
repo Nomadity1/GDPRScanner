@@ -90,5 +90,28 @@ namespace GDPRScanner.Application.Services
                 ErrorMessage = string.Empty
             };
         }
+
+        // 2.  Retrieve the current status of an existing scan
+        public ScanResult? GetScanStatus(Guid scanId)
+        {
+            // Find the scan in the shared in-memory store.
+            var state = _scanStateStore.Get(scanId);
+
+            // Return null when the scan does not exist.
+            // The API will translate this into a 404 response.
+            if (state is null)
+            {
+                return null;
+            }
+
+            // Return a snapshot of the scan's current status.
+            return new ScanResult
+            {
+                ScanId = state.Id,
+                Url = state.Url,
+                Status = state.Status,
+                ErrorMessage = state.ErrorMessage ?? string.Empty
+            };
+        }
     }
 }

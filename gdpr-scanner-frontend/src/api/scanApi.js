@@ -23,3 +23,20 @@ export async function startScan(url) {
 
   return await response.json();
 }
+
+// Fetch the current status for an existing scan.
+export async function getScanStatus(scanId) {
+  const API_BASE_URL = "https://localhost:7059/api";
+
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${scanId}/status`,
+  );
+
+  if (!response.ok) {
+    const message = await response.text();
+
+    throw new Error(message || "Could not fetch scan status.");
+  }
+
+  return await response.json();
+}

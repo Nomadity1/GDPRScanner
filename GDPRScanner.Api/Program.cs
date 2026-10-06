@@ -1,6 +1,7 @@
 using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage;
+using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Application.Services;
 using System.Text.Json.Serialization;
 using GDPRScanner.Api.Hubs;
@@ -55,6 +56,9 @@ builder.Services.AddSignalR()
 builder.Services.AddSingleton<
     IScanStatusNotifier,
     SignalRScanStatusNotifier>();
+
+// Start the background worker that processes queued scans.
+builder.Services.AddHostedService<ScanWorker>();
 
 var app = builder.Build();
 

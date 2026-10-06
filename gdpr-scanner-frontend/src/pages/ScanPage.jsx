@@ -6,6 +6,7 @@ import { useState } from "react";
 import ScanForm from "../components/ScanForm";
 import { startScan } from "../api/scanApi";
 import "./ScanPage.css";
+import ScanStatus from "../components/ScanStatus";
 
 export default function ScanPage() {
   const [url, setUrl] = useState("");
@@ -66,7 +67,6 @@ export default function ScanPage() {
           <p className="scan-page-intro">
             Enter the website address and start the scan.
           </p>
-
           <div className="scan-page-main__scan-pageform">
             {/* Scan form component */}
             <ScanForm
@@ -85,6 +85,9 @@ export default function ScanPage() {
               </div>
             )}
           </div>
+
+          {/* Display the live scan status. */}
+          {scanId && <ScanStatus scanId={scanId} />}
 
           <p className="scan-page-assist">
             Ensure your website is publicly accessible for the scan to work

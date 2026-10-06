@@ -1,0 +1,304 @@
+import { act, render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import ScanStatus from "./ScanStatus";
+import { getScanStatus } from "../api/scanApi";
+import { createScanHubConnection } from "../api/signalRClient";
+
+// Replace network dependencies with controlled test doubles.
+vi.mock("../api/scanApi");
+vi.mock("../api/signalRClient");
+
+let connection;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+
+  // Simulate a successful connection without contacting the API.
+  connection = {
+    on: vi.fn(),
+    off: vi.fn(),
+    onreconnecting: vi.fn(),
+    onreconnected: vi.fn(),
+    onclose: vi.fn(),
+    start: vi.fn().mockResolvedValue(undefined),
+    stop: vi.fn().mockResolvedValue(undefined),
+    invoke: vi.fn().mockResolvedValue(undefined),
+  };
+
+  createScanHubConnection.mockReturnValue(connection);
+});
+
+test("shows a scan that completed before subscription", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+
+  // The scan is already completed when the GET request returns.
+  getScanStatus.mockResolvedValue({
+    scanId,
+    status: "Completed",
+    errorMessage: null,
+  });
+
+  render(<ScanStatus scanId={scanId} />);
+
+  // No SignalR event is sent: the displayed status must come from GET.
+  expect(await screen.findByText("Scan completed.")).toBeInTheDocument();
+
+  expect(connection.invoke).toHaveBeenCalledWith("SubscribeToScan", scanId);
+  expect(getScanStatus).toHaveBeenCalledWith(scanId);
+});
+
+test("resubscribes and refreshes status after reconnection", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+
+  // Return Running initially and Completed after reconnection.
+  getScanStatus
+    .mockResolvedValueOnce({
+      scanId,
+      status: "Running",
+      errorMessage: null,
+    })
+    .mockResolvedValueOnce({
+      scanId,
+      status: "Completed",
+      errorMessage: null,
+    });
+
+  render(<ScanStatus scanId={scanId} />);
+
+  expect(await screen.findByText("Scanning...")).toBeInTheDocument();
+
+  // Retrieve the callbacks registered by the component.
+  const handleReconnecting = connection.onreconnecting.mock.calls[0][0];
+  const handleReconnected = connection.onreconnected.mock.calls[0][0];
+
+  act(() => {
+    handleReconnecting();
+  });
+
+  expect(screen.getByText("Live updates: Reconnecting...")).toBeInTheDocument();
+
+  // Simulate SignalR successfully reconnecting.
+  await act(async () => {
+    handleReconnected();
+  });
+
+  expect(await screen.findByText("Scan completed.")).toBeInTheDocument();
+
+  expect(connection.invoke).toHaveBeenCalledTimes(2);
+  expect(connection.invoke).toHaveBeenLastCalledWith("SubscribeToScan", scanId);
+  expect(getScanStatus).toHaveBeenCalledTimes(2);
+  expect(getScanStatus).toHaveBeenLastCalledWith(scanId);
+
+  expect(
+    screen.queryByText("Live updates: Reconnecting..."),
+  ).not.toBeInTheDocument();
+});
+
+test("does not overwrite a live update with an older GET response", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+  let resolveStatus;
+
+  // Keep the GET request pending until the test resolves it.
+  getScanStatus.mockReturnValue(
+    new Promise((resolve) => {
+      resolveStatus = resolve;
+    }),
+  );
+
+  render(<ScanStatus scanId={scanId} />);
+
+  // Wait until subscription is complete and GET has started.
+  await vi.waitFor(() => {
+    expect(getScanStatus).toHaveBeenCalledWith(scanId);
+  });
+
+  const handleStatusChanged = connection.on.mock.calls.find(
+    ([eventName]) => eventName === "ScanStatusChanged",
+  )[1];
+
+  // Receive a newer status through SignalR while GET is still pending.
+  act(() => {
+    handleStatusChanged({
+      scanId,
+      status: "Completed",
+      errorMessage: null,
+    });
+  });
+
+  expect(screen.getByText("Scan completed.")).toBeInTheDocument();
+
+  // The delayed GET response contains an older status.
+  await act(async () => {
+    resolveStatus({
+      scanId,
+      status: "Running",
+      errorMessage: null,
+    });
+  });
+
+  // The newer status must remain visible.
+  expect(screen.getByText("Scan completed.")).toBeInTheDocument();
+  expect(screen.queryByText("Scanning...")).not.toBeInTheDocument();
+});
+
+test("removes the status handler and stops the connection on unmount", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+
+  getScanStatus.mockResolvedValue({
+    scanId,
+    status: "Running",
+    errorMessage: null,
+  });
+
+  const { unmount } = render(<ScanStatus scanId={scanId} />);
+
+  expect(await screen.findByText("Scanning...")).toBeInTheDocument();
+
+  // Find the exact handler registered by the component.
+  const handleStatusChanged = connection.on.mock.calls.find(
+    ([eventName]) => eventName === "ScanStatusChanged",
+  )[1];
+
+  // Simulate leaving the page.
+  unmount();
+
+  // Remove the same handler and close this component's connection.
+  expect(connection.off).toHaveBeenCalledWith(
+    "ScanStatusChanged",
+    handleStatusChanged,
+  );
+  expect(connection.stop).toHaveBeenCalledTimes(1);
+});
+
+test("switches subscriptions and ignores updates from the previous scan", async () => {
+  const firstId = "11111111-1111-1111-1111-111111111111";
+  const secondId = "22222222-2222-2222-2222-222222222222";
+  const firstConnection = connection;
+
+  // Give the second scan its own connection.
+  const secondConnection = {
+    on: vi.fn(),
+    off: vi.fn(),
+    onreconnecting: vi.fn(),
+    onreconnected: vi.fn(),
+    onclose: vi.fn(),
+    start: vi.fn().mockResolvedValue(undefined),
+    stop: vi.fn().mockResolvedValue(undefined),
+    invoke: vi.fn().mockResolvedValue(undefined),
+  };
+
+  createScanHubConnection
+    .mockReturnValueOnce(firstConnection)
+    .mockReturnValueOnce(secondConnection);
+
+  getScanStatus.mockImplementation(async (scanId) => ({
+    scanId,
+    status: scanId === firstId ? "Running" : "Queued",
+    errorMessage: null,
+  }));
+
+  const { rerender } = render(<ScanStatus scanId={firstId} />);
+
+  expect(await screen.findByText("Scanning...")).toBeInTheDocument();
+
+  const oldHandler = firstConnection.on.mock.calls.find(
+    ([eventName]) => eventName === "ScanStatusChanged",
+  )[1];
+
+  // Simulate the user starting another scan.
+  rerender(<ScanStatus scanId={secondId} />);
+
+  expect(
+    await screen.findByText("Waiting for the scan to start..."),
+  ).toBeInTheDocument();
+
+  expect(firstConnection.off).toHaveBeenCalledWith(
+    "ScanStatusChanged",
+    oldHandler,
+  );
+  expect(firstConnection.stop).toHaveBeenCalledTimes(1);
+  expect(secondConnection.invoke).toHaveBeenCalledWith(
+    "SubscribeToScan",
+    secondId,
+  );
+
+  // Simulate a late callback from the previous scan.
+  act(() => {
+    oldHandler({
+      scanId: firstId,
+      status: "Completed",
+      errorMessage: null,
+    });
+  });
+
+  expect(
+    screen.getByText("Waiting for the scan to start..."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Scan completed.")).not.toBeInTheDocument();
+});
+
+test("shows a readable error when the scan has failed", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+
+  getScanStatus.mockResolvedValue({
+    scanId,
+    status: "Failed",
+    errorMessage: "The scan exceeded the time limit.",
+  });
+
+  render(<ScanStatus scanId={scanId} />);
+
+  // Show the scan error to the user.
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The scan exceeded the time limit.",
+  );
+
+  expect(screen.queryByText("Scan completed.")).not.toBeInTheDocument();
+});
+
+test("shows an error when the initial connection fails", async () => {
+  // Simulate a failed connection attempt.
+  connection.start.mockRejectedValue(
+    new Error("Could not connect to scan updates."),
+  );
+
+  render(<ScanStatus scanId="11111111-1111-1111-1111-111111111111" />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not connect to scan updates.",
+  );
+
+  // Do not attempt a subscription when the connection failed.
+  expect(connection.invoke).not.toHaveBeenCalled();
+});
+
+test("ignores live updates belonging to another scan", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+
+  getScanStatus.mockResolvedValue({
+    scanId,
+    status: "Running",
+    errorMessage: null,
+  });
+
+  render(<ScanStatus scanId={scanId} />);
+
+  expect(await screen.findByText("Scanning...")).toBeInTheDocument();
+
+  const handleStatusChanged = connection.on.mock.calls.find(
+    ([eventName]) => eventName === "ScanStatusChanged",
+  )[1];
+
+  // Receive an update belonging to a different scan.
+  act(() => {
+    handleStatusChanged({
+      scanId: "22222222-2222-2222-2222-222222222222",
+      status: "Completed",
+      errorMessage: null,
+    });
+  });
+
+  // Keep displaying the current scan's status.
+  expect(screen.getByText("Scanning...")).toBeInTheDocument();
+  expect(screen.queryByText("Scan completed.")).not.toBeInTheDocument();
+});

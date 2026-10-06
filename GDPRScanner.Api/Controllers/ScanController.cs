@@ -22,20 +22,22 @@ public class ScanController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<StartScanResponse>> StartScan([FromBody] StartScanRequest request)
     {
-        var result = await _scanService.StartScanAsync(request.Url);
-        if (result is null)
+        try
+        {
+            var result = await _scanService.StartScanAsync(request.Url);
+            return Ok(new StartScanResponse
+            {
+                ScanId = result.ScanId,
+                Status = result.Status
+            });
+        }
+        catch (ArgumentException)
         {
             return BadRequest(new
             {
                 message = "Invalid scan URL."
             });
         }
-
-        return Ok(new StartScanResponse
-        {
-            ScanId = result.ScanId,
-            Status = result.Status
-        });
     }
 
     [HttpGet("{scanId}/status")]

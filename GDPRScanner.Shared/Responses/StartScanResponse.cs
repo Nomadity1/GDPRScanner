@@ -7,5 +7,8 @@ namespace GDPRScanner.Shared.Responses
     {
         public Guid ScanId { get; set; } 
         public ScanStatus Status { get; set; }
+
+        // User-friendly message if the scan fails, null = no error message
+        public string? ErrorMessage { get; set; }
     }
 }

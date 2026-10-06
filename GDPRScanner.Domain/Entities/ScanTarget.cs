@@ -9,7 +9,7 @@ namespace GDPRScanner.Domain.Entities
     // Object representing a target for scanning
     public class ScanTarget
     {
-        //public string Url { get; init; } = string.Empty;
+        public string Url { get; init; } = string.Empty;
         // The page where scanning begins
         public Uri StartUrl { get; init; } = null!;
 

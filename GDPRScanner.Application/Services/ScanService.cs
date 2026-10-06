@@ -24,7 +24,8 @@ namespace GDPRScanner.Application.Services
         }
 
         // 1. Receive and validate URL
-        public async Task<ScanResult> StartScanAsync(string url, CancellationToken cancellationToken = default) // Här ska det nog inte vara ScanResult utan ScanTarget - alltså "modellen" för URL
+        public async Task<ScanResult> StartScanAsync(string url, 
+            CancellationToken cancellationToken = default) 
         {
             // Cancel if the operation is cancelled
             cancellationToken.ThrowIfCancellationRequested();
@@ -33,14 +34,12 @@ namespace GDPRScanner.Application.Services
             if (string.IsNullOrWhiteSpace(url))
                 throw new ArgumentException("URL is required.", nameof(url));
 
-            // Check if the URL is a valid HTTP or HTTPS URL
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                throw new ArgumentException("Invalid URL.", nameof(url));
-
-            // Check if the URL is a valid absolute URI
-            if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-                throw new ArgumentException("Only HTTP or HTTPS URLs are allowed.", nameof(url));
-
+            // Check if the URL is a valid and follows valid protocols (HTTP or HTTPS)
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || 
+                (uri.Scheme != Uri.UriSchemeHttp && 
+                uri.Scheme != Uri.UriSchemeHttps))
+                throw new ArgumentException("Only HTTP and HTTPS URLs are allowed.", 
+                    nameof(url));
 
             // Create unique ScanId 
             var scanId = Guid.NewGuid();
@@ -54,16 +53,12 @@ namespace GDPRScanner.Application.Services
                 CreatedAtUtc = DateTime.UtcNow
             };
 
-            // Create scan target
-            //var target = new ScanTarget
-            //{
-            //    ScanTarget = target,
-            //};
+            
 
             // Store state in memory
             _scanStateStore.Add(state);
 
-            var job = new ScanJob(scanId, state.Url);
+            var job = new ScanJob(scanId, state.Url); // Add target.Url later! 
 
             try
             {

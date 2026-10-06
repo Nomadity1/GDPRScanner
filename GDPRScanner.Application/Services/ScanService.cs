@@ -54,6 +54,12 @@ namespace GDPRScanner.Application.Services
                 CreatedAtUtc = DateTime.UtcNow
             };
 
+            // Create scan target
+            //var target = new ScanTarget
+            //{
+            //    ScanTarget = target,
+            //};
+
             // Store state in memory
             _scanStateStore.Add(state);
 

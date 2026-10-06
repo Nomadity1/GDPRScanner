@@ -2,7 +2,8 @@
 
 namespace GDPRScanner.Shared.Responses
 {
-    public class ScanResponse
+    // DTO-model that defines response from API to frontend
+    public class StartScanResponse
     {
         public Guid ScanId { get; set; } 
         public ScanStatus Status { get; set; }

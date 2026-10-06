@@ -1,4 +1,5 @@
 ﻿using GDPRScanner.Application.Services;
+using GDPRScanner.Shared.Requests;
 using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,6 +15,27 @@ public class ScanController : ControllerBase
     {
         // Receive the service through dependency injection.
         _scanService = scanService;
+    }
+
+    // Endpoint for receiving URL scan requests
+    // POST api/scans
+    [HttpPost]
+    public async Task<ActionResult<StartScanResponse>> StartScan([FromBody] StartScanRequest request)
+    {
+        var result = await _scanService.StartScanAsync(request.Url);
+        if (result is null)
+        {
+            return BadRequest(new
+            {
+                message = "Invalid scan URL."
+            });
+        }
+
+        return Ok(new StartScanResponse
+        {
+            ScanId = result.ScanId,
+            Status = result.Status
+        });
     }
 
     [HttpGet("{scanId}/status")]

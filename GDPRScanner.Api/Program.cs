@@ -66,3 +66,10 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+app.Run();
+
+// Make the API entry point accessible to integration tests.
+public partial class Program
+{
+}

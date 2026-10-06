@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import ScanStatus from "./ScanStatus";
@@ -301,4 +302,56 @@ test("ignores live updates belonging to another scan", async () => {
   // Keep displaying the current scan's status.
   expect(screen.getByText("Scanning...")).toBeInTheDocument();
   expect(screen.queryByText("Scan completed.")).not.toBeInTheDocument();
+});
+
+test("StrictMode leaves one active handler and cleans up both connections", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+  const connections = [];
+
+  // Track actual handler membership across StrictMode setup and cleanup.
+  createScanHubConnection.mockImplementation(() => {
+    const handlers = new Set();
+    const client = {
+      handlers,
+      on: vi.fn((event, handler) => handlers.add(handler)),
+      off: vi.fn((event, handler) => handlers.delete(handler)),
+      onreconnecting: vi.fn(),
+      onreconnected: vi.fn(),
+      onclose: vi.fn(),
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+      invoke: vi.fn().mockResolvedValue(undefined),
+    };
+    connections.push(client);
+    return client;
+  });
+
+  getScanStatus.mockResolvedValue({
+    scanId, status: "Running", errorMessage: null,
+  });
+
+  const { unmount } = render(
+    <StrictMode><ScanStatus scanId={scanId} /></StrictMode>,
+  );
+  expect(await screen.findByText("Scanning...")).toBeInTheDocument();
+
+  expect(connections).toHaveLength(2);
+  const [discarded, active] = connections;
+  expect(discarded.handlers.size).toBe(0);
+  expect(discarded.stop).toHaveBeenCalledTimes(1);
+  expect(discarded.invoke).not.toHaveBeenCalled();
+  expect(active.handlers.size).toBe(1);
+  expect(active.invoke).toHaveBeenCalledTimes(1);
+  expect(getScanStatus).toHaveBeenCalledTimes(1);
+
+  act(() => {
+    for (const handler of active.handlers) {
+      handler({ scanId, status: "Completed", errorMessage: null });
+    }
+  });
+  expect(screen.getAllByText("Scan completed.")).toHaveLength(1);
+
+  unmount();
+  expect(active.handlers.size).toBe(0);
+  expect(active.stop).toHaveBeenCalledTimes(1);
 });

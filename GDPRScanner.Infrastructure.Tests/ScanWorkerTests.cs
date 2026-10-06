@@ -27,6 +27,12 @@ public class ScanWorkerTests
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);
+
+        // Keep this test independent of SignalR.
+        services.AddSingleton<
+            IScanStatusNotifier,
+            NoOpScanStatusNotifier>();
+
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();
@@ -43,8 +49,9 @@ public class ScanWorkerTests
             CreatedAtUtc = DateTime.UtcNow
         });
 
-        // Confirm the initial state before starting the worker.
+        // Verify the initial status.
         var initialState = store.Get(scanId);
+
         Assert.NotNull(initialState);
         Assert.Equal(ScanStatus.Queued, initialState.Status);
 
@@ -53,14 +60,13 @@ public class ScanWorkerTests
 
         try
         {
-            // Act: start the actual worker.
+            // Act: start the worker and wait for the scanner to begin.
             await worker.StartAsync(CancellationToken.None);
 
-            // Wait until the controlled scanner has been called.
-            // The timeout prevents the test from waiting indefinitely.
-            await scanner.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await scanner.Started.WaitAsync(
+                TimeSpan.FromSeconds(5));
 
-            // Assert: the worker has changed the stored status.
+            // Assert: verify that the worker saved the running status.
             var currentState = store.Get(scanId);
 
             Assert.NotNull(currentState);
@@ -69,7 +75,7 @@ public class ScanWorkerTests
         }
         finally
         {
-            // Stop the worker even if an assertion fails.
+            // Stop the worker even if the test fails.
             using var stopTimeout =
                 new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
@@ -91,6 +97,7 @@ public class ScanWorkerTests
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);
+        services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();
@@ -113,18 +120,18 @@ public class ScanWorkerTests
         {
             await worker.StartAsync(CancellationToken.None);
 
-            // Wait until scanning has started.
+            // Wait until the scanner starts and verify the running status.
             await scanner.Started.WaitAsync(TimeSpan.FromSeconds(5));
 
             var runningState = store.Get(scanId);
+
             Assert.NotNull(runningState);
             Assert.Equal(ScanStatus.Running, runningState.Status);
 
-            // Act: allow the controlled scanner to finish successfully.
+            // Act: allow the scanner to finish successfully.
             scanner.Complete();
 
-            // Wait for the worker to save the final status.
-            // Completing the scanner does not update the store immediately.
+            // Wait for the worker to save the completed status.
             using var waitTimeout =
                 new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
@@ -133,7 +140,7 @@ public class ScanWorkerTests
                 await Task.Delay(10, waitTimeout.Token);
             }
 
-            // Assert: verify the saved final state.
+            // Assert: verify the final status and absence of an error.
             var completedState = store.Get(scanId);
 
             Assert.NotNull(completedState);
@@ -164,6 +171,7 @@ public class ScanWorkerTests
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);
+        services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();
@@ -186,10 +194,11 @@ public class ScanWorkerTests
         {
             await worker.StartAsync(CancellationToken.None);
 
-            // Wait until scanning has started.
+            // Wait until scanning starts.
             await scanner.Started.WaitAsync(TimeSpan.FromSeconds(5));
 
             var runningState = store.Get(scanId);
+
             Assert.NotNull(runningState);
             Assert.Equal(ScanStatus.Running, runningState.Status);
 
@@ -205,7 +214,7 @@ public class ScanWorkerTests
                 await Task.Delay(10, waitTimeout.Token);
             }
 
-            // Assert: verify the status and the user-friendly message.
+            // Assert: verify the final status and user-friendly error.
             var failedState = store.Get(scanId);
 
             Assert.NotNull(failedState);
@@ -213,15 +222,166 @@ public class ScanWorkerTests
             Assert.Equal(
                 "The scan could not be completed.",
                 failedState.ErrorMessage);
-
-            // Internal exception details must not be exposed to the user.
-            Assert.DoesNotContain(
-                "Simulated scanner failure",
-                failedState.ErrorMessage!);
         }
         finally
         {
             // Stop the worker even if the test fails.
+            using var stopTimeout =
+                new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            await worker.StopAsync(stopTimeout.Token);
+        }
+    }
+    [Fact]
+    public async Task ScanWorker_WhenScanSucceeds_PublishesStatusUpdates()
+    {
+        // Arrange: create isolated dependencies and a recording notifier.
+        var queue = new InMemoryScanQueue();
+        var store = new InMemoryScanStateStore();
+        var scanner = new ControlledWebsiteScanner();
+        var notifier = new RecordingScanStatusNotifier();
+
+        var services = new ServiceCollection();
+
+        services.AddLogging();
+        services.AddSingleton<IScanQueue>(queue);
+        services.AddSingleton<IScanStateStore>(store);
+        services.AddSingleton<IWebsiteScanner>(scanner);
+        services.AddSingleton<IScanStatusNotifier>(notifier);
+        services.AddSingleton<ScanWorker>();
+
+        await using var provider = services.BuildServiceProvider();
+
+        var worker = provider.GetRequiredService<ScanWorker>();
+        var scanId = Guid.NewGuid();
+
+        store.Add(new ScanState
+        {
+            Id = scanId,
+            Url = "https://example.com",
+            Status = ScanStatus.Queued,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        await queue.EnqueueAsync(
+            new ScanJob(scanId, "https://example.com"));
+
+        try
+        {
+            await worker.StartAsync(CancellationToken.None);
+
+            // Limit how long the test waits for notifications.
+            using var waitTimeout =
+                new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            // Verify the first notification.
+            var running = await notifier.ReadNextAsync(waitTimeout.Token);
+
+            Assert.Equal(scanId, running.ScanId);
+            Assert.Equal(ScanStatus.Running, running.Status);
+            Assert.Null(running.ErrorMessage);
+
+            // Ensure the scanner has started before completing it.
+            await scanner.Started.WaitAsync(waitTimeout.Token);
+
+            // Act: allow the scan to finish successfully.
+            scanner.Complete();
+
+            // Verify the next notification.
+            var completed = await notifier.ReadNextAsync(waitTimeout.Token);
+
+            Assert.Equal(scanId, completed.ScanId);
+            Assert.Equal(ScanStatus.Completed, completed.Status);
+            Assert.Null(completed.ErrorMessage);
+
+            // Verify that the final status is also saved in the store.
+            var state = store.Get(scanId);
+
+            Assert.NotNull(state);
+            Assert.Equal(ScanStatus.Completed, state.Status);
+        }
+        finally
+        {
+            // Stop the worker even if the test fails.
+            using var stopTimeout =
+                new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            await worker.StopAsync(stopTimeout.Token);
+        }
+    }
+
+    [Fact]
+    public async Task ScanWorker_WhenNotificationsFail_ScanStillCompletes()
+    {
+        // Arrange: use a notifier that fails on every notification.
+        var queue = new InMemoryScanQueue();
+        var store = new InMemoryScanStateStore();
+        var scanner = new ControlledWebsiteScanner();
+        var notifier = new ThrowingScanStatusNotifier();
+
+        var services = new ServiceCollection();
+
+        services.AddLogging();
+        services.AddSingleton<IScanQueue>(queue);
+        services.AddSingleton<IScanStateStore>(store);
+        services.AddSingleton<IWebsiteScanner>(scanner);
+        services.AddSingleton<IScanStatusNotifier>(notifier);
+        services.AddSingleton<ScanWorker>();
+
+        await using var provider = services.BuildServiceProvider();
+
+        var worker = provider.GetRequiredService<ScanWorker>();
+        var scanId = Guid.NewGuid();
+
+        store.Add(new ScanState
+        {
+            Id = scanId,
+            Url = "https://example.com",
+            Status = ScanStatus.Queued,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        await queue.EnqueueAsync(
+            new ScanJob(scanId, "https://example.com"));
+
+        try
+        {
+            await worker.StartAsync(CancellationToken.None);
+
+            // The scanner must start even if the Running notification fails.
+            await scanner.Started.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var runningState = store.Get(scanId);
+
+            Assert.NotNull(runningState);
+            Assert.Equal(ScanStatus.Running, runningState.Status);
+
+            // Act: let the scan finish successfully.
+            scanner.Complete();
+
+            // Wait for the worker to save the final status.
+            using var waitTimeout =
+                new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            while (store.Get(scanId)?.Status != ScanStatus.Completed)
+            {
+                await Task.Delay(10, waitTimeout.Token);
+            }
+
+            // Stop and await the worker so its final notification handling
+            // has finished before checking the saved outcome.
+            await worker.StopAsync(waitTimeout.Token);
+
+            // Assert: notification failures must not change the scan outcome.
+            var completedState = store.Get(scanId);
+
+            Assert.NotNull(completedState);
+            Assert.Equal(ScanStatus.Completed, completedState.Status);
+            Assert.Null(completedState.ErrorMessage);
+        }
+        finally
+        {
+            // Ensure cleanup even if the test fails.
             using var stopTimeout =
                 new CancellationTokenSource(TimeSpan.FromSeconds(5));
 

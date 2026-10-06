@@ -1,8 +1,11 @@
 using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage;
+using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Application.Services;
 using System.Text.Json.Serialization;
+using GDPRScanner.Api.Hubs;
+using GDPRScanner.Api.Notifications;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,16 +32,33 @@ builder.Services.AddOpenApi();
 // Register the application service for each HTTP request.
 builder.Services.AddScoped<ScanService>();
 
-// CORS policies
+// Allow the local React application to access the API and SignalR hub.
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowReactApp", policy =>
     {
-        policy.WithOrigins("http://localhost:5173") // Standard port for Vite
+        policy.WithOrigins("http://localhost:5173")
               .AllowAnyHeader()
-              .AllowAnyMethod();
+              .AllowAnyMethod()
+              .AllowCredentials();
     });
 });
+
+// Register SignalR and serialize enum values as text.
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter());
+    });
+
+// Send scan status notifications through SignalR.
+builder.Services.AddSingleton<
+    IScanStatusNotifier,
+    SignalRScanStatusNotifier>();
+
+// Start the background worker that processes queued scans.
+builder.Services.AddHostedService<ScanWorker>();
 
 var app = builder.Build();
 
@@ -65,7 +85,8 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run();
+// Expose the SignalR hub for scan status subscriptions.
+app.MapHub<ScanHub>("/hubs/scans");
 
 app.Run();
 

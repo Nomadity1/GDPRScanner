@@ -1,17 +1,17 @@
 // Page component for initiating and displaying GDPR scans
 // - handles user interactions for starting a scan
-// - keeps track of the UI scan state: frontend scanId, status, and error
+// - keeps track of the UI scan state: frontend scanId and error
 
 import { useState } from "react";
 import ScanForm from "../components/ScanForm";
 import { startScan } from "../api/scanApi";
 import "./ScanPage.css";
+import ScanStatus from "../components/ScanStatus";
 
 export default function ScanPage() {
   const [url, setUrl] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const [scanId, setScanId] = useState(null);
-  const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
 
   // Helper function to validate URLs
@@ -29,7 +29,6 @@ export default function ScanPage() {
   async function handleStartScan() {
     setError(null);
     setScanId(null);
-    setStatus(null);
 
     // Validate the URL before starting the scan
     if (!isValidUrl(url)) {
@@ -45,7 +44,6 @@ export default function ScanPage() {
       const result = await startScan(url);
 
       setScanId(result.scanId);
-      setStatus(result.status);
     } catch (error) {
       setError(error.message);
     } finally {
@@ -66,7 +64,6 @@ export default function ScanPage() {
           <p className="scan-page-intro">
             Enter the website address and start the scan.
           </p>
-
           <div className="scan-page-main__scan-pageform">
             {/* Scan form component */}
             <ScanForm
@@ -81,10 +78,12 @@ export default function ScanPage() {
               <div>
                 <p>Scan started.</p>
                 <p>Scan ID: {scanId}</p>
-                <p>Status: {status}</p>
               </div>
             )}
           </div>
+
+          {/* Display the live scan status. */}
+          {scanId && <ScanStatus scanId={scanId} />}
 
           <p className="scan-page-assist">
             Ensure your website is publicly accessible for the scan to work

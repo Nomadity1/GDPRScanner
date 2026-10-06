@@ -13,11 +13,14 @@ export default function ScanForm({ url, setUrl, onStartScan, isStarting }) {
         {/* Input for the URL to be scanned */}
         <input
           className="scan-form__url-input"
+          id="website-url"
+          name="websiteUrl"
           type="url"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder="https://example.com"
         />
+
         {/* Button for starting the scan, disabled until form is filled */}
         <button
           className="scan-form__start-button"

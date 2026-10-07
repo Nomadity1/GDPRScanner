@@ -1,4 +1,5 @@
 ﻿using GDPRScanner.Application.Abstractions;
+using Microsoft.Playwright;
 
 
 namespace GDPRScanner.Infrastructure.Scanning;
@@ -9,29 +10,42 @@ public class WebsiteScanner : IWebsiteScanner
         string url,
         CancellationToken cancellationToken = default)
     {
-        await ScanPageAsync(url, cancellationToken);
-    }
+        {
+            cancellationToken.ThrowIfCancellationRequested();
 
-    private async Task ScanPageAsync(
-        string url,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
 
-        // Playwright will be implemented here later.
+            // Creating a Playwright instance to handle browser automation
+            using var playwright = await Playwright.CreateAsync();
 
-        await Task.CompletedTask;
+            // Launching a Chromium browser in headless mode
+            // headless mode means the browser runs without a graphical user interface
+            await using var browser =
+                await playwright.Chromium.LaunchAsync(
+                    new BrowserTypeLaunchOptions
+                    {
+                        Headless = true
+                    });
 
-        // For development of Playwright scanning here 
-        //using var playwright = await Playwright.CreateAsync();
+            // Creating a new browser context, which is an isolated environment for the browser
+            //      The browser closes after the using block, ensuring resources are released properly
+            await using var context =
+                await browser.NewContextAsync();
 
-        //await using var browser =
-        //    await playwright.Chromium.LaunchAsync();
+            // Creating a new page within the browser context to navigate to the specified URL
+            var page = await context.NewPageAsync();
 
-        //var page = await browser.NewPageAsync();
+            // Navigating to the specified URL and waiting until the DOM content is fully loaded
+            await page.GotoAsync(
+                url,
+                new PageGotoOptions
+                {
+                    WaitUntil = WaitUntilState.DOMContentLoaded
+                });
 
-        //await page.GotoAsync(url);
+            // Here we will later start collecting observations
 
-        // Here we will later start collecting observations
+            // Throwing an exception if tokens signal to cancel operation i.e. termination of tasks
+            cancellationToken.ThrowIfCancellationRequested();
+        }
     }
 }

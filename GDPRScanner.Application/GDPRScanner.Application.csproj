@@ -7,6 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="PrivacyPolicy\**" />
+    <EmbeddedResource Remove="PrivacyPolicy\**" />
+    <None Remove="PrivacyPolicy\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\GDPRScanner.Domain\GDPRScanner.Domain.csproj" />
     <ProjectReference Include="..\GDPRScanner.Shared\GDPRScanner.Shared.csproj" />
   </ItemGroup>
@@ -15,7 +21,6 @@
     <Folder Include="Analysis\" />
     <Folder Include="Classification\" />
     <Folder Include="Evidence\" />
-    <Folder Include="PrivacyPolicy\" />
     <Folder Include="Rules\" />
   </ItemGroup>
 

@@ -60,6 +60,11 @@ builder.Services.AddSingleton<
 // Start the background worker that processes queued scans.
 builder.Services.AddHostedService<ScanWorker>();
 
+// Share retrieved policy content between the worker and API requests.
+builder.Services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
+
+
+
 var app = builder.Build();
 
 // Configure API documentation tools for local development.

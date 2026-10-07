@@ -1,7 +1,5 @@
-﻿using GDPRScanner.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Application.Abstractions
 {
@@ -13,6 +11,6 @@ namespace GDPRScanner.Application.Abstractions
         PrivacyPolicyObservation Locate(
             Guid scanId,
             string sourcePageUrl,
-            string html);
+            IReadOnlyCollection<PrivacyPolicyLinkCandidate> candidates);
     }
 }

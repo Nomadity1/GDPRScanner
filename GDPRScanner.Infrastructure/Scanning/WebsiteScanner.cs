@@ -1,4 +1,5 @@
 ﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
 
 
@@ -10,42 +11,53 @@ public class WebsiteScanner : IWebsiteScanner
         string url,
         CancellationToken cancellationToken = default)
     {
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Validate the target URL before opening the browser
+        if (!UrlSafetyValidator.IsAllowed(url))
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            throw new InvalidOperationException(
+                "The target URL is not allowed.");
+        }
 
+        // Create a Playwright instance to handle browser automation
+        using var playwright = await Playwright.CreateAsync();
 
-            // Creating a Playwright instance to handle browser automation
-            using var playwright = await Playwright.CreateAsync();
-
-            // Launching a Chromium browser in headless mode
-            // headless mode means the browser runs without a graphical user interface
-            await using var browser =
-                await playwright.Chromium.LaunchAsync(
-                    new BrowserTypeLaunchOptions
-                    {
-                        Headless = true
-                    });
-
-            // Creating a new browser context, which is an isolated environment for the browser
-            //      The browser closes after the using block, ensuring resources are released properly
-            await using var context =
-                await browser.NewContextAsync();
-
-            // Creating a new page within the browser context to navigate to the specified URL
-            var page = await context.NewPageAsync();
-
-            // Navigating to the specified URL and waiting until the DOM content is fully loaded
-            await page.GotoAsync(
-                url,
-                new PageGotoOptions
+        // Launch a Chromium browser in headless mode
+        // headless mode = the browser runs without a graphical user interface
+        await using var browser =
+            await playwright.Chromium.LaunchAsync(
+                new BrowserTypeLaunchOptions
                 {
-                    WaitUntil = WaitUntilState.DOMContentLoaded
+                    Headless = true
                 });
 
-            // Here we will later start collecting observations
+        // Create an isolated browser context
+        await using var context =
+            await browser.NewContextAsync();
 
-            // Throwing an exception if tokens signal to cancel operation i.e. termination of tasks
-            cancellationToken.ThrowIfCancellationRequested();
+        // Create a new page within browser context
+        var page = await context.NewPageAsync();
+
+        // Navigate to the target URL and wait until the DOM content is fully loaded
+        await page.GotoAsync(
+            url,
+            new PageGotoOptions
+            {
+                WaitUntil = WaitUntilState.DOMContentLoaded
+            });
+
+        // Check the final URL after possible redirects
+        if (!UrlSafetyValidator.IsAllowed(page.Url))
+        {
+            throw new InvalidOperationException(
+                "The final URL is not allowed.");
+        }
+
+        // Throwing an exception if tokens signal to cancel operation i.e. termination of tasks
+        cancellationToken.ThrowIfCancellationRequested();
+        // Here we will later start collecting observations
+
         }
     }
-}

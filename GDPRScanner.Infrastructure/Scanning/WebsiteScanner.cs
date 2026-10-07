@@ -1,10 +1,12 @@
 ﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Models;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
 
 
 namespace GDPRScanner.Infrastructure.Scanning;
 
+// Class collecting information from a scanned webpage
 public class WebsiteScanner : IWebsiteScanner
 {
     public async Task ScanAsync(
@@ -55,9 +57,46 @@ public class WebsiteScanner : IWebsiteScanner
                 "The final URL is not allowed.");
         }
 
+        // Create list of observations to be collected from the page
+        var linkElements = await page.Locator("a").AllAsync();
+
+        var candidates = new List<PrivacyPolicyLinkCandidate>();
+
+        foreach (var link in linkElements)
+        {
+            var href = await link.GetAttributeAsync("href");
+
+            if (string.IsNullOrWhiteSpace(href))
+                continue;
+
+            var text = (await link.InnerTextAsync()).Trim();
+
+            candidates.Add(new PrivacyPolicyLinkCandidate
+            {
+                Href = href,
+                LinkText = text
+            });
+        }
+
+        // The more complex preliminary version for later - maybe: 
+        //var links = await page.Locator("a").EvaluateAllAsync(
+        //elements => elements
+        //    .Select(element => new
+        //    {
+        //        Href = element.GetAttribute("href"),
+        //        Text = element.TextContent
+        //    })
+        //    .Where(x => !string.IsNullOrWhiteSpace(x.Href))
+        //    .Select(x => new
+        //    {
+        //        Href = x.Href!,
+        //        Text = x.Text ?? string.Empty
+        //    })
+        //    .ToList());
+
         // Throwing an exception if tokens signal to cancel operation i.e. termination of tasks
         cancellationToken.ThrowIfCancellationRequested();
         // Here we will later start collecting observations
 
         }
-    }
+}

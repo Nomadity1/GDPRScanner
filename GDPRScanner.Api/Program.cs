@@ -31,6 +31,8 @@ builder.Services.AddOpenApi();
 
 // Register the application service for each HTTP request.
 builder.Services.AddScoped<ScanService>();
+// Retrieve scan metadata and stored privacy-policy results.
+builder.Services.AddScoped<PrivacyPolicyResultService>();
 
 // Allow the local React application to access the API and SignalR hub.
 builder.Services.AddCors(options =>

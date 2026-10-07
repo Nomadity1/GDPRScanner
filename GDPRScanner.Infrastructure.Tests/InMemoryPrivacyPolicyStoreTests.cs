@@ -22,9 +22,13 @@ public class InMemoryPrivacyPolicyStoreTests
         };
 
         // Save content for a specific scan.
-        store.Save(scanId, policy);
+        store.Save(new PrivacyPolicyResult
+        {
+            Observation = new PrivacyPolicyObservation { Id = observationId, ScanId = scanId },
+            Content = policy
+        });
 
-        var result = store.Get(scanId);
+        var result = store.Get(scanId)?.Content;
 
         // Verify that the stored content can be retrieved.
         Assert.NotNull(result);
@@ -45,24 +49,30 @@ public class InMemoryPrivacyPolicyStoreTests
         var scanId = Guid.NewGuid();
         var observationId = Guid.NewGuid();
 
-        store.Save(scanId, new PrivacyPolicy
+        store.Save(new PrivacyPolicyResult
+        {
+        Observation = new PrivacyPolicyObservation { Id = observationId, ScanId = scanId },
+        Content = new PrivacyPolicy
         {
             ObservationId = observationId,
             FinalUrl = "https://example.com/privacy",
             PageTitle = "Old title",
             Text = "Old content."
-        });
+        }});
 
         // Save updated content for the same scan.
-        store.Save(scanId, new PrivacyPolicy
+        store.Save(new PrivacyPolicyResult
+        {
+        Observation = new PrivacyPolicyObservation { Id = observationId, ScanId = scanId },
+        Content = new PrivacyPolicy
         {
             ObservationId = observationId,
             FinalUrl = "https://example.com/privacy",
             PageTitle = "Updated title",
             Text = "Updated content."
-        });
+        }});
 
-        var result = store.Get(scanId);
+        var result = store.Get(scanId)?.Content;
 
         Assert.NotNull(result);
         Assert.Equal("Updated title", result.PageTitle);

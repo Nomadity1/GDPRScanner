@@ -1,7 +1,4 @@
 ﻿using GDPRScanner.Domain.Enums;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace GDPRScanner.Domain.Entities
 {

@@ -10,6 +10,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
 {
     private readonly Func<Task<IPlaywright>> _createPlaywright;
     private readonly Func<string, Task<bool>> _isAllowed;
+    private readonly float _timeoutMs;
 
     public PrivacyPolicyFetcher()
         : this(Playwright.CreateAsync, UrlSafetyValidator.IsAllowedAsync)
@@ -19,10 +20,12 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
     // Tests can supply controlled browser responses without network access.
     internal PrivacyPolicyFetcher(
         Func<Task<IPlaywright>> createPlaywright,
-        Func<string, Task<bool>> isAllowed)
+        Func<string, Task<bool>> isAllowed,
+        float timeoutMs = 30_000)
     {
         _createPlaywright = createPlaywright;
         _isAllowed = isAllowed;
+        _timeoutMs = timeoutMs;
     }
 
     public async Task<PrivacyPolicy> FetchAsync(
@@ -66,7 +69,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
                 });
 
             // Bound navigation and extraction, including pages with no body element.
-            context.SetDefaultTimeout(30_000);
+            context.SetDefaultTimeout(_timeoutMs);
 
             // On cancellation, stop awaiting page work and dispose the context/browser.
             return await ReadPolicyAsync(context, observationId, policyUrl, cancellationToken)
@@ -120,7 +123,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
             new PageGotoOptions
             {
                 WaitUntil = WaitUntilState.DOMContentLoaded,
-                Timeout = 30_000
+                Timeout = _timeoutMs
             });
 
         // Check cancellation before extracting page content.

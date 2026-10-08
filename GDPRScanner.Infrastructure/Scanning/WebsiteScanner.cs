@@ -9,12 +9,20 @@ namespace GDPRScanner.Infrastructure.Scanning;
 // Class collecting information from a scanned webpage
 public class WebsiteScanner : IWebsiteScanner
 {
-    private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
+    private readonly Func<string, Task<bool>> _isAllowed;
+    private readonly float _timeoutMs;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
+        : this(UrlSafetyValidator.IsAllowedAsync)
     {
-        _privacyPolicyLocator = privacyPolicyLocator;
+    }
+
+    // Only tests can allow their own local server and shorten navigation timeouts.
+    internal WebsiteScanner(Func<string, Task<bool>> isAllowed, float timeoutMs = 30_000)
+    {
+        _isAllowed = isAllowed;
+        _timeoutMs = timeoutMs;
     }
     public async Task<WebsiteScanResult> ScanAsync(
         string url,
@@ -24,7 +32,7 @@ public class WebsiteScanner : IWebsiteScanner
         cancellationToken.ThrowIfCancellationRequested();
 
         // Validate the target URL before opening the browser
-        if (!await UrlSafetyValidator.IsAllowedAsync(url))
+        if (!await _isAllowed(url).WaitAsync(cancellationToken))
         {
             throw new InvalidOperationException(
                 "The target URL is not allowed.");
@@ -32,6 +40,7 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Create a Playwright instance to handle browser automation
         using var playwright = await Playwright.CreateAsync();
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Launch a Chromium browser in headless mode
         // headless mode = the browser runs without a graphical user interface
@@ -39,12 +48,28 @@ public class WebsiteScanner : IWebsiteScanner
             await playwright.Chromium.LaunchAsync(
                 new BrowserTypeLaunchOptions
                 {
-                    Headless = true
+                    Headless = true,
+                    Timeout = 30_000
                 });
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Create an isolated browser context with lifespan over one scan
         await using var context =
-            await browser.NewContextAsync();
+            await browser.NewContextAsync(new BrowserNewContextOptions
+            {
+                ServiceWorkers = ServiceWorkerPolicy.Block
+            });
+
+        context.SetDefaultTimeout(_timeoutMs);
+
+        // Cancellation stops waiting immediately; disposal closes the active page.
+        return await CollectAsync(context, url, cancellationToken).WaitAsync(cancellationToken);
+    }
+
+    private async Task<WebsiteScanResult> CollectAsync(
+        IBrowserContext context, string url, CancellationToken cancellationToken)
+    {
 
         // Block unsafe browser requests
         await context.RouteAsync(
@@ -53,7 +78,7 @@ public class WebsiteScanner : IWebsiteScanner
             {
                 var requestUrl = route.Request.Url;
 
-                if (!await UrlSafetyValidator.IsAllowedAsync(
+                if (!await _isAllowed(
                         requestUrl))
                 {
                     await route.AbortAsync(
@@ -69,15 +94,21 @@ public class WebsiteScanner : IWebsiteScanner
         var page = await context.NewPageAsync();
 
         // Navigate to the target URL and wait until the DOM content is fully loaded
-        await page.GotoAsync(
+        var response = await page.GotoAsync(
             url,
             new PageGotoOptions
             {
-                WaitUntil = WaitUntilState.DOMContentLoaded
+                WaitUntil = WaitUntilState.DOMContentLoaded,
+                Timeout = _timeoutMs
             });
 
+        cancellationToken.ThrowIfCancellationRequested();
+        // A failed source page must not be reported as a successful empty search.
+        if (response is null || !response.Ok)
+            throw new HttpRequestException("The scanned page could not be retrieved.");
+
         // Check the final URL after possible redirects
-        if (!await UrlSafetyValidator.IsAllowedAsync(page.Url))
+        if (!await _isAllowed(page.Url).WaitAsync(cancellationToken))
         {
             throw new InvalidOperationException(
                 "The final URL is not allowed.");
@@ -90,6 +121,7 @@ public class WebsiteScanner : IWebsiteScanner
 
         foreach (var link in linkElements)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var href = await link.GetAttributeAsync("href");
 
             if (string.IsNullOrWhiteSpace(href))

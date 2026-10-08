@@ -94,3 +94,25 @@ To list installed Playwright browsers:
 ```powershell
     pwsh .\bin\Debug\net10.0\playwright.ps1 install --list
 ```
+
+##### Run controlled browser integration tests
+
+From the repository root, build the test project and install Chromium once:
+
+```powershell
+dotnet build GDPRScanner.Infrastructure.Tests
+powershell -ExecutionPolicy Bypass -File .\GDPRScanner.Infrastructure.Tests\bin\Debug\net10.0\playwright.ps1 install chromium
+dotnet test GDPRScanner.Infrastructure.Tests --filter Category=BrowserIntegration
+```
+
+These tests launch real Chromium against a temporary loopback HTTP server. The
+server provides Swedish/English policy links, visible and hidden text, redirects,
+HTTP failures and a stalled response. No public website is required. Only the
+internal test constructors allow this server's exact origin; production uses the
+normal URL safety validator.
+
+Coverage includes text extraction, navigation timeout and cancellation in both
+scanner and fetcher, and the worker saving the policy outcome before publishing
+Completed. Run `dotnet test` from the repository root to include these tests with
+the rest of the backend suite. A missing Chromium installation causes a test
+failure rather than silently skipping browser coverage.

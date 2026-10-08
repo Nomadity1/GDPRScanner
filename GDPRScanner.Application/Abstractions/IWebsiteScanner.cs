@@ -1,8 +1,10 @@
-﻿namespace GDPRScanner.Application.Abstractions
+﻿using GDPRScanner.Application.Models;
+
+namespace GDPRScanner.Application.Abstractions;
+
+public interface IWebsiteScanner
 {
-    public interface IWebsiteScanner
-    {
-        // Asynchronous task to scan a website given its URL
-        Task ScanAsync(string url, CancellationToken cancellationToken = default); 
-    }
+    Task<WebsiteScanResult> ScanAsync(
+        string url,
+        CancellationToken cancellationToken = default);
 }

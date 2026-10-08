@@ -1,4 +1,5 @@
 ﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Models;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;
 
@@ -20,16 +21,22 @@ public class ControlledWebsiteScanner : IWebsiteScanner
     // The test can await this task to know that scanning has started.
     public Task Started => _started.Task;
 
-    public async Task ScanAsync(
+    public async Task<WebsiteScanResult> ScanAsync(
         string url,
         CancellationToken cancellationToken = default)
     {
-        // Tell the test that the scanner has started.
+        // Tell the test that the worker has started scanning.
         _started.TrySetResult(true);
 
-        // Wait until the test completes or fails the scan,
-        // or until cancellation is requested.
+        // Keep the fake scan running until the test calls Complete or Fail.
         await _completion.Task.WaitAsync(cancellationToken);
+
+        return new WebsiteScanResult
+        {
+            SourcePageUrl = url,
+            PolicyLinkCandidates =
+                Array.Empty<PrivacyPolicyLinkCandidate>()
+        };
     }
 
     public void Complete()

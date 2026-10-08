@@ -1,4 +1,6 @@
 ﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Services;
+using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -84,10 +86,46 @@ public class ScanWorker : BackgroundService
                     var scanner = scope.ServiceProvider
                         .GetRequiredService<IWebsiteScanner>();
 
+                    var privacyPolicyService = scope.ServiceProvider
+                        .GetRequiredService<PrivacyPolicyService>();
+
+                    var privacyPolicyStore = scope.ServiceProvider
+                        .GetRequiredService<IPrivacyPolicyStore>();
+
+
                     // Finish this scan before taking another job.
-                    await scanner.ScanAsync(
+                    var scanResult = await scanner.ScanAsync(
                         job.Url,
                         timeoutCts.Token);
+
+                    var targetUri = new Uri(job.Url);
+
+                    var context = new ScanAnalysisContext
+                    {
+                        ScanId = state.Id,
+                        Target = new ScanTarget
+                        {
+                            Url = job.Url,
+                            StartUrl = targetUri,
+                            AllowedHost = targetUri.Host
+                        },
+                        Status = ScanStatus.Running
+                    };
+
+                    await privacyPolicyService.ProcessAsync(
+                        context,
+                        scanResult.SourcePageUrl,
+                        scanResult.PolicyLinkCandidates,
+                        timeoutCts.Token);
+
+                    if (context.PolicyObservation is not null)
+                    {
+                        privacyPolicyStore.Save(new PrivacyPolicyResult
+                        {
+                            Observation = context.PolicyObservation,
+                            Content = context.PolicyContent
+                        });
+                    }
 
                     // Do not mark a cancelled scan as successful.
                     timeoutCts.Token.ThrowIfCancellationRequested();

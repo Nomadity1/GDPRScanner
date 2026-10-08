@@ -20,7 +20,8 @@ builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 
 // Resolve a scanner inside the worker's separate scope for each scan job.
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
-
+// Resolve a privacy-policy locator inside the worker's separate scope for each scan job
+builder.Services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
 // ===== API configuration =====
 
 // Serialize enum values as names, such as "Queued" and "Running".

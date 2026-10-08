@@ -9,6 +9,13 @@ namespace GDPRScanner.Infrastructure.Scanning;
 // Class collecting information from a scanned webpage
 public class WebsiteScanner : IWebsiteScanner
 {
+    private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
+
+    public WebsiteScanner(
+        IPrivacyPolicyLocator privacyPolicyLocator)
+    {
+        _privacyPolicyLocator = privacyPolicyLocator;
+    }
     public async Task ScanAsync(
         string url,
         CancellationToken cancellationToken = default)

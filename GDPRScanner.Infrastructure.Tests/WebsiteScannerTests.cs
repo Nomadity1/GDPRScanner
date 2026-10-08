@@ -1,41 +1,35 @@
-using Microsoft.Playwright;
-using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Models;
+using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Enums;
+using GDPRScanner.Infrastructure.Scanning;
+using GDPRScanner.Infrastructure.Security;
+using Microsoft.Playwright;
 using Moq;
 
 namespace GDPRScanner.Infrastructure.Tests.Scanning;
 
 public class WebsiteScannerTests
 {
-    private readonly Mock<IPrivacyPolicyLocator> _privacyPolicyLocatorMock;
-
-    public WebsiteScannerTests()
-    {
-        _privacyPolicyLocatorMock = new Mock<IPrivacyPolicyLocator>();
-    }
-
-    // Tests when the navigation fails due to an unreachable URL and expects an exception
     [Fact]
-    public async Task ScanAsync_ShouldFail_WhenNavigationFails()
+    public async Task ScanAsync_ShouldRejectInternalTarget()
     {
         // Arrange
-        var scanner = new WebsiteScanner(_privacyPolicyLocatorMock.Object);
+        var scanner =
+            new WebsiteScanner(
+                new Mock<IPrivacyPolicyLocator>().Object);
 
-        var unreachableUrl =
-            "https://this-domain-should-not-exist-123456789.example";
+        var internalUrl =
+            "http://127.0.0.1";
 
         // Act
-        var exception = await Record.ExceptionAsync(
-            () => scanner.ScanAsync(unreachableUrl));
+        var exception =
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => scanner.ScanAsync(internalUrl));
 
         // Assert
-        Assert.NotNull(exception);
-
-        // Debug information
-        Console.WriteLine(
-            $"Exception type: {exception.GetType().FullName}");
-
-        Console.WriteLine(
-            $"Exception message: {exception.Message}");
+        Assert.Equal(
+            "The target URL is not allowed.",
+            exception.Message);
     }
 }

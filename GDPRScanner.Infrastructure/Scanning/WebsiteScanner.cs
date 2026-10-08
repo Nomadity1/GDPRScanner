@@ -1,5 +1,6 @@
 ﻿using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
+using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
 
@@ -68,6 +69,8 @@ public class WebsiteScanner : IWebsiteScanner
         // Create a new page within the browser context
         var page = await context.NewPageAsync();
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Navigate to the target URL and wait until the DOM content is fully loaded
         await page.GotoAsync(
             url,
@@ -82,6 +85,8 @@ public class WebsiteScanner : IWebsiteScanner
             throw new InvalidOperationException(
                 "The final URL is not allowed.");
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Create list of observations to be collected from the page
         var linkElements = await page.Locator("a").AllAsync();
@@ -106,8 +111,8 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Throwing an exception if tokens signal to cancel operation i.e. termination of tasks
         cancellationToken.ThrowIfCancellationRequested();
-        
-        // Here we will later CALL observations
 
-        }
+        // Here we may later CALL and RETURN observations etc. 
+
+    }
 }

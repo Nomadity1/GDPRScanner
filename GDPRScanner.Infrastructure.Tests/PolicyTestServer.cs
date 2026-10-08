@@ -83,6 +83,14 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                     case "/english":
                         body = "<html><body><a href='/redirect-policy'>Privacy Policy</a></body></html>";
                         break;
+                    case "/changing-links":
+                        body = "<html><body>" +
+                            string.Concat(Enumerable.Range(0, 200).Select(i => $"<a href='/item-{i}'>Menu {i}</a>")) +
+                            "<a href='/redirect-policy'>Personuppgiftspolicy - Privacy Policy</a>" +
+                            "<script>setInterval(() => { const a = document.createElement('a');" +
+                            "a.href='/banner'; a.innerText='Banner'; document.body.prepend(a); }, 5);</script>" +
+                            "</body></html>";
+                        break;
                     case "/missing":
                         body = "<html><body><a href='/contact'>Contact</a></body></html>";
                         break;

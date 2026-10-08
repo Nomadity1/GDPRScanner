@@ -114,27 +114,17 @@ public class WebsiteScanner : IWebsiteScanner
                 "The final URL is not allowed.");
         }
 
-        // Create list of observations to be collected from the page
-        var linkElements = await page.Locator("a").AllAsync();
-
-        var candidates = new List<PrivacyPolicyLinkCandidate>();
-
-        foreach (var link in linkElements)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var href = await link.GetAttributeAsync("href");
-
-            if (string.IsNullOrWhiteSpace(href))
-                continue;
-
-            var text = (await link.InnerTextAsync()).Trim();
-
-            candidates.Add(new PrivacyPolicyLinkCandidate
-            {
-                Href = href,
-                LinkText = text
-            });
-        }
+        // Capture links in one browser operation. Indexed locators can shift while
+        // page scripts insert banners or navigation links, causing links to be skipped.
+        var candidates = await page.Locator("a[href]")
+            .EvaluateAllAsync<PrivacyPolicyLinkCandidate[]>("""
+                elements => elements
+                    .map(element => ({
+                        Href: element.getAttribute('href') || '',
+                        LinkText: (element.innerText || '').trim()
+                    }))
+                    .filter(candidate => candidate.Href.trim().length > 0)
+                """);
 
 
         // Check cancellation before returning the collected scan data.

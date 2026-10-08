@@ -19,6 +19,20 @@ namespace GDPRScanner.Infrastructure.Tests;
 public class PolicyBrowserIntegrationTests
 {
     [Fact]
+    public async Task Scanner_KeepsFooterPolicyLink_WhenScriptsInsertOtherLinks()
+    {
+        await using var server = new PolicyTestServer();
+        var scanner = new WebsiteScanner(server.IsAllowedAsync);
+        var result = await scanner.ScanAsync(server.Origin + "/changing-links");
+        var observation = new PrivacyPolicyLocator().Locate(
+            Guid.NewGuid(), result.SourcePageUrl, result.PolicyLinkCandidates);
+
+        Assert.Equal(PolicyDetectionStatus.Found, observation.DetectionStatus);
+        Assert.Equal(server.Origin + "/redirect-policy", observation.PolicyUrl);
+        Assert.Equal("Personuppgiftspolicy - Privacy Policy", observation.MatchedLinkText);
+    }
+
+    [Fact]
     public async Task Fetch_ExtractsVisibleText_Title_AndFinalRedirectUrl()
     {
         await using var server = new PolicyTestServer();

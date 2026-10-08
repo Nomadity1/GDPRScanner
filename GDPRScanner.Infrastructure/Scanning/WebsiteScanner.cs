@@ -8,21 +8,26 @@ namespace GDPRScanner.Infrastructure.Scanning;
 // Class collecting information from a scanned webpage
 public class WebsiteScanner : IWebsiteScanner
 {
+    private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
-        : this(UrlSafetyValidator.IsAllowedAsync)
+        : this(privacyPolicyLocator, UrlSafetyValidator.IsAllowedAsync)
     {
     }
 
     // Only tests can allow their own local server and shorten navigation timeouts.
-    internal WebsiteScanner(Func<string, Task<bool>> isAllowed, float timeoutMs = 30_000)
+    internal WebsiteScanner(IPrivacyPolicyLocator privacyPolicyLocator, 
+        Func<string, Task<bool>> isAllowed, float timeoutMs = 30_000)
     {
+        _privacyPolicyLocator = privacyPolicyLocator;
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
     }
+
+    // SCAN TASK
     public async Task<WebsiteScanResult> ScanAsync(
         Guid scanId,
         string url,
@@ -40,6 +45,7 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Create a Playwright instance to handle browser automation
         using var playwright = await Playwright.CreateAsync();
+
         cancellationToken.ThrowIfCancellationRequested();
 
         // Launch a Chromium browser in headless mode
@@ -64,14 +70,17 @@ public class WebsiteScanner : IWebsiteScanner
         context.SetDefaultTimeout(_timeoutMs);
 
         // Cancellation stops waiting immediately; disposal closes the active page.
-        return await CollectAsync(context, url, cancellationToken).WaitAsync(cancellationToken);
+        return await CollectAsync(scanId, context, url, 
+            cancellationToken).WaitAsync(cancellationToken);
     }
 
+    // COLLECT TASK
     private async Task<WebsiteScanResult> CollectAsync(
-        IBrowserContext context, string url, CancellationToken cancellationToken)
+        Guid scanId, IBrowserContext context, 
+        string url, CancellationToken cancellationToken)
     {
 
-        // Block unsafe browser requests
+        // Allow safe and block unsafe browser requests
         await context.RouteAsync(
             "**/*",
             async route =>
@@ -105,6 +114,7 @@ public class WebsiteScanner : IWebsiteScanner
             });
 
         cancellationToken.ThrowIfCancellationRequested();
+
         // A failed source page must not be reported as a successful empty search.
         if (response is null || !response.Ok)
             throw new HttpRequestException("The scanned page could not be retrieved.");
@@ -128,16 +138,23 @@ public class WebsiteScanner : IWebsiteScanner
                     .filter(candidate => candidate.Href.trim().length > 0)
                 """);
 
+        var observation =
+            _privacyPolicyLocator.Locate(
+                scanId,
+                page.Url,
+                candidates);
 
         // Check cancellation before returning the collected scan data.
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Return the scanned page URL and the privacy-policy link candidates
-        // so the application layer can locate and fetch the policy.
+        // Return the scanned page id, URL, candidates and observations
+        //      so the application layer can locate and fetch the policy.
         return new WebsiteScanResult
         {
+            ScanId = scanId,
             SourcePageUrl = page.Url,
-            PolicyLinkCandidates = candidates
+            PolicyLinkCandidates = candidates,
+            PrivacyPolicyObservation = observation
         };
 
     }

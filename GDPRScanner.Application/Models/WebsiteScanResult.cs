@@ -1,4 +1,5 @@
 ﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Application.Models;
 
@@ -9,6 +10,9 @@ namespace GDPRScanner.Application.Models;
 
 public sealed class WebsiteScanResult
 {
+    // ScanId
+    public Guid ScanId { get; init; }
+
     // The final page URL after navigation and redirects.
     public string SourcePageUrl { get; init; } = string.Empty;
 
@@ -17,4 +21,7 @@ public sealed class WebsiteScanResult
         PolicyLinkCandidates
     { get; init; } =
         Array.Empty<PrivacyPolicyLinkCandidate>();
+
+    // Observations about the privacy policy found on the scanned page.
+    public PrivacyPolicyObservation? PrivacyPolicyObservation { get; init; }
 }

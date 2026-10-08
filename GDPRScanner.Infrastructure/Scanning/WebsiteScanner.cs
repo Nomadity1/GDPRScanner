@@ -26,6 +26,8 @@ public class WebsiteScanner : IWebsiteScanner
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
     }
+
+    // SCAN TASK
     public async Task<WebsiteScanResult> ScanAsync(
         Guid scanId,
         string url,
@@ -43,6 +45,7 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Create a Playwright instance to handle browser automation
         using var playwright = await Playwright.CreateAsync();
+
         cancellationToken.ThrowIfCancellationRequested();
 
         // Launch a Chromium browser in headless mode
@@ -71,12 +74,13 @@ public class WebsiteScanner : IWebsiteScanner
             cancellationToken).WaitAsync(cancellationToken);
     }
 
+    // COLLECT TASK
     private async Task<WebsiteScanResult> CollectAsync(
         Guid scanId, IBrowserContext context, 
         string url, CancellationToken cancellationToken)
     {
 
-        // Block unsafe browser requests
+        // Allow safe and block unsafe browser requests
         await context.RouteAsync(
             "**/*",
             async route =>
@@ -110,6 +114,7 @@ public class WebsiteScanner : IWebsiteScanner
             });
 
         cancellationToken.ThrowIfCancellationRequested();
+
         // A failed source page must not be reported as a successful empty search.
         if (response is null || !response.Ok)
             throw new HttpRequestException("The scanned page could not be retrieved.");
@@ -134,10 +139,10 @@ public class WebsiteScanner : IWebsiteScanner
                 """);
 
         var observation =
-    _privacyPolicyLocator.Locate(
-        scanId,
-        page.Url,
-        candidates);
+            _privacyPolicyLocator.Locate(
+                scanId,
+                page.Url,
+                candidates);
 
         // Check cancellation before returning the collected scan data.
         cancellationToken.ThrowIfCancellationRequested();

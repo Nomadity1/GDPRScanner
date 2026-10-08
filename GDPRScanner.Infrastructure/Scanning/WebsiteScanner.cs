@@ -3,7 +3,6 @@ using GDPRScanner.Application.Models;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
 
-
 namespace GDPRScanner.Infrastructure.Scanning;
 
 // Class collecting information from a scanned webpage
@@ -92,6 +91,8 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Create a new page within the browser context
         var page = await context.NewPageAsync();
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Navigate to the target URL and wait until the DOM content is fully loaded
         var response = await page.GotoAsync(

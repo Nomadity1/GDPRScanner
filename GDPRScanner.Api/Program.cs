@@ -6,6 +6,7 @@ using GDPRScanner.Application.Services;
 using System.Text.Json.Serialization;
 using GDPRScanner.Api.Hubs;
 using GDPRScanner.Api.Notifications;
+using GDPRScanner.Infrastructure.Scanning;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,9 @@ builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
 
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
+
+// Resolve a scanner inside the worker's separate scope for each scan job.
+builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
 
 // ===== API configuration =====
 

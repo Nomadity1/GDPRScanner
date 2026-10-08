@@ -14,18 +14,20 @@ public class WebsiteScanner : IWebsiteScanner
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
-        : this(UrlSafetyValidator.IsAllowedAsync)
+        : this(privacyPolicyLocator, UrlSafetyValidator.IsAllowedAsync)
     {
-        _privacyPolicyLocator = privacyPolicyLocator;
     }
 
     // Only tests can allow their own local server and shorten navigation timeouts.
-    internal WebsiteScanner(Func<string, Task<bool>> isAllowed, float timeoutMs = 30_000)
+    internal WebsiteScanner(IPrivacyPolicyLocator privacyPolicyLocator, 
+        Func<string, Task<bool>> isAllowed, float timeoutMs = 30_000)
     {
+        _privacyPolicyLocator = privacyPolicyLocator;
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
     }
     public async Task<WebsiteScanResult> ScanAsync(
+        Guid scanId,
         string url,
         CancellationToken cancellationToken = default)
     {
@@ -65,11 +67,13 @@ public class WebsiteScanner : IWebsiteScanner
         context.SetDefaultTimeout(_timeoutMs);
 
         // Cancellation stops waiting immediately; disposal closes the active page.
-        return await CollectAsync(context, url, cancellationToken).WaitAsync(cancellationToken);
+        return await CollectAsync(scanId, context, url, 
+            cancellationToken).WaitAsync(cancellationToken);
     }
 
     private async Task<WebsiteScanResult> CollectAsync(
-        IBrowserContext context, string url, CancellationToken cancellationToken)
+        Guid scanId, IBrowserContext context, 
+        string url, CancellationToken cancellationToken)
     {
 
         // Block unsafe browser requests
@@ -129,16 +133,23 @@ public class WebsiteScanner : IWebsiteScanner
                     .filter(candidate => candidate.Href.trim().length > 0)
                 """);
 
+        var observation =
+    _privacyPolicyLocator.Locate(
+        scanId,
+        page.Url,
+        candidates);
 
         // Check cancellation before returning the collected scan data.
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Return the scanned page URL and the privacy-policy link candidates
-        // so the application layer can locate and fetch the policy.
+        // Return the scanned page id, URL, candidates and observations
+        //      so the application layer can locate and fetch the policy.
         return new WebsiteScanResult
         {
+            ScanId = scanId,
             SourcePageUrl = page.Url,
-            PolicyLinkCandidates = candidates
+            PolicyLinkCandidates = candidates,
+            PrivacyPolicyObservation = observation
         };
 
     }

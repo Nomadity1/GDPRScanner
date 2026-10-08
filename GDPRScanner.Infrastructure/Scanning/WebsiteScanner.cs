@@ -17,7 +17,7 @@ public class WebsiteScanner : IWebsiteScanner
         cancellationToken.ThrowIfCancellationRequested();
 
         // Validate the target URL before opening the browser
-        if (!UrlSafetyValidator.IsAllowed(url))
+        if (!await UrlSafetyValidator.IsAllowedAsync(url))
         {
             throw new InvalidOperationException(
                 "The target URL is not allowed.");
@@ -35,11 +35,30 @@ public class WebsiteScanner : IWebsiteScanner
                     Headless = true
                 });
 
-        // Create an isolated browser context
+        // Create an isolated browser context with lifespan over one scan
         await using var context =
             await browser.NewContextAsync();
 
-        // Create a new page within browser context
+        // Block unsafe browser requests
+        await context.RouteAsync(
+            "**/*",
+            async route =>
+            {
+                var requestUrl = route.Request.Url;
+
+                if (!await UrlSafetyValidator.IsAllowedAsync(
+                        requestUrl))
+                {
+                    await route.AbortAsync(
+                        "blockedbyclient");
+
+                    return;
+                }
+
+                await route.ContinueAsync();
+            });
+
+        // Create a new page within the browser context
         var page = await context.NewPageAsync();
 
         // Navigate to the target URL and wait until the DOM content is fully loaded
@@ -51,7 +70,7 @@ public class WebsiteScanner : IWebsiteScanner
             });
 
         // Check the final URL after possible redirects
-        if (!UrlSafetyValidator.IsAllowed(page.Url))
+        if (!await UrlSafetyValidator.IsAllowedAsync(page.Url))
         {
             throw new InvalidOperationException(
                 "The final URL is not allowed.");
@@ -78,25 +97,10 @@ public class WebsiteScanner : IWebsiteScanner
             });
         }
 
-        // The more complex preliminary version for later - maybe: 
-        //var links = await page.Locator("a").EvaluateAllAsync(
-        //elements => elements
-        //    .Select(element => new
-        //    {
-        //        Href = element.GetAttribute("href"),
-        //        Text = element.TextContent
-        //    })
-        //    .Where(x => !string.IsNullOrWhiteSpace(x.Href))
-        //    .Select(x => new
-        //    {
-        //        Href = x.Href!,
-        //        Text = x.Text ?? string.Empty
-        //    })
-        //    .ToList());
-
         // Throwing an exception if tokens signal to cancel operation i.e. termination of tasks
         cancellationToken.ThrowIfCancellationRequested();
-        // Here we will later start collecting observations
+        
+        // Here we will later CALL observations
 
         }
 }

@@ -8,6 +8,7 @@ namespace GDPRScanner.Infrastructure.Scanning;
 // Class collecting information from a scanned webpage
 public class WebsiteScanner : IWebsiteScanner
 {
+    private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
 
@@ -15,6 +16,7 @@ public class WebsiteScanner : IWebsiteScanner
         IPrivacyPolicyLocator privacyPolicyLocator)
         : this(UrlSafetyValidator.IsAllowedAsync)
     {
+        _privacyPolicyLocator = privacyPolicyLocator;
     }
 
     // Only tests can allow their own local server and shorten navigation timeouts.
@@ -24,6 +26,7 @@ public class WebsiteScanner : IWebsiteScanner
         _timeoutMs = timeoutMs;
     }
     public async Task<WebsiteScanResult> ScanAsync(
+        Guid scanId, 
         string url,
         CancellationToken cancellationToken = default)
     {

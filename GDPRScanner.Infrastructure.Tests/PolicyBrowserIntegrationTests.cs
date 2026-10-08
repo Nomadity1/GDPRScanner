@@ -23,7 +23,7 @@ public class PolicyBrowserIntegrationTests
     {
         await using var server = new PolicyTestServer();
         var scanner = new WebsiteScanner(server.IsAllowedAsync);
-        var result = await scanner.ScanAsync(server.Origin + "/changing-links");
+        var result = await scanner.ScanAsync(Guid.NewGuid(), server.Origin + "/changing-links");
         var observation = new PrivacyPolicyLocator().Locate(
             Guid.NewGuid(), result.SourcePageUrl, result.PolicyLinkCandidates);
 
@@ -62,7 +62,7 @@ public class PolicyBrowserIntegrationTests
         var task = fetchPolicy
             ? (Task)new PrivacyPolicyFetcher(Playwright.CreateAsync, server.IsAllowedAsync, 500)
                 .FetchAsync(Guid.NewGuid(), server.Origin + "/slow")
-            : new WebsiteScanner(server.IsAllowedAsync, 500).ScanAsync(server.Origin + "/slow");
+            : new WebsiteScanner(server.IsAllowedAsync, 500).ScanAsync(Guid.NewGuid(), server.Origin + "/slow");
 
         // The watchdog uses cancellation so it cannot be mistaken for the expected timeout.
         using var watchdog = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -81,7 +81,7 @@ public class PolicyBrowserIntegrationTests
             ? (Task)new PrivacyPolicyFetcher(Playwright.CreateAsync, server.IsAllowedAsync)
                 .FetchAsync(Guid.NewGuid(), server.Origin + "/slow", cancellation.Token)
             : new WebsiteScanner(server.IsAllowedAsync)
-                .ScanAsync(server.Origin + "/slow", cancellation.Token);
+                .ScanAsync(Guid.NewGuid(), server.Origin + "/slow", cancellation.Token);
 
         // Cancel only once Chromium has reached the server, not before launch.
         try

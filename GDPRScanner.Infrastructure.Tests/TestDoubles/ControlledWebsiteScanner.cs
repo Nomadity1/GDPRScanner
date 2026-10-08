@@ -22,9 +22,12 @@ public class ControlledWebsiteScanner : IWebsiteScanner
     public Task Started => _started.Task;
 
     public async Task<WebsiteScanResult> ScanAsync(
+        Guid scanId,
         string url,
         CancellationToken cancellationToken = default)
     {
+        _ = scanId;
+
         // Tell the test that the worker has started scanning.
         _started.TrySetResult(true);
 

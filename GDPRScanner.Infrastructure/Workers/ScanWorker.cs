@@ -95,6 +95,7 @@ public class ScanWorker : BackgroundService
 
                     // Finish this scan before taking another job.
                     var scanResult = await scanner.ScanAsync(
+                        job.ScanId,
                         job.Url,
                         timeoutCts.Token);
 

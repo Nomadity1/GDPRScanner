@@ -1,9 +1,7 @@
 ﻿using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
-using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
-
 
 namespace GDPRScanner.Infrastructure.Scanning;
 

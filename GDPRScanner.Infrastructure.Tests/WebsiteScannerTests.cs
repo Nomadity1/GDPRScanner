@@ -1,10 +1,5 @@
 using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Application.Models;
-using GDPRScanner.Domain.Entities;
-using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Scanning;
-using GDPRScanner.Infrastructure.Security;
-using Microsoft.Playwright;
 using Moq;
 
 namespace GDPRScanner.Infrastructure.Tests.Scanning;

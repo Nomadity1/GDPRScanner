@@ -1,0 +1,95 @@
+﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Enums;
+using GDPRScanner.Application.Abstractions;
+
+namespace GDPRScanner.Application.Services;
+
+// Coordinates privacy-policy detection and content retrieval.
+public class PrivacyPolicyService
+{
+    private readonly IPrivacyPolicyLocator _locator;
+    private readonly IPrivacyPolicyFetcher _fetcher;
+
+    public PrivacyPolicyService(
+        IPrivacyPolicyLocator locator,
+        IPrivacyPolicyFetcher fetcher)
+    {
+        _locator = locator;
+        _fetcher = fetcher;
+    }
+    // Processes the scan context by locating and retrieving the privacy policy.
+    public async Task ProcessAsync(
+    ScanAnalysisContext context,
+    string sourcePageUrl,
+    IReadOnlyCollection<PrivacyPolicyLinkCandidate> candidates,
+    CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(candidates);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Clear content from any previous processing attempt.
+        context.PolicyContent = null;
+
+        // Locate a possible policy link among the collected candidates.
+        var observation = _locator.Locate(
+            context.ScanId,
+            sourcePageUrl,
+            candidates);
+
+        context.PolicyObservation = observation;
+
+        // Preserve the detection outcome when no policy was found.
+        if (observation.DetectionStatus != PolicyDetectionStatus.Found)
+        {
+            return;
+        }
+
+        // A detected policy must have an address before retrieval can start.
+        if (string.IsNullOrWhiteSpace(observation.PolicyUrl))
+        {
+            observation.RetrievalStatus = PolicyRetrievalStatus.Failed;
+            observation.ErrorMessage =
+                "A policy was detected, but its address is unavailable.";
+            return;
+        }
+
+        try
+        {
+            // Fetch and extract the content using the supplied implementation.
+            var policy = await _fetcher.FetchAsync(
+                observation.Id,
+                observation.PolicyUrl,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            context.PolicyContent = policy;
+            observation.RetrievalStatus = PolicyRetrievalStatus.Succeeded;
+            observation.ErrorMessage = null;
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            // Let the worker handle scan cancellation or its overall timeout.
+            throw;
+        }
+        catch (TimeoutException)
+        {
+            // Keep the detected link even when retrieval times out.
+            observation.RetrievalStatus = PolicyRetrievalStatus.Failed;
+            observation.ErrorMessage =
+                "The privacy-policy page took too long to load.";
+        }
+        catch (HttpRequestException)
+        {
+            // Keep the detected link when an HTTP retrieval attempt fails.
+            observation.RetrievalStatus = PolicyRetrievalStatus.Failed;
+            observation.ErrorMessage =
+                "The privacy-policy page could not be retrieved.";
+        }
+    }
+}
+

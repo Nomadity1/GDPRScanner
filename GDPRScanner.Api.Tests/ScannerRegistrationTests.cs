@@ -18,5 +18,9 @@ public class ScannerRegistrationTests
         var scanner = scope.ServiceProvider.GetRequiredService<IWebsiteScanner>();
 
         Assert.IsType<WebsiteScanner>(scanner);
+        Assert.IsType<PrivacyPolicyFetcher>(
+            scope.ServiceProvider.GetRequiredService<IPrivacyPolicyFetcher>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<
+            GDPRScanner.Application.Services.PrivacyPolicyService>());
     }
 }

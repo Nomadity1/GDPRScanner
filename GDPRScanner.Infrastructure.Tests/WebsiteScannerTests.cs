@@ -20,7 +20,7 @@ public class WebsiteScannerTests
         // Act
         var exception =
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => scanner.ScanAsync(internalUrl));
+                () => scanner.ScanAsync(Guid.NewGuid(), internalUrl));
 
         // Assert
         Assert.Equal(

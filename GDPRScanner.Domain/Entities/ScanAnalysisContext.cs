@@ -11,6 +11,12 @@ public class ScanAnalysisContext
 
     public ScanStatus Status { get; set; }
 
+    // Stores the outcome of searching for a privacy-policy link.
+    public PrivacyPolicyObservation? PolicyObservation { get; set; }
+
+    // Stores retrieved policy content when retrieval succeeds.
+    public PrivacyPolicy? PolicyContent { get; set; }
+
     // To be further developed 
     // What is the scan working with? What did it find?
     // Observations, Classifications, Evidence, Findings 

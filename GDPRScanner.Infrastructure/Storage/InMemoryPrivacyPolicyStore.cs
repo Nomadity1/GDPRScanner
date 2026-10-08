@@ -7,21 +7,49 @@ namespace GDPRScanner.Infrastructure.Storage;
 // Stores retrieved policy content in memory until the application stops.
 public class InMemoryPrivacyPolicyStore : IPrivacyPolicyStore
 {
-    private readonly ConcurrentDictionary<Guid, PrivacyPolicy> _policies = new();
+    private readonly ConcurrentDictionary<Guid, PrivacyPolicyResult> _policies = new();
 
-    public void Save(Guid scanId, PrivacyPolicy policy)
+    public void Save(PrivacyPolicyResult result)
     {
-        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(result.Observation);
+        if (result.Content is not null &&
+            result.Content.ObservationId != result.Observation.Id)
+        {
+            throw new ArgumentException("Content must belong to the supplied observation.", nameof(result));
+        }
 
         // Add new content or replace the existing content for this scan.
-        _policies[scanId] = policy;
+        _policies[result.Observation.ScanId] = Copy(result);
     }
 
-    public PrivacyPolicy? Get(Guid scanId)
+    public PrivacyPolicyResult? Get(Guid scanId)
     {
         // Return null when no policy content has been saved.
         return _policies.TryGetValue(scanId, out var policy)
-            ? policy
+            ? Copy(policy)
             : null;
+    }
+
+    // Copy mutable observations so callers cannot change saved state indirectly.
+    private static PrivacyPolicyResult Copy(PrivacyPolicyResult result)
+    {
+        var observation = result.Observation;
+        return new PrivacyPolicyResult
+        {
+            Observation = new PrivacyPolicyObservation
+            {
+                Id = observation.Id,
+                ScanId = observation.ScanId,
+                SourcePageUrl = observation.SourcePageUrl,
+                DetectionStatus = observation.DetectionStatus,
+                PolicyUrl = observation.PolicyUrl,
+                MatchedLinkText = observation.MatchedLinkText,
+                ObservedAtUtc = observation.ObservedAtUtc,
+                RetrievalStatus = observation.RetrievalStatus,
+                ErrorMessage = observation.ErrorMessage
+            },
+            Content = result.Content
+        };
     }
 }

@@ -2,12 +2,12 @@
 
 namespace GDPRScanner.Application.Abstractions;
 
-// Stores retrieved policy content for each scan.
+// Stores policy observations and optional content for each scan.
 public interface IPrivacyPolicyStore
 {
-    // Save or replace the policy content belonging to a scan.
-    void Save(Guid scanId, PrivacyPolicy policy);
+    // Save or replace the result using the observation's ScanId.
+    void Save(PrivacyPolicyResult result);
 
-    // Return the stored content, or null if none has been saved.
-    PrivacyPolicy? Get(Guid scanId);
+    // Null means no result has been saved, not that no policy was detected.
+    PrivacyPolicyResult? Get(Guid scanId);
 }

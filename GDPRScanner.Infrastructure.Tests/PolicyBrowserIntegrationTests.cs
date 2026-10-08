@@ -22,7 +22,7 @@ public class PolicyBrowserIntegrationTests
     public async Task Scanner_KeepsFooterPolicyLink_WhenScriptsInsertOtherLinks()
     {
         await using var server = new PolicyTestServer();
-        var scanner = new WebsiteScanner(server.IsAllowedAsync);
+        var scanner = new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync);
         var result = await scanner.ScanAsync(Guid.NewGuid(), server.Origin + "/changing-links");
         var observation = new PrivacyPolicyLocator().Locate(
             Guid.NewGuid(), result.SourcePageUrl, result.PolicyLinkCandidates);
@@ -62,7 +62,7 @@ public class PolicyBrowserIntegrationTests
         var task = fetchPolicy
             ? (Task)new PrivacyPolicyFetcher(Playwright.CreateAsync, server.IsAllowedAsync, 500)
                 .FetchAsync(Guid.NewGuid(), server.Origin + "/slow")
-            : new WebsiteScanner(server.IsAllowedAsync, 500).ScanAsync(Guid.NewGuid(), server.Origin + "/slow");
+            : new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync, 500).ScanAsync(Guid.NewGuid(), server.Origin + "/slow");
 
         // The watchdog uses cancellation so it cannot be mistaken for the expected timeout.
         using var watchdog = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -80,7 +80,7 @@ public class PolicyBrowserIntegrationTests
         var task = fetchPolicy
             ? (Task)new PrivacyPolicyFetcher(Playwright.CreateAsync, server.IsAllowedAsync)
                 .FetchAsync(Guid.NewGuid(), server.Origin + "/slow", cancellation.Token)
-            : new WebsiteScanner(server.IsAllowedAsync)
+            : new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync)
                 .ScanAsync(Guid.NewGuid(), server.Origin + "/slow", cancellation.Token);
 
         // Cancel only once Chromium has reached the server, not before launch.
@@ -126,7 +126,7 @@ public class PolicyBrowserIntegrationTests
         services.AddSingleton<IScanStateStore>(states);
         services.AddSingleton<IPrivacyPolicyStore>(policies);
         services.AddSingleton<IScanStatusNotifier>(notifier);
-        services.AddScoped<IWebsiteScanner>(_ => new WebsiteScanner(server.IsAllowedAsync));
+        services.AddScoped<IWebsiteScanner>(_ => new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync));
         services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
         services.AddScoped<IPrivacyPolicyFetcher>(_ =>
             new PrivacyPolicyFetcher(Playwright.CreateAsync, server.IsAllowedAsync));

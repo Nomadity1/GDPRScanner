@@ -38,7 +38,7 @@ GDPRScanner/
 │ │  
 │ ├── GDPRScanner.Domain/  
 │ ├── GDPRScanner.Application/  
-│ ├── GDPRScanner.Infrastructure/  
+│ ├── GDPRScanner.Infrastructure/ [The Scanner och the ScannerWorker are located here]
 │ ├── GDPRScanner.Shared/  
 │ └── GDPRScanner.Api/  
 │  
@@ -49,18 +49,39 @@ GDPRScanner/
 │ └── GDPRScanner.Api.Tests/  
 │  
 └── frontend/  
-└── gdpr-scanner-frontend/  
-  
-- Scanner uses browser automation with Playwright  
-- No database, no EF Core, no persistent storage – all information from a scan exists only during the current execution and is discarded afterwards.  
-  
-##### DEPENDENCIES  
-  
-Dependencies through project references point inwards throughout the solution:  
-  
-UI -> Application, Shared  
-API -> Application, Shared  
-Infrastructure -> Application, Domain, Shared  
-Application -> Domain, Shared  
-Domain -> No project references  
-Shared -> No project references  
+└── gdpr-scanner-frontend/
+
+The solution does not contain any database and no persistent storage. This means that all information from a scan only exists during the current execution and is discarded afterwards.
+
+##### SCANNER BROWSER AUTOMATION
+
+The scanner uses Microsoft.Playwright with Chromium for browser automation.
+
+### Install Playwright
+
+The `GDPRScanner.Infrastructure` project references:
+
+    Microsoft.Playwright
+
+After restoring/building the project, install the Chromium browser:
+
+```powershell
+    dotnet build
+    pwsh .\bin\Debug\net10.0\playwright.ps1 install chromium
+
+### Verify browser installation
+To list installed Playwright browsers:
+    pwsh .\bin\Debug\net10.0\playwright.ps1 install --list
+
+##### DEPENDENCIES
+
+Dependencies through project references point inwards throughout the solution:
+
+UI -> Application, Shared
+API -> Application, Shared
+Infrastructure -> Application, Domain, Shared
+Application -> Domain, Shared
+Domain -> No project references
+Shared -> No project references
+
+```

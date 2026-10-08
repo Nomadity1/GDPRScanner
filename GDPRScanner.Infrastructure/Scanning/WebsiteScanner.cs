@@ -24,10 +24,11 @@ public class WebsiteScanner : IWebsiteScanner
         _timeoutMs = timeoutMs;
     }
     public async Task<WebsiteScanResult> ScanAsync(
+        Guid scanId,
         string url,
         CancellationToken cancellationToken = default)
     {
-
+        _ = scanId;
         cancellationToken.ThrowIfCancellationRequested();
 
         // Validate the target URL before opening the browser

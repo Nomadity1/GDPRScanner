@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getScanStatus } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
 
-export default function ScanStatus({ scanId }) {
+export default function ScanStatus({ scanId, children }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -22,7 +22,8 @@ export default function ScanStatus({ scanId }) {
     }
 
     function handleStatusChanged(update) {
-      if (!isActive || update.scanId.toLowerCase() !== scanId.toLowerCase()) return;
+      if (!isActive || update.scanId.toLowerCase() !== scanId.toLowerCase())
+        return;
       updateVersion++;
       updateView({ status: update.status, errorMessage: update.errorMessage });
     }
@@ -38,15 +39,19 @@ export default function ScanStatus({ scanId }) {
 
       // Do not let an older HTTP response overwrite a newer live update.
       if (isActive && refresh === refreshVersion && version === updateVersion) {
-        updateView({ status: current.status, errorMessage: current.errorMessage });
+        updateView({
+          status: current.status,
+          errorMessage: current.errorMessage,
+        });
       }
     }
 
     function showError(error) {
       updateView({
-        connectionError: error instanceof Error
-          ? error.message
-          : "Could not receive scan updates.",
+        connectionError:
+          error instanceof Error
+            ? error.message
+            : "Could not receive scan updates.",
       });
     }
 
@@ -63,7 +68,8 @@ export default function ScanStatus({ scanId }) {
       refreshVersion++;
       updateView({
         connectionState: "Disconnected",
-        connectionError: "Live updates disconnected. Reload the page to reconnect.",
+        connectionError:
+          "Live updates disconnected. Reload the page to reconnect.",
       });
     });
 
@@ -98,13 +104,19 @@ export default function ScanStatus({ scanId }) {
   if (status === "Queued") message = "Waiting for the scan to start...";
   if (status === "Running") message = "Scanning...";
   if (status === "Completed") message = "Scan completed.";
-  if (status === "Failed") message = errorMessage || "The scan could not be completed.";
+  if (status === "Failed")
+    message = errorMessage || "The scan could not be completed.";
 
   return (
     <div>
       <p role={status === "Failed" ? "alert" : "status"}>{message}</p>
-      {connectionState !== "Connected" && <p>Live updates: {connectionState}...</p>}
+      {connectionState !== "Connected" && (
+        <p>Live updates: {connectionState}...</p>
+      )}
       {connectionError && <p role="alert">{connectionError}</p>}
+
+      {/* Display result content only after the scan has completed. */}
+      {status === "Completed" && children}
     </div>
   );
 }

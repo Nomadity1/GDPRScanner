@@ -16,7 +16,7 @@ public class WebsiteScanner : IWebsiteScanner
     {
         _privacyPolicyLocator = privacyPolicyLocator;
     }
-    public async Task ScanAsync(
+    public async Task<WebsiteScanResult> ScanAsync(
         string url,
         CancellationToken cancellationToken = default)
     {
@@ -104,10 +104,17 @@ public class WebsiteScanner : IWebsiteScanner
             });
         }
 
-        // Throwing an exception if tokens signal to cancel operation i.e. termination of tasks
-        cancellationToken.ThrowIfCancellationRequested();
-        
-        // Here we will later CALL observations
 
-        }
+        // Check cancellation before returning the collected scan data.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Return the scanned page URL and the privacy-policy link candidates
+        // so the application layer can locate and fetch the policy.
+        return new WebsiteScanResult
+        {
+            SourcePageUrl = page.Url,
+            PolicyLinkCandidates = candidates
+        };
+
+    }
 }

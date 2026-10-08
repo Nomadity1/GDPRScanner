@@ -40,3 +40,24 @@ export async function getScanStatus(scanId) {
 
   return await response.json();
 }
+
+
+// Fetch scan metadata and the stored privacy-policy result.
+export async function getPrivacyPolicyResult(scanId, signal) {
+  const API_BASE_URL = "https://localhost:7059/api";
+
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/privacy-policy`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error("The scan could not be found.");
+    }
+
+    throw new Error("Could not load the privacy-policy result.");
+  }
+
+  return await response.json();
+}

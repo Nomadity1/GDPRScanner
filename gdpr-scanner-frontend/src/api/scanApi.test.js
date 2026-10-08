@@ -1,0 +1,87 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { getPrivacyPolicyResult } from "./scanApi";
+
+// Restore the real fetch after each test.
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test("fetches and returns the privacy-policy result", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+  const controller = new AbortController();
+
+  const expectedResult = {
+    scanId,
+    scannedUrl: "https://example.com",
+    status: "Completed",
+    policy: {
+      detectionStatus: "Found",
+      policyUrl: "https://example.com/privacy",
+      retrievalStatus: "Succeeded",
+    },
+    errorMessage: null,
+  };
+
+  // Simulate a successful API response.
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => expectedResult,
+  });
+
+  vi.stubGlobal("fetch", fetchMock);
+
+  const result = await getPrivacyPolicyResult(
+    scanId,
+    controller.signal,
+  );
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    `https://localhost:7059/api/scans/${scanId}/privacy-policy`,
+    { signal: controller.signal },
+  );
+
+  expect(result).toEqual(expectedResult);
+});
+
+test.each([
+  [404, "The scan could not be found."],
+  [500, "Could not load the privacy-policy result."],
+])("handles HTTP %s", async (status, expectedMessage) => {
+  // Simulate an unsuccessful API response.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: false,
+      status,
+    }),
+  );
+
+  await expect(
+    getPrivacyPolicyResult("11111111-1111-1111-1111-111111111111"),
+  ).rejects.toThrow(expectedMessage);
+});
+
+test("returns scan metadata when the policy result is not available yet", async () => {
+  const expectedResult = {
+    scanId: "11111111-1111-1111-1111-111111111111",
+    scannedUrl: "https://example.com",
+    status: "Running",
+    policy: null,
+    errorMessage: null,
+  };
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => expectedResult,
+    }),
+  );
+
+  const result = await getPrivacyPolicyResult(expectedResult.scanId);
+
+  expect(result).toEqual(expectedResult);
+  expect(result.policy).toBeNull();
+});

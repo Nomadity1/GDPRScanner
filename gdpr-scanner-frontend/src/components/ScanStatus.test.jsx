@@ -2,7 +2,8 @@ import { StrictMode } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import ScanStatus from "./ScanStatus";
-import { getScanStatus } from "../api/scanApi";
+import { getScanStatus, getPrivacyPolicyResult } from "../api/scanApi";
+import PrivacyPolicyResultLoader from "./PrivacyPolicyResultLoader";
 import { createScanHubConnection } from "../api/signalRClient";
 
 // Replace network dependencies with controlled test doubles.
@@ -10,6 +11,49 @@ vi.mock("../api/scanApi");
 vi.mock("../api/signalRClient");
 
 let connection;
+
+test("loads the privacy result only after a Completed update", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+  getScanStatus.mockResolvedValue({ scanId, status: "Queued", errorMessage: null });
+  getPrivacyPolicyResult.mockResolvedValue({
+    policy: {
+      detectionStatus: "Found",
+      policyUrl: "https://example.com/privacy",
+      retrievalStatus: "Succeeded",
+    },
+  });
+
+  // Use the real loader so the test verifies when its API request starts.
+  render(
+    <ScanStatus scanId={scanId}>
+      <PrivacyPolicyResultLoader scanId={scanId} />
+    </ScanStatus>,
+  );
+
+  expect(await screen.findByText("Waiting for the scan to start...")).toBeInTheDocument();
+  expect(getPrivacyPolicyResult).not.toHaveBeenCalled();
+
+  const handleStatusChanged = connection.on.mock.calls.find(
+    ([eventName]) => eventName === "ScanStatusChanged",
+  )[1];
+
+  // Running scans must not request a result that is still being produced.
+  act(() => {
+    handleStatusChanged({ scanId, status: "Running", errorMessage: null });
+  });
+  expect(screen.getByText("Scanning...")).toBeInTheDocument();
+  expect(getPrivacyPolicyResult).not.toHaveBeenCalled();
+
+  await act(async () => {
+    handleStatusChanged({ scanId, status: "Completed", errorMessage: null });
+  });
+
+  expect(await screen.findByRole("link", { name: "Open privacy policy" })).toHaveAttribute(
+    "href", "https://example.com/privacy",
+  );
+  expect(getPrivacyPolicyResult).toHaveBeenCalledTimes(1);
+  expect(getPrivacyPolicyResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+});
 
 beforeEach(() => {
   vi.resetAllMocks();

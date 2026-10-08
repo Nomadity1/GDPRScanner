@@ -7,6 +7,7 @@ import ScanForm from "../components/ScanForm";
 import { startScan } from "../api/scanApi";
 import "./ScanPage.css";
 import ScanStatus from "../components/ScanStatus";
+import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
 
 export default function ScanPage() {
   const [url, setUrl] = useState("");
@@ -82,8 +83,12 @@ export default function ScanPage() {
             )}
           </div>
 
-          {/* Display the live scan status. */}
-          {scanId && <ScanStatus scanId={scanId} />}
+          {/* Display live status and load the result after scan completion. */}
+          {scanId && (
+            <ScanStatus scanId={scanId}>
+              <PrivacyPolicyResultLoader scanId={scanId} />
+            </ScanStatus>
+          )}
 
           <p className="scan-page-assist">
             Ensure your website is publicly accessible for the scan to work

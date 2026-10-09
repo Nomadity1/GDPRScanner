@@ -25,12 +25,14 @@ public class PrivacyPolicyServiceTests
         return new PrivacyPolicyService(_locator.Object, _fetcher.Object);
     }
 
-    private PrivacyPolicyObservation Observation(PolicyDetectionStatus status) => new()
+    private PrivacyPolicyObservation Observation(PolicyDetectionStatus status) =>
+    new(
+        detectionStatus: status,
+        searchCompleted: status != PolicyDetectionStatus.CouldNotCheck,
+        policyUrl: status == PolicyDetectionStatus.Found ? PolicyUrl : null)
     {
         ScanId = _context.ScanId,
-        SourcePageUrl = SourceUrl,
-        DetectionStatus = status,
-        PolicyUrl = status == PolicyDetectionStatus.Found ? PolicyUrl : null
+        SourcePageUrl = SourceUrl
     };
 
     [Fact]

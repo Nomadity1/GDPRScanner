@@ -12,10 +12,26 @@ public class ScanAnalysisContext
     public ScanStatus Status { get; set; }
 
     // Stores the outcome of searching for a privacy-policy link.
+    //      May be further developed as list and collection
     public PrivacyPolicyObservation? PolicyObservation { get; set; }
 
     // Stores retrieved policy content when retrieval succeeds.
     public PrivacyPolicy? PolicyContent { get; set; }
+
+    // Make several findings possible by list 
+    private readonly List<Finding> _findings = [];
+
+    // Read-only collections to expose findings
+    public IReadOnlyCollection<Finding> Findings =>
+        _findings.AsReadOnly();
+
+    // Method to add multiple findings to the context
+    public void AddFindings(IEnumerable<Finding> findings)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+
+        _findings.AddRange(findings);
+    }
 
     // To be further developed 
     // What is the scan working with? What did it find?

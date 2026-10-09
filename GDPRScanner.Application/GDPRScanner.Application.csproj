@@ -21,7 +21,6 @@
     <Folder Include="Analysis\" />
     <Folder Include="Classification\" />
     <Folder Include="Evidence\" />
-    <Folder Include="Rules\" />
   </ItemGroup>
 
 </Project>

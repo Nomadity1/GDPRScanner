@@ -44,13 +44,13 @@ public class PrivacyPolicyLocator : IPrivacyPolicyLocator
             UriKind.Absolute,
             out var baseUri))
         {
-            return new PrivacyPolicyObservation // Creates observation 
+            return new PrivacyPolicyObservation( // Creates observation
+                PolicyDetectionStatus.CouldNotCheck,
+                searchCompleted: false,
+                errorMessage: "The source page URL is invalid.")
             {
                 ScanId = scanId,
-                SourcePageUrl = sourcePageUrl,
-                DetectionStatus = PolicyDetectionStatus.CouldNotCheck,
-                RetrievalStatus = PolicyRetrievalStatus.NotAttempted,
-                ErrorMessage = "The source page URL is invalid."
+                SourcePageUrl = sourcePageUrl
             };
         }
 
@@ -89,25 +89,22 @@ public class PrivacyPolicyLocator : IPrivacyPolicyLocator
 
         if (selected == null)
         {
-            return new PrivacyPolicyObservation
+            return new PrivacyPolicyObservation(
+                PolicyDetectionStatus.NotDetected, 
+                searchCompleted: true)
             {
                 ScanId = scanId,
                 SourcePageUrl = sourcePageUrl,
-                DetectionStatus = PolicyDetectionStatus.NotDetected,
-                PolicyUrl = null,
-                MatchedLinkText = null,
-                RetrievalStatus = PolicyRetrievalStatus.NotAttempted
             };
         }
 
-        return new PrivacyPolicyObservation
+        return new PrivacyPolicyObservation(
+            PolicyDetectionStatus.Found, 
+            searchCompleted: true, 
+            policyUrl: NormalizeUrl(selected.PolicyUri))
         {
             ScanId = scanId,
             SourcePageUrl = sourcePageUrl,
-            DetectionStatus = PolicyDetectionStatus.Found,
-            PolicyUrl = NormalizeUrl(selected.PolicyUri),
-            MatchedLinkText = selected.Candidate.LinkText,
-            RetrievalStatus = PolicyRetrievalStatus.NotAttempted
         };
     }
 

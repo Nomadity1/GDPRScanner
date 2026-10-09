@@ -21,14 +21,14 @@ namespace GDPRScanner.Domain.Entities
             = DateTimeOffset.UtcNow;
 
         // The status of the detection attempt (Found, NotDetected, CouldNotCheck)
-        public PolicyDetectionStatus DetectionStatus { get; private set; }
+        public PolicyDetectionStatus DetectionStatus { get; set; }
 
         // The status of the retrieval attempt (NotAttempted, Succeeded, Failed)
-        public PolicyRetrievalStatus RetrievalStatus { get; private set; }
+        public PolicyRetrievalStatus RetrievalStatus { get;  set; }
                     = PolicyRetrievalStatus.NotAttempted;
 
         // Completion bool to be used by the analysis engine
-        public bool SearchCompleted { get; private set; }
+        public bool SearchCompleted { get; set; }
 
         // A readable explanation if detection or retrieval failed
         public string? ErrorMessage { get; set; }

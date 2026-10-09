@@ -12,12 +12,12 @@ public sealed class TestPrivacyPolicyLocator : IPrivacyPolicyLocator
         string sourcePageUrl,
         IReadOnlyCollection<PrivacyPolicyLinkCandidate> candidates)
     {
-        return new PrivacyPolicyObservation
+        return new PrivacyPolicyObservation(
+            PolicyDetectionStatus.NotDetected,
+            searchCompleted: true)
         {
             ScanId = scanId,
-            SourcePageUrl = sourcePageUrl,
-            DetectionStatus = PolicyDetectionStatus.NotDetected,
-            RetrievalStatus = PolicyRetrievalStatus.NotAttempted
+            SourcePageUrl = sourcePageUrl
         };
     }
 }

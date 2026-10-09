@@ -56,7 +56,9 @@ public class PrivacyPolicyEndpointTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = Client(factory);
         var id = SeedScan(factory, ScanStatus.Completed);
-        var observation = new PrivacyPolicyObservation
+        var observation = new PrivacyPolicyObservation(
+            PolicyDetectionStatus.NotDetected, searchCompleted: true, 
+            retrievalStatus: PolicyRetrievalStatus.NotAttempted)
         {
             ScanId = id, SourcePageUrl = "https://example.com",
             DetectionStatus = detection, RetrievalStatus = retrieval,

@@ -37,17 +37,18 @@ public class InMemoryPrivacyPolicyStore : IPrivacyPolicyStore
         var observation = result.Observation;
         return new PrivacyPolicyResult
         {
-            Observation = new PrivacyPolicyObservation
+            Observation = new PrivacyPolicyObservation(
+                observation.DetectionStatus,
+                observation.SearchCompleted,
+                observation.PolicyUrl,
+                observation.RetrievalStatus,
+                observation.ErrorMessage)
             {
                 Id = observation.Id,
                 ScanId = observation.ScanId,
                 SourcePageUrl = observation.SourcePageUrl,
-                DetectionStatus = observation.DetectionStatus,
-                PolicyUrl = observation.PolicyUrl,
                 MatchedLinkText = observation.MatchedLinkText,
-                ObservedAtUtc = observation.ObservedAtUtc,
-                RetrievalStatus = observation.RetrievalStatus,
-                ErrorMessage = observation.ErrorMessage
+                ObservedAtUtc = observation.ObservedAtUtc
             },
             Content = result.Content
         };

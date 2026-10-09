@@ -1,11 +1,28 @@
 ﻿using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Storage;
+using GDPRScanner.Domain.Enums;
 using Xunit;
 
 namespace GDPRScanner.Infrastructure.Tests;
 
 public class InMemoryPrivacyPolicyStoreTests
 {
+
+    // Helper class 
+    private static PrivacyPolicyObservation CreateFoundObservation(
+    Guid observationId,
+    Guid scanId) =>
+    new(
+        PolicyDetectionStatus.Found,
+        searchCompleted: true,
+        policyUrl: "https://example.com/privacy")
+    {
+        Id = observationId,
+        ScanId = scanId,
+        SourcePageUrl = "https://example.com",
+        MatchedLinkText = "Privacy policy"
+    };
+
     [Fact]
     public void Get_WhenPolicyWasSaved_ReturnsItsContent()
     {
@@ -24,7 +41,7 @@ public class InMemoryPrivacyPolicyStoreTests
         // Save content for a specific scan.
         store.Save(new PrivacyPolicyResult
         {
-            Observation = new PrivacyPolicyObservation { Id = observationId, ScanId = scanId },
+            Observation = CreateFoundObservation(observationId, scanId),
             Content = policy
         });
 
@@ -51,7 +68,7 @@ public class InMemoryPrivacyPolicyStoreTests
 
         store.Save(new PrivacyPolicyResult
         {
-        Observation = new PrivacyPolicyObservation { Id = observationId, ScanId = scanId },
+        Observation = CreateFoundObservation(observationId, scanId),
         Content = new PrivacyPolicy
         {
             ObservationId = observationId,
@@ -63,7 +80,7 @@ public class InMemoryPrivacyPolicyStoreTests
         // Save updated content for the same scan.
         store.Save(new PrivacyPolicyResult
         {
-        Observation = new PrivacyPolicyObservation { Id = observationId, ScanId = scanId },
+        Observation = CreateFoundObservation(observationId, scanId),
         Content = new PrivacyPolicy
         {
             ObservationId = observationId,

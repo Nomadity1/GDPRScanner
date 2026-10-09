@@ -41,6 +41,7 @@ public class PrivacyPolicyEndpointTests
         Assert.Equal(id, body.GetProperty("scanId").GetGuid());
         Assert.Equal(status.ToString(), body.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, body.GetProperty("policy").ValueKind);
+        Assert.Empty(body.GetProperty("findings").EnumerateArray());
         if (status == ScanStatus.Failed)
             Assert.Equal("Scan failed.", body.GetProperty("errorMessage").GetString());
     }
@@ -79,6 +80,7 @@ public class PrivacyPolicyEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("https://example.com", body.GetProperty("scannedUrl").GetString());
+        Assert.Empty(body.GetProperty("findings").EnumerateArray());
         var policy = body.GetProperty("policy");
         Assert.Equal(id, policy.GetProperty("scanId").GetGuid());
         Assert.Equal(detection.ToString(), policy.GetProperty("detectionStatus").GetString());
@@ -90,6 +92,76 @@ public class PrivacyPolicyEndpointTests
         Assert.False(policy.TryGetProperty("text", out _));
     }
 
+    // Verify stored findings through the real HTTP endpoint and JSON contract.
+    [Theory]
+    [InlineData(FindingType.Observed)]
+    [InlineData(FindingType.PotentialIssue)]
+    [InlineData(FindingType.ManualReviewRequired)]
+    public async Task Get_Findings_ReturnsTypeAndSupportingEvidence(FindingType type)
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = Client(factory);
+        var id = SeedScan(factory, ScanStatus.Completed);
+        var observation = new PrivacyPolicyObservation(PolicyDetectionStatus.Found, true,
+            "https://example.com/privacy")
+        {
+            ScanId = id, SourcePageUrl = "https://example.com",
+            MatchedLinkText = "Integritetspolicy"
+        };
+        var unknownObservationId = Guid.NewGuid();
+        var finding = new Finding("TEST_RULE", type, "Review policy",
+            "Review the observed information.", new[] { observation.Id, unknownObservationId });
+        factory.Services.GetRequiredService<IPrivacyPolicyStore>().Save(new PrivacyPolicyResult
+        { Observation = observation, Findings = new[] { finding } });
+
+        using var response = await client.GetAsync($"/api/scans/{id}/privacy-policy");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var item = Assert.Single(body.GetProperty("findings").EnumerateArray());
+        Assert.Equal(finding.Id, item.GetProperty("id").GetGuid());
+        Assert.Equal(finding.RuleId, item.GetProperty("ruleId").GetString());
+        Assert.Equal(type.ToString(), item.GetProperty("type").GetString());
+        Assert.Equal(finding.Title, item.GetProperty("title").GetString());
+        Assert.Equal(finding.Description, item.GetProperty("description").GetString());
+        var evidence = item.GetProperty("evidence").EnumerateArray().ToArray();
+        Assert.Equal(2, evidence.Length);
+        var matched = Assert.Single(evidence, e => e.GetProperty("observationId").GetGuid() == observation.Id);
+        Assert.Equal(observation.SourcePageUrl, matched.GetProperty("sourceUrl").GetString());
+        Assert.Equal(observation.MatchedLinkText, matched.GetProperty("text").GetString());
+        // Never attach another observation's evidence to an unresolved ID.
+        var unresolved = Assert.Single(evidence, e => e.GetProperty("observationId").GetGuid() == unknownObservationId);
+        Assert.Equal(JsonValueKind.Null, unresolved.GetProperty("sourceUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, unresolved.GetProperty("text").ValueKind);
+        Assert.False(body.GetProperty("policy").TryGetProperty("findings", out _));
+
+        var otherId = SeedScan(factory, ScanStatus.Completed);
+        using var otherResponse = await client.GetAsync($"/api/scans/{otherId}/privacy-policy");
+        var otherBody = await otherResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Empty(otherBody.GetProperty("findings").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Get_EvidenceWithoutText_ReturnsSourceAndNullText()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = Client(factory);
+        var id = SeedScan(factory, ScanStatus.Completed);
+        var observation = new PrivacyPolicyObservation(PolicyDetectionStatus.NotDetected, true)
+        { ScanId = id, SourcePageUrl = "https://example.com" };
+        var finding = new Finding("NO_POLICY", FindingType.PotentialIssue,
+            "No policy detected", "Review the scanned page.", new[] { observation.Id });
+        factory.Services.GetRequiredService<IPrivacyPolicyStore>().Save(new PrivacyPolicyResult
+        { Observation = observation, Findings = new[] { finding } });
+
+        using var response = await client.GetAsync($"/api/scans/{id}/privacy-policy");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var item = Assert.Single(body.GetProperty("findings").EnumerateArray());
+        var evidence = Assert.Single(item.GetProperty("evidence").EnumerateArray());
+        Assert.Equal(observation.Id, evidence.GetProperty("observationId").GetGuid());
+        Assert.Equal(observation.SourcePageUrl, evidence.GetProperty("sourceUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, evidence.GetProperty("text").ValueKind);
+    }
     private static Guid SeedScan(WebApplicationFactory<Program> factory, ScanStatus status)
     {
         var id = Guid.NewGuid();

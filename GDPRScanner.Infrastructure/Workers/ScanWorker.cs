@@ -124,7 +124,10 @@ public class ScanWorker : BackgroundService
                         privacyPolicyStore.Save(new PrivacyPolicyResult
                         {
                             Observation = context.PolicyObservation,
-                            Content = context.PolicyContent
+                            Content = context.PolicyContent,
+
+                            // Store findings generated before this result is saved.
+                            Findings = context.Findings.ToArray()
                         });
                     }
 

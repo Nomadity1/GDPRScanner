@@ -50,7 +50,10 @@ public class InMemoryPrivacyPolicyStore : IPrivacyPolicyStore
                 MatchedLinkText = observation.MatchedLinkText,
                 ObservedAtUtc = observation.ObservedAtUtc
             },
-            Content = result.Content
+            Content = result.Content,
+
+            // Copy the collection so changes to the original list do not affect storage.
+            Findings = result.Findings.ToArray()
         };
     }
 }

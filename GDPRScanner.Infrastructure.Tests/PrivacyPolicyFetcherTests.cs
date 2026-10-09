@@ -19,7 +19,7 @@ public class PrivacyPolicyFetcherTests
                 "http://localhost/private-policy");
 
         // Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(action);
+        await Assert.ThrowsAsync<HttpRequestException>(action);
     }
 
     [Fact]

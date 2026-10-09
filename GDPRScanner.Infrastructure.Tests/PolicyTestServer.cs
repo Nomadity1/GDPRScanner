@@ -13,6 +13,8 @@ internal sealed class PolicyTestServer : IAsyncDisposable
     private readonly ConcurrentBag<Task> _requests = new();
     private readonly Task _acceptLoop;
     public string Origin { get; }
+    public string? RedirectDestination { get; set; }
+    public ConcurrentBag<string> ReceivedPaths { get; } = new();
     public TaskCompletionSource<bool> SlowRequestStarted { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -62,6 +64,7 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                 if (request is null) return;
                 while (!string.IsNullOrEmpty(await reader.ReadLineAsync(_stop.Token))) { }
                 var path = request.Split(' ')[1];
+                ReceivedPaths.Add(path);
 
                 // Simulate a server that accepts a connection but never sends headers.
                 if (path == "/slow")
@@ -96,6 +99,19 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                         break;
                     case "/broken":
                         body = "<html><body><a href='/error'>Privacy Policy</a></body></html>";
+                        break;
+                    case "/blocked-policy":
+                        body = $"<html><body><a href='{RedirectDestination}'>Privacy Policy</a></body></html>";
+                        break;
+                    case "/redirect-chain":
+                        status = "302 Found";
+                        extraHeaders = "Location: /blocked-redirect\r\n";
+                        body = "";
+                        break;
+                    case "/blocked-redirect":
+                        status = "302 Found";
+                        extraHeaders = $"Location: {RedirectDestination}\r\n";
+                        body = "";
                         break;
                     case "/redirect-policy":
                         status = "302 Found";

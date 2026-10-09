@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
@@ -115,8 +115,8 @@ public class ScanWorker : BackgroundService
 
                     await privacyPolicyService.ProcessAsync(
                         context,
-                        scanResult.SourcePageUrl,
-                        scanResult.PolicyLinkCandidates,
+                        scanResult.PrivacyPolicyObservation
+                            ?? throw new InvalidOperationException("Scanner returned no policy observation."),
                         timeoutCts.Token);
 
                     if (context.PolicyObservation is not null)

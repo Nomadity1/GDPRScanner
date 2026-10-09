@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
@@ -39,7 +39,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         // Validate the requested URL before opening a browser.
         if (!await _isAllowed(policyUrl).WaitAsync(cancellationToken))
         {
-            throw new InvalidOperationException(
+            throw new HttpRequestException(
                 "The policy URL is not allowed.");
         }
 
@@ -98,21 +98,8 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
     {
 
         // Inspect every browser request made by the policy page.
-        await context.RouteAsync(
-            "**/*",
-            async route =>
-            {
-                // Block requests to unsafe or internal destinations.
-                if (!await _isAllowed(
-                        route.Request.Url))
-                {
-                    await route.AbortAsync("blockedbyclient");
-                    return;
-                }
-
-                // Continue requests that pass the URL safety check.
-                await route.ContinueAsync();
-            });
+        var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs);
+        await context.RouteAsync("**/*", guard.HandleAsync);
 
         // Create a page inside the isolated browser context.
         var page = await context.NewPageAsync();
@@ -135,8 +122,10 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
             throw new HttpRequestException("The policy page returned an unsuccessful response.");
         }
 
+        var finalUrl = guard.FinalDocumentUrl ?? page.Url;
+
         // Validate the final URL after possible redirects.
-        if (!await _isAllowed(page.Url).WaitAsync(cancellationToken))
+        if (!await _isAllowed(finalUrl).WaitAsync(cancellationToken))
         {
             throw new HttpRequestException(
                 "The final policy URL is not allowed.");
@@ -158,7 +147,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         return new PrivacyPolicy
         {
             ObservationId = observationId,
-            FinalUrl = page.Url,
+            FinalUrl = finalUrl,
             PageTitle = title,
             Text = text,
             RetrievedAtUtc = DateTimeOffset.UtcNow

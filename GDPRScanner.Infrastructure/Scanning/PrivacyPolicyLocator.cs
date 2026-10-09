@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Application.Abstractions;
@@ -103,6 +103,7 @@ public class PrivacyPolicyLocator : IPrivacyPolicyLocator
             searchCompleted: true, 
             policyUrl: NormalizeUrl(selected.PolicyUri))
         {
+            MatchedLinkText = selected.Candidate.LinkText,
             ScanId = scanId,
             SourcePageUrl = sourcePageUrl,
         };

@@ -23,9 +23,11 @@ public class PolicyBrowserIntegrationTests
     {
         await using var server = new PolicyTestServer();
         var scanner = new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync);
-        var result = await scanner.ScanAsync(Guid.NewGuid(), server.Origin + "/changing-links");
-        var observation = new PrivacyPolicyLocator().Locate(
-            Guid.NewGuid(), result.SourcePageUrl, result.PolicyLinkCandidates);
+        var scanId = Guid.NewGuid();
+        var result = await scanner.ScanAsync(scanId, server.Origin + "/changing-links");
+        var observation = Assert.IsType<PrivacyPolicyObservation>(result.PrivacyPolicyObservation);
+        Assert.Equal(scanId, result.ScanId);
+        Assert.Equal(scanId, observation.ScanId);
 
         Assert.Equal(PolicyDetectionStatus.Found, observation.DetectionStatus);
         Assert.Equal(server.Origin + "/redirect-policy", observation.PolicyUrl);
@@ -172,6 +174,53 @@ public class PolicyBrowserIntegrationTests
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await worker.StopAsync(stop.Token);
         }
+    }
+
+    // The allowed test site redirects to a second loopback server which is blocked.
+    // Checking received requests proves blocking happened before accessing the target.
+    [Theory]
+    [InlineData(false, "/blocked-redirect")]
+    [InlineData(true, "/blocked-redirect")]
+    [InlineData(false, "/redirect-chain")]
+    [InlineData(true, "/redirect-chain")]
+    public async Task Navigation_BlocksInternalRedirectBeforeAccess(bool fetchPolicy, string path)
+    {
+        await using var blocked = new PolicyTestServer();
+        await using var source = new PolicyTestServer();
+        source.RedirectDestination = blocked.Origin + "/policy";
+        var url = source.Origin + path;
+        if (fetchPolicy)
+            await Assert.ThrowsAsync<HttpRequestException>(() =>
+                new PrivacyPolicyFetcher(Playwright.CreateAsync, source.IsAllowedAsync)
+                    .FetchAsync(Guid.NewGuid(), url));
+        else
+            await Assert.ThrowsAsync<PlaywrightException>(() =>
+                new WebsiteScanner(new PrivacyPolicyLocator(), source.IsAllowedAsync)
+                    .ScanAsync(Guid.NewGuid(), url));
+        Assert.Contains("/blocked-redirect", source.ReceivedPaths);
+        Assert.Empty(blocked.ReceivedPaths);
+    }
+
+    [Fact]
+    public async Task Service_PreservesScannerObservation_WhenPolicyAddressIsBlocked()
+    {
+        await using var blocked = new PolicyTestServer();
+        await using var source = new PolicyTestServer();
+        source.RedirectDestination = blocked.Origin + "/policy";
+        var id = Guid.NewGuid();
+        var result = await new WebsiteScanner(new PrivacyPolicyLocator(), source.IsAllowedAsync)
+            .ScanAsync(id, source.Origin + "/blocked-policy");
+        var observation = Assert.IsType<PrivacyPolicyObservation>(result.PrivacyPolicyObservation);
+        var context = new ScanAnalysisContext { ScanId = id };
+        var service = new PrivacyPolicyService(new PrivacyPolicyLocator(),
+            new PrivacyPolicyFetcher(Playwright.CreateAsync, source.IsAllowedAsync));
+        await service.ProcessAsync(context, observation);
+        Assert.Same(observation, context.PolicyObservation);
+        Assert.Equal(PolicyDetectionStatus.Found, observation.DetectionStatus);
+        Assert.Equal(PolicyRetrievalStatus.Failed, observation.RetrievalStatus);
+        Assert.Equal(source.RedirectDestination, observation.PolicyUrl);
+        Assert.False(string.IsNullOrWhiteSpace(observation.ErrorMessage));
+        Assert.Empty(blocked.ReceivedPaths);
     }
 
     private sealed class StoredResultNotifier(IPrivacyPolicyStore store) : IScanStatusNotifier

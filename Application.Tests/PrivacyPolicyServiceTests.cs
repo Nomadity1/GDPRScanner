@@ -36,6 +36,30 @@ public class PrivacyPolicyServiceTests
     };
 
     [Fact]
+    public async Task ProcessAsync_ReusesScannerObservationWithoutLocatingAgain()
+    {
+        var observation = Observation(PolicyDetectionStatus.Found);
+        var policy = new PrivacyPolicy { ObservationId = observation.Id, Text = "Policy text" };
+        _fetcher.Setup(x => x.FetchAsync(observation.Id, PolicyUrl, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(policy);
+        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object);
+        await service.ProcessAsync(_context, observation);
+        Assert.Same(observation, _context.PolicyObservation);
+        Assert.Equal(observation.Id, _context.PolicyContent!.ObservationId);
+        _locator.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_RejectsObservationFromAnotherScan()
+    {
+        var observation = new PrivacyPolicyObservation(PolicyDetectionStatus.NotDetected, true)
+            { ScanId = Guid.NewGuid() };
+        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object);
+        await Assert.ThrowsAsync<ArgumentException>(() => service.ProcessAsync(_context, observation));
+        _fetcher.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task ProcessAsync_WhenFetchingSucceeds_AttachesContentAndMarksSucceeded()
     {
         var observation = Observation(PolicyDetectionStatus.Found);

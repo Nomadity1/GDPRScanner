@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
@@ -33,7 +33,6 @@ public class WebsiteScanner : IWebsiteScanner
         string url,
         CancellationToken cancellationToken = default)
     {
-        _ = scanId;
         cancellationToken.ThrowIfCancellationRequested();
 
         // Validate the target URL before opening the browser
@@ -81,23 +80,8 @@ public class WebsiteScanner : IWebsiteScanner
     {
 
         // Allow safe and block unsafe browser requests
-        await context.RouteAsync(
-            "**/*",
-            async route =>
-            {
-                var requestUrl = route.Request.Url;
-
-                if (!await _isAllowed(
-                        requestUrl))
-                {
-                    await route.AbortAsync(
-                        "blockedbyclient");
-
-                    return;
-                }
-
-                await route.ContinueAsync();
-            });
+        var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs);
+        await context.RouteAsync("**/*", guard.HandleAsync);
 
         // Create a new page within the browser context
         var page = await context.NewPageAsync();
@@ -119,8 +103,10 @@ public class WebsiteScanner : IWebsiteScanner
         if (response is null || !response.Ok)
             throw new HttpRequestException("The scanned page could not be retrieved.");
 
+        var finalUrl = guard.FinalDocumentUrl ?? page.Url;
+
         // Check the final URL after possible redirects
-        if (!await _isAllowed(page.Url).WaitAsync(cancellationToken))
+        if (!await _isAllowed(finalUrl).WaitAsync(cancellationToken))
         {
             throw new InvalidOperationException(
                 "The final URL is not allowed.");
@@ -141,7 +127,7 @@ public class WebsiteScanner : IWebsiteScanner
         var observation =
             _privacyPolicyLocator.Locate(
                 scanId,
-                page.Url,
+                finalUrl,
                 candidates);
 
         // Check cancellation before returning the collected scan data.
@@ -152,7 +138,7 @@ public class WebsiteScanner : IWebsiteScanner
         return new WebsiteScanResult
         {
             ScanId = scanId,
-            SourcePageUrl = page.Url,
+            SourcePageUrl = finalUrl,
             PolicyLinkCandidates = candidates,
             PrivacyPolicyObservation = observation
         };

@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;
@@ -26,7 +26,7 @@ public class ControlledWebsiteScanner : IWebsiteScanner
         string url,
         CancellationToken cancellationToken = default)
     {
-        _ = scanId;
+
 
         // Tell the test that the worker has started scanning.
         _started.TrySetResult(true);
@@ -36,6 +36,10 @@ public class ControlledWebsiteScanner : IWebsiteScanner
 
         return new WebsiteScanResult
         {
+            ScanId = scanId,
+            PrivacyPolicyObservation = new GDPRScanner.Domain.Entities.PrivacyPolicyObservation(
+                GDPRScanner.Domain.Enums.PolicyDetectionStatus.NotDetected, true)
+            { ScanId = scanId, SourcePageUrl = url },
             SourcePageUrl = url,
             PolicyLinkCandidates =
                 Array.Empty<PrivacyPolicyLinkCandidate>()

@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Application.Abstractions;
@@ -40,6 +40,21 @@ public class PrivacyPolicyService
             sourcePageUrl,
             candidates);
 
+        await ProcessAsync(context, observation, cancellationToken);
+    }
+
+    // Reuse the scanner observation so its identity and evidence survive retrieval.
+    public async Task ProcessAsync(
+        ScanAnalysisContext context,
+        PrivacyPolicyObservation observation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(observation);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (observation.ScanId != context.ScanId)
+            throw new ArgumentException("The observation belongs to another scan.", nameof(observation));
+        context.PolicyContent = null;
         context.PolicyObservation = observation;
 
         // Preserve the detection outcome when no policy was found.

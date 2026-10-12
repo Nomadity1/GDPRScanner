@@ -21,18 +21,21 @@ builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 
 // Resolve a scanner inside the worker's separate scope for each scan job.
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
-// Resolve a privacy-policy locator inside the worker's separate scope for each scan job
+// Register a privacy-policy locator inside the worker's separate scope for each scan job
 builder.Services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
 // Resolve policy processing and retrieval in the worker's per-scan scope.
 builder.Services.AddScoped<IPrivacyPolicyFetcher, PrivacyPolicyFetcher>();
 builder.Services.AddScoped<PrivacyPolicyService>();
-// Resolve the rules engine in the worker's per-scan scope
+// Register the rules engine in the worker's per-scan scope
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyFoundRule>();
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyNotFoundRule>();
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyCouldNotCheckRule>();
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyRetrievalFailedRule>();
-// Resolve the rules engine in the worker's per-scan scope
+// Register the rules engine in the worker's per-scan scope
 builder.Services.AddScoped<PrivacyPolicyRulesEngine>();
+
+// Register the in-memory finding store as a singleton
+builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();
 
 // ===== API configuration =====
 

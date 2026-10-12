@@ -154,3 +154,67 @@ test("ignores an old response after the scan ID changes", async () => {
     screen.queryByRole("link", { name: "Open privacy policy" }),
   ).not.toBeInTheDocument();
 });
+
+test("shows scanned URL, policy and findings with evidence", async () => {
+  getPrivacyPolicyResult.mockResolvedValueOnce({
+    scanId: "completed-scan",
+    scannedUrl: "https://example.com/start",
+    status: "Completed",
+    policy: {
+      detectionStatus: "Found",
+      policyUrl: "https://example.com/privacy",
+      retrievalStatus: "Succeeded",
+    },
+    findings: [
+      {
+        id: "finding-1",
+        type: "ManualReviewRequired",
+        title: "Review the policy information",
+        description: "The detected information needs manual assessment.",
+        evidence: [
+          {
+            observationId: "observation-1",
+            sourceUrl: "https://example.com/source",
+            text: "Integritetspolicy",
+          },
+        ],
+      },
+    ],
+  });
+
+  render(<PrivacyPolicyResultLoader scanId="completed-scan" />);
+
+  // Verify scan metadata from the fetched result.
+  const scannedUrlLabel = await screen.findByText("Scanned URL:");
+
+  expect(scannedUrlLabel.closest("p")).toHaveTextContent(
+    "Scanned URL: https://example.com/start",
+  );
+
+  // Verify the policy and findings are both displayed.
+  expect(
+    screen.getByRole("link", { name: "Open privacy policy" }),
+  ).toHaveAttribute("href", "https://example.com/privacy");
+
+  expect(
+    screen.getByRole("heading", { name: "Manual review required" }),
+  ).toBeInTheDocument();
+
+  expect(screen.getByText("Review the policy information")).toBeInTheDocument();
+
+  expect(
+    screen.getByText("The detected information needs manual assessment."),
+  ).toBeInTheDocument();
+
+  // Verify supporting evidence reaches the findings component.
+  expect(screen.getByText("Integritetspolicy")).toBeInTheDocument();
+
+  expect(
+    screen.getByRole("link", { name: "https://example.com/source" }),
+  ).toHaveAttribute("href", "https://example.com/source");
+
+  expect(getPrivacyPolicyResult).toHaveBeenCalledWith(
+    "completed-scan",
+    expect.any(AbortSignal),
+  );
+});

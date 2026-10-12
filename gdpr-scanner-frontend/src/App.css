@@ -1,31 +1,10 @@
-/* Mobile first styles */
-/* Root variables */
-:root {
-  --bg-dark: #000059; /* Dark background color */
-  --bg-light: #eeeefd; /* Light background color */
-  --text-dark: #000059; /* Dark text color */
-  --text-light: #eeeefd; /* Light text color */
-  --border-color: #000059; /* Border color */
-  --input-bg: #ffffff; /* Input background color */
-  --input-border: 1px solid var(--border-color); /* Input border style */
-  --button-bg: #000059; /* Button background color */
-  --button-text: #eeeefd; /* Button text color */
-  --button-border: 1px solid var(--border-color); /* Button border style */
-}
-/* Root background */
-:root {
-  background: var(--bg-dark);
-}
-/* Splash screen styles */
-.app-splash {
-  background: var(--bg-dark);
-  color: var(--text-light);
-  min-height: 100vh;
-}
-
-.app-page-header,
-.app-page-main,
-.app-page-footer {
-  padding: 16px;
-}
-/* No responsive styles defined yet */
+.app-splash { min-height: 100vh; border-top: 6px solid var(--brand); }
+.app-page-main { padding: 56px 24px 32px; }
+@media (max-width: 600px) { .app-page-main { padding: 28px 16px; } }
+/* Dark navy canvas with readable light content surfaces. */
+.app-splash { background: #000059; }
+.scan-page-content h1 { color: #ffffff; }
+.scan-page-intro, .scan-page-assist, .scan-summary, .scan-reference { color: #d9def4; }
+.scan-page-main__scan-pageform .scan-reference { color: #596579; }
+.scan-status > p { color: #d9def4; }
+.scan-status > p:first-child { background: #eeeefd; color: #171766; }

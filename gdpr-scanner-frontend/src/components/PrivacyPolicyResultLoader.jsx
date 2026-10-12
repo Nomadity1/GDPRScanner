@@ -60,9 +60,17 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
   return (
     <>
       {/* Show the URL belonging to the fetched scan result. */}
-      <p>
-        <strong>Scanned URL:</strong> {current.result.scannedUrl}
-      </p>
+      <header className="result-heading">
+        <div>
+          <h2>Scan results</h2>
+          <p className="scan-summary">
+            <strong>Scanned URL:</strong> {current.result.scannedUrl}
+          </p>
+        </div>
+        {current.result.status === "Completed" && (
+          <span className="completion-badge">Scan completed</span>
+        )}
+      </header>
 
       {/* Display policy detection and retrieval information. */}
       <PrivacyPolicyResult policy={current.result.policy} />

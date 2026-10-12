@@ -1,43 +1,6 @@
-/* Scan form styles */
-.scan-form {
-  display: flex;
-  flex-direction: row;
-  justify-content: center; /* Center the form content vertically */
-  align-items: center; /* Center the form content horizontally */
-  gap: 1rem;
-  border: 1px solid var(--border-color);
-  background: var(--bg-light);
-  border: var(--input-border);
-  border-radius: 8px; /* Rounded corners for the form */
-  padding: 1rem; /* Padding inside the form */
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* Subtle shadow for the form */
-  transition: box-shadow 0.3s ease; /* Smooth transition for the shadow */
-}
-
-.scan-form__url-input {
-  padding: 0.5rem;
-  font-size: 1.1rem;
-  background: var(--input-bg);
-  width: 80%;
-  border: var(--input-border);
-  border-radius: 8px; /* Rounded corners for the input */
-}
-
-.scan-form__start-button {
-  background: var(--button-bg);
-  color: var(--button-text);
-  border: var(--button-border);
-  border-radius: 8px; /* Rounded corners for the button */
-  padding: 0.5rem 1rem;
-  width: 250px;
-  font-size: 1.1rem;
-  cursor: pointer;
-}
-
-.scan-form__start-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.scan-form__start-button:hover {
-  transform: scale(1.05);
-}
+.scan-form { display: flex; align-items: stretch; gap: 12px; }
+.scan-form__url-input { flex: 1; min-width: 0; width: 100%; padding: 13px 16px; border: 1px solid #bfc8dc; border-radius: 9px; background: #fafbfe; color: #202c46; }
+.scan-form__start-button { padding: 13px 28px; border: 1px solid var(--brand); border-radius: 9px; color: white; background: var(--brand); cursor: pointer; font-weight: 600; white-space: nowrap; }
+.scan-form__start-button:hover:not(:disabled) { background: #303080; }
+.scan-form__start-button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 600px) { .scan-form { flex-direction: column; } .scan-form__start-button { width: 100%; } }

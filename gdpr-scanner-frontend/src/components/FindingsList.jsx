@@ -23,7 +23,7 @@ export default function FindingsList({ findings = [] }) {
 
   if (items.length === 0) {
     return (
-      <section aria-label="Scan findings">
+      <section className="findings-panel" aria-label="Scan findings">
         <h2>Findings</h2>
         <p>
           No findings are available for this scan. This does not confirm GDPR
@@ -52,23 +52,23 @@ export default function FindingsList({ findings = [] }) {
   }
 
   return (
-    <section aria-label="Scan findings">
+    <section className="findings-panel" aria-label="Scan findings">
       <h2>Findings</h2>
 
       {groups
         .filter((group) => group.items.length > 0)
         .map((group) => (
-          <section key={group.type} aria-label={group.title}>
+          <section className="finding-group" data-type={group.type} key={group.type} aria-label={group.title}>
             <h3>{group.title}</h3>
 
             {group.items.map((finding) => (
-              <article key={finding.id}>
+              <article className="finding-card" key={finding.id}>
                 <h4>{finding.title}</h4>
                 <p>{finding.description}</p>
 
                 {/* Evidence may contain text, a source URL, or both. */}
                 {finding.evidence?.length > 0 && (
-                  <div>
+                  <div className="finding-evidence">
                     <h5>Supporting evidence</h5>
                     <ul>
                       {finding.evidence.map((evidence) => (

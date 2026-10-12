@@ -1,0 +1,16 @@
+﻿using GDPRScanner.Domain.Entities;
+
+namespace GDPRScanner.Application.Abstractions
+{
+    public interface IFindingStore
+    {
+        Task SaveAsync(
+            Guid scanId,
+            IReadOnlyCollection<Finding> findings,
+            CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyCollection<Finding>> GetAsync(
+            Guid scanId,
+            CancellationToken cancellationToken = default);
+    }
+}

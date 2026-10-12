@@ -89,9 +89,13 @@ public class ScanWorker : BackgroundService
                     var privacyPolicyService = scope.ServiceProvider
                         .GetRequiredService<PrivacyPolicyService>();
 
+                    // Define a store to save the scan results for later retrieval
                     var privacyPolicyStore = scope.ServiceProvider
                         .GetRequiredService<IPrivacyPolicyStore>();
 
+                    // Define a rules engine to evaluate scan results and generate findings 
+                    var rulesEngine = scope.ServiceProvider
+                        .GetRequiredService<PrivacyPolicyRulesEngine>();
 
                     // Finish this scan before taking another job.
                     var scanResult = await scanner.ScanAsync(
@@ -119,14 +123,17 @@ public class ScanWorker : BackgroundService
                             ?? throw new InvalidOperationException("Scanner returned no policy observation."),
                         timeoutCts.Token);
 
+                    // Call the rules engine to evaluate scan results
+                    rulesEngine.Evaluate(context);
+
                     if (context.PolicyObservation is not null)
                     {
+                        // Save the scan results and findings to the store
                         privacyPolicyStore.Save(new PrivacyPolicyResult
                         {
                             Observation = context.PolicyObservation,
                             Content = context.PolicyContent,
 
-                            // Store findings generated before this result is saved.
                             Findings = context.Findings.ToArray()
                         });
                     }

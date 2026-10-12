@@ -17,4 +17,9 @@ public class PrivacyPolicyResultResponse
 
     // Describes a scan-level failure, if one occurred.
     public string? ErrorMessage { get; init; }
+
+    // Findings produced by the scan.
+    // An empty collection means that no findings are included in this response.
+    public IReadOnlyCollection<FindingDto> Findings { get; init; }
+        = Array.Empty<FindingDto>();
 }

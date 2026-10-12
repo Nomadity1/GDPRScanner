@@ -7,7 +7,8 @@ namespace GDPRScanner.Api.Controllers;
 
 [ApiController]
 [Route("api/scans")]
-public class PrivacyPolicyController(PrivacyPolicyResultService results) : ControllerBase
+public class PrivacyPolicyController(PrivacyPolicyResultService results)
+    : ControllerBase
 {
     [HttpGet("{scanId}/privacy-policy")]
     public ActionResult<PrivacyPolicyResultResponse> Get(string scanId)
@@ -22,13 +23,39 @@ public class PrivacyPolicyController(PrivacyPolicyResultService results) : Contr
         var observation = result.Policy?.Observation;
         var content = result.Policy?.Content;
 
-        // Map domain data to the public response without exposing policy text.
+        // Map stored scan data to the public response.
         return Ok(new PrivacyPolicyResultResponse
         {
             ScanId = result.Scan.Id,
             ScannedUrl = result.Scan.Url,
             Status = result.Scan.Status,
             ErrorMessage = result.Scan.ErrorMessage,
+
+            // Findings belong to the scan result.
+            Findings = result.Policy?.Findings.Select(finding =>
+                new FindingDto
+                {
+                    Id = finding.Id,
+                    RuleId = finding.RuleId,
+                    Type = finding.Type.ToString(),
+                    Title = finding.Title,
+                    Description = finding.Description,
+
+                    // Include available evidence for each supporting observation.
+                    Evidence = finding.SupportingObservationIds
+                        .Select(observationId => new FindingEvidenceDto
+                        {
+                            ObservationId = observationId,
+                            SourceUrl = observation?.Id == observationId
+                                ? observation.SourcePageUrl
+                                : null,
+                            Text = observation?.Id == observationId
+                                ? observation.MatchedLinkText
+                                : null
+                        }).ToArray()
+                }).ToArray() ?? Array.Empty<FindingDto>(),
+
+            // Policy detection and retrieval details are kept together.
             Policy = observation is null ? null : new PrivacyPolicyDto
             {
                 ScanId = observation.ScanId,

@@ -19,7 +19,7 @@ public sealed class PrivacyPolicyNotFoundRule : IAnalysisRule
             yield break;
 
         if (observation.DetectionStatus !=
-            PolicyDetectionStatus.NotDetected)
+            PolicyDetectionStatus.NotDetected || !observation.SearchCompleted)
         {
             yield break;
         }

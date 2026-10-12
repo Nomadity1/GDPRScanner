@@ -94,7 +94,7 @@ public sealed class PrivacyPolicyRulesEngineTests
     public void NavigationFailure_DoesNotProduceMissingPolicyFinding()
     {
         var observation = new PrivacyPolicyObservation(
-            PolicyDetectionStatus.NotDetected,
+            PolicyDetectionStatus.CouldNotCheck,
             searchCompleted: false,
             errorMessage: "Navigation failed");
 

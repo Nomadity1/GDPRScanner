@@ -108,7 +108,7 @@ export default function ScanStatus({ scanId, children }) {
     message = errorMessage || "The scan could not be completed.";
 
   return (
-    <div>
+    <div className="scan-status" data-status={status}>
       <p role={status === "Failed" ? "alert" : "status"}>{message}</p>
       {connectionState !== "Connected" && (
         <p>Live updates: {connectionState}...</p>

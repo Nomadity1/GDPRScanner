@@ -1,3 +1,4 @@
+import FindingsList from "./FindingsList";
 import { useEffect, useState } from "react";
 import { getPrivacyPolicyResult } from "../api/scanApi";
 import PrivacyPolicyResult from "./PrivacyPolicyResult";
@@ -56,5 +57,26 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
     return <p role="alert">{current.error}</p>;
   }
 
-  return <PrivacyPolicyResult policy={current.result.policy} />;
+  return (
+    <>
+      {/* Show the URL belonging to the fetched scan result. */}
+      <header className="result-heading">
+        <div>
+          <h2>Scan results</h2>
+          <p className="scan-summary">
+            <strong>Scanned URL:</strong> {current.result.scannedUrl}
+          </p>
+        </div>
+        {current.result.status === "Completed" && (
+          <span className="completion-badge">Scan completed</span>
+        )}
+      </header>
+
+      {/* Display policy detection and retrieval information. */}
+      <PrivacyPolicyResult policy={current.result.policy} />
+
+      {/* Display findings and their supporting evidence. */}
+      <FindingsList findings={current.result.findings} />
+    </>
+  );
 }

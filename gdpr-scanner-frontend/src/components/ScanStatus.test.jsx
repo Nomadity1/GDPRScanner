@@ -16,6 +16,20 @@ test("loads the privacy result only after a Completed update", async () => {
   const scanId = "11111111-1111-1111-1111-111111111111";
   getScanStatus.mockResolvedValue({ scanId, status: "Queued", errorMessage: null });
   getPrivacyPolicyResult.mockResolvedValue({
+    scanId,
+    scannedUrl: "https://example.com/start",
+    status: "Completed",
+    findings: [{
+      id: "finding-1",
+      type: "ManualReviewRequired",
+      title: "Review the detected policy",
+      description: "The policy needs manual assessment.",
+      evidence: [{
+        observationId: "observation-1",
+        sourceUrl: "https://example.com/source",
+        text: "Integritetspolicy",
+      }],
+    }],
     policy: {
       detectionStatus: "Found",
       policyUrl: "https://example.com/privacy",
@@ -50,6 +64,17 @@ test("loads the privacy result only after a Completed update", async () => {
 
   expect(await screen.findByRole("link", { name: "Open privacy policy" })).toHaveAttribute(
     "href", "https://example.com/privacy",
+  );
+  // Verify the actual loader renders the result received after completion.
+  expect(screen.getByText("Scanned URL:").closest("p")).toHaveTextContent(
+    "https://example.com/start",
+  );
+  expect(screen.getByRole("heading", { name: "Manual review required" })).toBeInTheDocument();
+  expect(screen.getByText("Review the detected policy")).toBeInTheDocument();
+  expect(screen.getByText("The policy needs manual assessment.")).toBeInTheDocument();
+  expect(screen.getByText("Integritetspolicy")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "https://example.com/source" })).toHaveAttribute(
+    "href", "https://example.com/source",
   );
   expect(getPrivacyPolicyResult).toHaveBeenCalledTimes(1);
   expect(getPrivacyPolicyResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));

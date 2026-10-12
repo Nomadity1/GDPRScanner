@@ -9,9 +9,14 @@ export default function PrivacyPolicyResult({ policy }) {
   }
 
   return (
-    <section aria-label="Privacy policy result">
+    <section className="policy-card" aria-label="Privacy policy result">
       {/* Give the result section a visible heading. */}
-      <h2>Privacy policy</h2>
+      <div className="policy-heading">
+        <h2>Privacy policy</h2>
+        <span className="policy-badge" data-state={policy.detectionStatus}>
+          {{ Found: "Found", NotDetected: "Not detected", CouldNotCheck: "Could not check" }[policy.detectionStatus] ?? "Unknown status"}
+        </span>
+      </div>
 
       {/* Report that a possible policy link was identified. */}
       {policy.detectionStatus === "Found" && (
@@ -33,15 +38,16 @@ export default function PrivacyPolicyResult({ policy }) {
           noreferrer prevents sending the referring page address. */}
       {policy.detectionStatus === "Found" &&
         /^https?:\/\//i.test(policy.policyUrl ?? "") && (
-          <p>
+          <div className="policy-link-box">
             <a
               href={policy.policyUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
-              Open privacy policy
+              Open privacy policy<span aria-hidden="true"> ↗</span>
             </a>
-          </p>
+            <span className="policy-link-address">{policy.policyUrl}</span>
+          </div>
         )}
 
       {/* Keep the detected link visible while explaining the retrieval failure. */}

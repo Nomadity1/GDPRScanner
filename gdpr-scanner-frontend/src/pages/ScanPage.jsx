@@ -57,16 +57,10 @@ export default function ScanPage() {
     <>
       <section className="scan-page-main">
         <div className="scan-page-content">
-          <h1>Welcome to the GDPR Scanner</h1>
-          <p className="scan-page-intro">Test website GDPR compliance.</p>
-          <p className="scan-page-intro">
-            Identify potential GDPR issues on your website.
-          </p>
-          <p className="scan-page-intro">
-            Enter the website address and start the scan.
-          </p>
+          <h1>GDPR Scanner</h1>
+          <p className="scan-page-intro">Find privacy information on your website and see what needs a closer look.</p>
           <div className="scan-page-main__scan-pageform">
-            {/* Scan form component */}
+            <label htmlFor="website-url">Website address</label>
             <ScanForm
               url={url}
               setUrl={setUrl}
@@ -76,7 +70,7 @@ export default function ScanPage() {
             {error && <p>{error}</p>}
 
             {scanId && (
-              <div>
+              <div className="scan-reference">
                 <p>Scan started.</p>
                 <p>Scan ID: {scanId}</p>
               </div>
@@ -99,7 +93,7 @@ export default function ScanPage() {
             aspects of GDPR compliance.
           </p>
           <p className="scan-page-assist">
-            No data will be saved between scans.
+            Results are stored temporarily while the server is running.
           </p>
         </div>
       </section>

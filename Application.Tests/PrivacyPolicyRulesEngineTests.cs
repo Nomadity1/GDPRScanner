@@ -3,6 +3,8 @@ using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 
+namespace GDPRScanner.Infrastructure.Tests;
+
 public sealed class PrivacyPolicyRulesEngineTests
 {
     private static PrivacyPolicyRulesEngine CreateEngine()

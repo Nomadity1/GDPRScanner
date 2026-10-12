@@ -1,12 +1,13 @@
-using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Infrastructure.Queues;
-using GDPRScanner.Infrastructure.Storage;
-using GDPRScanner.Infrastructure.Workers;
-using GDPRScanner.Application.Services;
-using System.Text.Json.Serialization;
 using GDPRScanner.Api.Hubs;
 using GDPRScanner.Api.Notifications;
+using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Rules;
+using GDPRScanner.Application.Services;
+using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Scanning;
+using GDPRScanner.Infrastructure.Storage;
+using GDPRScanner.Infrastructure.Workers;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,14 @@ builder.Services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
 // Resolve policy processing and retrieval in the worker's per-scan scope.
 builder.Services.AddScoped<IPrivacyPolicyFetcher, PrivacyPolicyFetcher>();
 builder.Services.AddScoped<PrivacyPolicyService>();
+// Resolve the rules engine in the worker's per-scan scope
+builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyFoundRule>();
+builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyNotFoundRule>();
+builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyCouldNotCheckRule>();
+builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyRetrievalFailedRule>();
+// Resolve the rules engine in the worker's per-scan scope
+builder.Services.AddScoped<PrivacyPolicyRulesEngine>();
+
 // ===== API configuration =====
 
 // Serialize enum values as names, such as "Queued" and "Running".

@@ -1,0 +1,38 @@
+﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Enums;
+
+namespace GDPRScanner.Application.Rules;
+
+public sealed class PrivacyPolicyRetrievalFailedRule : IAnalysisRule
+{
+    public string RuleId => "PRIVACY_POLICY_RETRIEVAL_FAILED";
+
+    public IEnumerable<Finding> Evaluate(
+        ScanAnalysisContext context)
+    {
+        var observation = context.PolicyObservation;
+
+        if (observation is null)
+            yield break;
+
+        if (observation.DetectionStatus !=
+            PolicyDetectionStatus.Found ||
+            string.IsNullOrWhiteSpace(observation.PolicyUrl) ||
+            observation.RetrievalStatus !=
+            PolicyRetrievalStatus.Failed)
+            {
+                yield break;
+            }
+
+            yield return new Finding(
+                RuleId,
+                FindingType.ManualReviewRequired,
+                "Privacy policy content could not be retrieved",
+                $"A potential privacy policy link was detected at " +
+                $"'{observation.PolicyUrl}', but its content could not " +
+                "be retrieved. The policy content and its legal " +
+                "adequacy could not be assessed. Manual verification is required.",
+                [observation.Id]);
+    }
+}

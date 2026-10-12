@@ -3,6 +3,7 @@ using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Shared.Enums;
+using GDPRScanner.Application.Services.Analysis;
 
 namespace GDPRScanner.Application.Services;
 
@@ -11,13 +12,16 @@ public class PrivacyPolicyService
 {
     private readonly IPrivacyPolicyLocator _locator;
     private readonly IPrivacyPolicyFetcher _fetcher;
+    private readonly IPrivacyPolicyAnalyzer _analyzer;
 
     public PrivacyPolicyService(
         IPrivacyPolicyLocator locator,
-        IPrivacyPolicyFetcher fetcher)
+        IPrivacyPolicyFetcher fetcher,
+        IPrivacyPolicyAnalyzer analyzer)
     {
         _locator = locator;
         _fetcher = fetcher;
+        _analyzer = analyzer;
     }
     // Processes the scan context by locating and retrieving the privacy policy.
     public async Task ProcessAsync(
@@ -83,6 +87,9 @@ public class PrivacyPolicyService
             cancellationToken.ThrowIfCancellationRequested();
 
             context.PolicyContent = policy;
+            // Analyse the retrieved policy text and preserve the results
+            // together with the fetched policy content.
+            policy.AnalysisObservations = _analyzer.Analyze(policy);
             observation.RetrievalStatus = PolicyRetrievalStatus.Succeeded;
             observation.ErrorMessage = null;
         }

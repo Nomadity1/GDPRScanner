@@ -10,6 +10,7 @@ using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using GDPRScanner.Application.Services.Analysis;
 
 namespace GDPRScanner.Infrastructure.Tests;
 
@@ -132,7 +133,9 @@ public class PolicyBrowserIntegrationTests
         services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
         services.AddScoped<IPrivacyPolicyFetcher>(_ =>
             new PrivacyPolicyFetcher(Playwright.CreateAsync, server.IsAllowedAsync));
+        services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
+        services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<ScanWorker>();
         await using var provider = services.BuildServiceProvider();
         var worker = provider.GetRequiredService<ScanWorker>();
@@ -213,7 +216,7 @@ public class PolicyBrowserIntegrationTests
         var observation = Assert.IsType<PrivacyPolicyObservation>(result.PrivacyPolicyObservation);
         var context = new ScanAnalysisContext { ScanId = id };
         var service = new PrivacyPolicyService(new PrivacyPolicyLocator(),
-            new PrivacyPolicyFetcher(Playwright.CreateAsync, source.IsAllowedAsync));
+            new PrivacyPolicyFetcher(Playwright.CreateAsync, source.IsAllowedAsync), new PrivacyPolicyAnalyzer());
         await service.ProcessAsync(context, observation);
         Assert.Same(observation, context.PolicyObservation);
         Assert.Equal(PolicyDetectionStatus.Found, observation.DetectionStatus);

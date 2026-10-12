@@ -65,7 +65,16 @@ public class PrivacyPolicyController(PrivacyPolicyResultService results)
                 FinalUrl = content?.FinalUrl,
                 PageTitle = content?.PageTitle,
                 RetrievalStatus = observation.RetrievalStatus.ToString(),
-                ErrorMessage = observation.ErrorMessage
+                ErrorMessage = observation.ErrorMessage,
+                Analysis = content?.AnalysisObservations
+                    .Select(item => new PrivacyPolicyAnalysisObservationDto
+                    {
+                        Category = item.Category.ToString(),
+                        Status = item.Status.ToString(),
+                        EvidenceText = item.EvidenceText
+                    })
+                    .ToArray()
+                    ?? Array.Empty<PrivacyPolicyAnalysisObservationDto>()
             }
         });
     }

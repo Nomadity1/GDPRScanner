@@ -4,6 +4,7 @@ using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using Moq;
+using GDPRScanner.Application.Services.Analysis;
 
 namespace GDPRScanner.Application.Tests;
 
@@ -18,11 +19,17 @@ public class PrivacyPolicyServiceTests
     private readonly Mock<IPrivacyPolicyLocator> _locator = new(MockBehavior.Strict);
     private readonly Mock<IPrivacyPolicyFetcher> _fetcher = new(MockBehavior.Strict);
 
-    private PrivacyPolicyService CreateService(PrivacyPolicyObservation observation)
+    private PrivacyPolicyService CreateService(
+        PrivacyPolicyObservation observation)
     {
-        _locator.Setup(x => x.Locate(_context.ScanId, SourceUrl, _candidates))
+        _locator
+            .Setup(x => x.Locate(_context.ScanId, SourceUrl, _candidates))
             .Returns(observation);
-        return new PrivacyPolicyService(_locator.Object, _fetcher.Object);
+
+        return new PrivacyPolicyService(
+            _locator.Object,
+            _fetcher.Object,
+            new PrivacyPolicyAnalyzer());
     }
 
     private PrivacyPolicyObservation Observation(PolicyDetectionStatus status) =>
@@ -42,7 +49,7 @@ public class PrivacyPolicyServiceTests
         var policy = new PrivacyPolicy { ObservationId = observation.Id, Text = "Policy text" };
         _fetcher.Setup(x => x.FetchAsync(observation.Id, PolicyUrl, It.IsAny<CancellationToken>()))
             .ReturnsAsync(policy);
-        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object);
+        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object, new PrivacyPolicyAnalyzer());
         await service.ProcessAsync(_context, observation);
         Assert.Same(observation, _context.PolicyObservation);
         Assert.Equal(observation.Id, _context.PolicyContent!.ObservationId);
@@ -54,7 +61,7 @@ public class PrivacyPolicyServiceTests
     {
         var observation = new PrivacyPolicyObservation(PolicyDetectionStatus.NotDetected, true)
             { ScanId = Guid.NewGuid() };
-        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object);
+        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object, new PrivacyPolicyAnalyzer());
         await Assert.ThrowsAsync<ArgumentException>(() => service.ProcessAsync(_context, observation));
         _fetcher.VerifyNoOtherCalls();
     }
@@ -125,7 +132,7 @@ public class PrivacyPolicyServiceTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object);
+        var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object, new PrivacyPolicyAnalyzer());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.ProcessAsync(_context, SourceUrl, _candidates, cancellation.Token));

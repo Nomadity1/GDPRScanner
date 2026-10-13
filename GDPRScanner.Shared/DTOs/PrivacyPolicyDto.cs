@@ -24,4 +24,7 @@ public class PrivacyPolicyDto
 
     // A user-friendly explanation when a check or retrieval failed.
     public string? ErrorMessage { get; init; }
+
+    public IReadOnlyCollection<PrivacyPolicyAnalysisObservationDto>
+        Analysis { get; init; } = Array.Empty<PrivacyPolicyAnalysisObservationDto>();
 }

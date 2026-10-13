@@ -8,6 +8,7 @@ using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Infrastructure.Storage;
 using GDPRScanner.Infrastructure.Workers;
 using System.Text.Json.Serialization;
+using GDPRScanner.Application.Services.Analysis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,8 @@ builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyCouldNotCheckRule>();
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyRetrievalFailedRule>();
 // Register the rules engine in the worker's per-scan scope
 builder.Services.AddScoped<PrivacyPolicyRulesEngine>();
+// Register the privacy-policy analyzer in the worker's per-scan scope
+builder.Services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
 
 // Register the in-memory finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();

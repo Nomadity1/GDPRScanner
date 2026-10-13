@@ -17,4 +17,10 @@ public class PrivacyPolicy
     // Records when the content was retrieved, not the policy's publication date.
     public DateTimeOffset RetrievedAtUtc { get; init; }
         = DateTimeOffset.UtcNow;
+
+    // Holds the results of analyzing the policy content for specific categories.
+    public IReadOnlyCollection<PrivacyPolicyAnalysisObservation>
+        AnalysisObservations
+    { get; set; } =
+            Array.Empty<PrivacyPolicyAnalysisObservation>();
 }

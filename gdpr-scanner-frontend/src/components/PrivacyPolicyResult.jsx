@@ -3,6 +3,47 @@
 // Distinguishes between a detected link, no detected link, and a failed check.
 // A detected policy does not confirm that its content is legally sufficient.
 export default function PrivacyPolicyResult({ policy }) {
+  const categoryLabels = {
+    DateOrVersion: "Date or version",
+    DataSubjectRights: "Data-subject rights",
+    LegalBases: "Legal basis",
+    RetentionPeriod: "Retention period",
+    ThirdPartiesOrRecipients: "Third parties and recipients",
+    InternationalTransfers: "International transfers",
+    CookiesAnalyticsAdvertising: "Cookies, analytics and advertising",
+    ContactOrDataProtectionOfficer: "Contact or DPO",
+  };
+
+  const statusLabels = {
+    Found: "Found",
+    NotFound: "Not found",
+    ManualReviewRequired: "Manual review required",
+  };
+
+  // Creates a browser text-fragment link for the evidence when possible.
+  function evidenceUrl(text) {
+    const baseUrl = policy.finalUrl || policy.policyUrl;
+
+    if (!baseUrl || !text || !/^https?:\/\//i.test(baseUrl)) {
+      return null;
+    }
+
+    // Long extracted fragments often contain line breaks or punctuation that
+    // differs from the rendered page. A short sequence of words is more stable.
+    const phrase = text
+      .trim()
+      .split(/\s+/)
+      .slice(0, 4)
+      .join(" ")
+      .replace(/[,:;.!?]+$/, "");
+
+    if (!phrase) {
+      return null;
+    }
+
+    return `${baseUrl}#:~:text=${encodeURIComponent(phrase)}`;
+  }
+
   // No result has been provided yet.
   if (!policy) {
     return <p>Privacy-policy result is not available yet.</p>;
@@ -64,6 +105,42 @@ export default function PrivacyPolicyResult({ policy }) {
         Finding a privacy policy does not confirm that its content is legally
         sufficient. Manual review may still be required.
       </p>
+
+      {policy.analysis?.length > 0 && (
+        <section className="policy-analysis" aria-label="Policy analysis">
+          <h3>Policy analysis</h3>
+          <ul>
+            {policy.analysis.map((item) => (
+              <li key={item.category}>
+                <strong>
+                  {categoryLabels[item.category] ?? item.category}
+                </strong>
+                <span
+                  className="analysis-status"
+                  data-status={item.status}
+                >
+                  {statusLabels[item.status] ?? item.status}
+                </span>
+                {item.evidenceText && (
+                  <span className="analysis-evidence">
+                    <span> — {item.evidenceText}</span>
+                    {evidenceUrl(item.evidenceText) && (
+                      <a
+                        className="analysis-evidence-link"
+                        href={evidenceUrl(item.evidenceText)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open evidence ↗
+                      </a>
+                    )}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }

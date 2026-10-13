@@ -9,6 +9,7 @@ using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using GDPRScanner.Application.Services.Analysis;
 
 namespace GDPRScanner.Infrastructure.Tests;
 
@@ -30,7 +31,9 @@ public class ScanWorkerTests
         services.AddSingleton<IWebsiteScanner>(scanner);
         services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
         services.AddSingleton<IPrivacyPolicyFetcher, TestPrivacyPolicyFetcher>();
+        services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
+        services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
 
         // Keep this test independent of SignalR.
@@ -104,7 +107,9 @@ public class ScanWorkerTests
         services.AddSingleton<IWebsiteScanner>(scanner);
         services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
         services.AddSingleton<IPrivacyPolicyFetcher, TestPrivacyPolicyFetcher>();
+        services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
+        services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
         services.AddSingleton<ScanWorker>();
@@ -182,7 +187,9 @@ public class ScanWorkerTests
         services.AddSingleton<IWebsiteScanner>(scanner);
         services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
         services.AddSingleton<IPrivacyPolicyFetcher, TestPrivacyPolicyFetcher>();
+        services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
+        services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
         services.AddSingleton<ScanWorker>();
@@ -262,7 +269,9 @@ public class ScanWorkerTests
         services.AddSingleton<IWebsiteScanner>(scanner);
         services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
         services.AddSingleton<IPrivacyPolicyFetcher, TestPrivacyPolicyFetcher>();
+        services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
+        services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier>(notifier);
         services.AddSingleton<ScanWorker>();
@@ -344,7 +353,9 @@ public class ScanWorkerTests
         services.AddSingleton<IWebsiteScanner>(scanner);
         services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
         services.AddSingleton<IPrivacyPolicyFetcher, TestPrivacyPolicyFetcher>();
+        services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
+        services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier>(notifier);
         services.AddSingleton<ScanWorker>();

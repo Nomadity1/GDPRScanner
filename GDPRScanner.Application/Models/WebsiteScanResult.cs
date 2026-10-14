@@ -24,4 +24,10 @@ public sealed class WebsiteScanResult
 
     // Observations about the privacy policy found on the scanned page.
     public PrivacyPolicyObservation? PrivacyPolicyObservation { get; init; }
+
+    ///============================= Consent Observations =============================///
+
+    // The outcome of searching for a consent banner and its controls.
+    public ConsentObservation? ConsentObservation { get; init; }
+
 }

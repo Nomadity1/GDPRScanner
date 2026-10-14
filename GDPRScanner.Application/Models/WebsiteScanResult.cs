@@ -32,4 +32,10 @@ public sealed class WebsiteScanResult
         NetworkRequestObservations
     { get; init; } =
                 Array.Empty<NetworkRequestObservation>();
+
+    ///============================= Consent Observations =============================///
+
+    // The outcome of searching for a consent banner and its controls.
+    public ConsentObservation? ConsentObservation { get; init; }
+
 }

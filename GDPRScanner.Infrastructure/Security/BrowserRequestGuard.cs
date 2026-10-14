@@ -51,7 +51,16 @@ internal sealed class BrowserRequestGuard(Func<string, Task<bool>> isAllowed, fl
                             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                         if (options.Body == html) options.Body = baseTag + html;
                     }
-                    await route.FulfillAsync(options);
+                    try
+                    {
+                        await route.FulfillAsync(options);
+                    }
+                    catch (PlaywrightException exception)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            $"route.FulfillAsync failed for '{url}': {exception}");
+                        throw;
+                    }
                     return;
                 }
                 finally { await response.DisposeAsync(); }

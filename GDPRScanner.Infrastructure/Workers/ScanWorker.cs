@@ -117,6 +117,13 @@ public class ScanWorker : BackgroundService
                         Status = ScanStatus.Running
                     };
 
+                    // Register observations collected
+                    context.AddCookieObservations(
+                        scanResult.CookieObservations);
+                    context.AddNetworkRequestObservations(
+                        scanResult.NetworkRequestObservations);
+
+                    // Continue with Privacy Policy processing 
                     await privacyPolicyService.ProcessAsync(
                         context,
                         scanResult.PrivacyPolicyObservation

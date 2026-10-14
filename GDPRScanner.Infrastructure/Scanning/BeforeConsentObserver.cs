@@ -1,8 +1,8 @@
 ﻿using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using Microsoft.Playwright;
-namespace GDPRScanner.Infrastructure.Scanning;
 
+namespace GDPRScanner.Infrastructure.Scanning;
 public sealed class BeforeConsentObserver
 {
     private readonly List<NetworkRequestObservation>

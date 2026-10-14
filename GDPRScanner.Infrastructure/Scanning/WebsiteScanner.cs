@@ -93,8 +93,10 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Initialise the observer to capture network requests and cookies before consent banners appear
         var beforeConsentObserver = new BeforeConsentObserver();
+        
         // Start collecting requests BEFORE the first navigation
         beforeConsentObserver.Start(page);
+        
         try
         {
             await page.GotoAsync(
@@ -103,22 +105,23 @@ public class WebsiteScanner : IWebsiteScanner
                 {
                     WaitUntil = WaitUntilState.Load
                 });
-            // Keep your existing final-URL safety validation here.
-            // Capture cookies only after the initial navigation has completed.
+
+            cancellationToken.ThrowIfCancellationRequested();
+            
+            // Keep your existing final-URL safety validation here
+            // Capture cookies only after the initial navigation has completed
             var cookieObservations =
                 await beforeConsentObserver.CaptureCookiesAsync(
                     context,
                     cancellationToken);
             var networkObservations =
                 beforeConsentObserver.GetNetworkObservations();
-            // Pass both collections to WebsiteScanResult.
+            // Pass both collections to WebsiteScanResult
         }
         finally
         {
             beforeConsentObserver.Stop(page);
         }
-
-        cancellationToken.ThrowIfCancellationRequested();
 
         // Navigate to the target URL and wait until the DOM content is fully loaded
         var response = await page.GotoAsync(

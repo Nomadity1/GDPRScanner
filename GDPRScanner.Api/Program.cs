@@ -14,14 +14,19 @@ var builder = WebApplication.CreateBuilder(args);
 
 // ===== Dependency injection =====
 
+
+// --------------------------------------------------------------
+// CROSS APP RESOURCES 
+// --------------------------------------------------------------
 // Register shared in-memory storage for scan states.
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
-
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
-
 // Resolve a scanner inside the worker's separate scope for each scan job.
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
+// --------------------------------------------------------------
+// PRIVACY POLICY DETECTION AND RETRIEVAL
+// --------------------------------------------------------------
 // Register a privacy-policy locator inside the worker's separate scope for each scan job
 builder.Services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
 // Resolve policy processing and retrieval in the worker's per-scan scope.
@@ -36,6 +41,22 @@ builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyRetrievalFailedRule>();
 builder.Services.AddScoped<PrivacyPolicyRulesEngine>();
 // Register the privacy-policy analyzer in the worker's per-scan scope
 builder.Services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
+// --------------------------------------------------------------
+// COOKIES AND NETWORK REQUEST OBSERVATIONS 
+// --------------------------------------------------------------
+// Register the in-memory stores for scan results and observations as singletons
+builder.Services.AddSingleton<
+    ICookieObservationStore,
+    InMemoryCookieObservationStore>();
+builder.Services.AddSingleton<
+    INetworkObservationStore,
+    InMemoryNetworkObservationStore>();
+// Register the services that retrieve cookie and network request scan results
+builder.Services.AddScoped<CookieResultService>();
+builder.Services.AddScoped<NetworkResultService>();
+// --------------------------------------------------------------
+// TBD  
+// --------------------------------------------------------------
 
 // Register the in-memory finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();

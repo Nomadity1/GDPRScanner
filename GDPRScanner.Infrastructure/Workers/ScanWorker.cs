@@ -94,8 +94,16 @@ public class ScanWorker : BackgroundService
                         .GetRequiredService<IPrivacyPolicyStore>();
 
                     // Define a rules engine to evaluate scan results and generate findings 
-                    var rulesEngine = scope.ServiceProvider
+                    var policyRulesEngine = scope.ServiceProvider
                         .GetRequiredService<PrivacyPolicyRulesEngine>();
+
+                    // Define stores to save observations collected during the scan
+                    var cookieStore = scope.ServiceProvider
+                        .GetRequiredService<ICookieObservationStore>();
+
+                    // Define stores to save observations collected during the scan
+                    var networkStore = scope.ServiceProvider
+                        .GetRequiredService<INetworkObservationStore>();
 
                     // Finish this scan before taking another job.
                     var scanResult = await scanner.ScanAsync(
@@ -131,7 +139,7 @@ public class ScanWorker : BackgroundService
                         timeoutCts.Token);
 
                     // Call the rules engine to evaluate scan results
-                    rulesEngine.Evaluate(context);
+                    policyRulesEngine.Evaluate(context);
 
                     if (context.PolicyObservation is not null)
                     {
@@ -144,6 +152,17 @@ public class ScanWorker : BackgroundService
                             Findings = context.Findings.ToArray()
                         });
                     }
+
+                    // Save the observations to the stores for later retrieval
+                    await cookieStore.SaveAsync(
+                        job.ScanId,
+                        scanResult.CookieObservations,
+                        timeoutCts.Token);
+
+                    await networkStore.SaveAsync(
+                        job.ScanId,
+                        scanResult.NetworkRequestObservations,
+                        timeoutCts.Token);
 
                     // Do not mark a cancelled scan as successful.
                     timeoutCts.Token.ThrowIfCancellationRequested();

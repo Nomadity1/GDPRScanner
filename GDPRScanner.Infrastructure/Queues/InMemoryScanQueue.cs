@@ -22,11 +22,12 @@ namespace GDPRScanner.Infrastructure.Queues
                 // Several producers can write to the queue at the same time
                 SingleWriter = false,
 
-                // Specifies the behaviour when the queue is full
-                // => Do not drop jobs to make room
-                // => TryWrite (below) will be false if the queue is full
+                // Specifies the channel's behaviour for asynchronous writes
+                // when the queue is full. EnqueueAsync uses TryWrite below,
+                // so a full queue is reported immediately instead of waiting.
                 FullMode = BoundedChannelFullMode.Wait
             };
+
             // Creates the channel with specified options (max 10)
             _queue = Channel.CreateBounded<ScanJob>(options);
         }
@@ -39,10 +40,13 @@ namespace GDPRScanner.Infrastructure.Queues
             // Do not add the job if the call has already been cancelled
             cancellationToken.ThrowIfCancellationRequested();
 
+            // Validate the job parameter to ensure it is not null
             ArgumentNullException.ThrowIfNull(job);
 
             // Try to add the job directly
-            // TryWrite does not wait for a free slot
+            // TryWrite does not wait for a free slot. It returns false when
+            // the bounded queue is full, so the caller receives an immediate
+            // and predictable error.
             if (!_queue.Writer.TryWrite(job))
             {
                 throw new InvalidOperationException(

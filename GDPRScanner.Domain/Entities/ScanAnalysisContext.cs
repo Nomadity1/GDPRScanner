@@ -18,6 +18,30 @@ public class ScanAnalysisContext
     // Stores retrieved policy content when retrieval succeeds.
     public PrivacyPolicy? PolicyContent { get; set; }
 
+    // Properties to hold observations of cookies and network requests
+    private readonly List<CookieObservation> _cookieObservations = [];
+    private readonly List<NetworkRequestObservation>
+        _networkRequestObservations = [];
+    public IReadOnlyCollection<CookieObservation> CookieObservations =>
+        _cookieObservations.AsReadOnly();
+    public IReadOnlyCollection<NetworkRequestObservation>
+        NetworkRequestObservations =>
+            _networkRequestObservations.AsReadOnly();
+
+    // Methods to add observations to the context
+    public void AddCookieObservations(
+        IEnumerable<CookieObservation> observations)
+    {
+        ArgumentNullException.ThrowIfNull(observations);
+        _cookieObservations.AddRange(observations);
+    }
+    public void AddNetworkRequestObservations(
+        IEnumerable<NetworkRequestObservation> observations)
+    {
+        ArgumentNullException.ThrowIfNull(observations);
+        _networkRequestObservations.AddRange(observations);
+    }
+
     // Make several findings possible by list 
     private readonly List<Finding> _findings = [];
 

@@ -1,5 +1,6 @@
 using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
+using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
 
@@ -11,6 +12,10 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
+
+    // Fields to store cookie and network observations
+    private IReadOnlyCollection<CookieObservation> cookieObservations;
+    private IReadOnlyCollection<NetworkRequestObservation> networkObservations;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -86,6 +91,33 @@ public class WebsiteScanner : IWebsiteScanner
         // Create a new page within the browser context
         var page = await context.NewPageAsync();
 
+        // Initialise the observer to capture network requests and cookies before consent banners appear
+        var beforeConsentObserver = new BeforeConsentObserver();
+        // Start collecting requests BEFORE the first navigation
+        beforeConsentObserver.Start(page);
+        try
+        {
+            await page.GotoAsync(
+                url,
+                new PageGotoOptions
+                {
+                    WaitUntil = WaitUntilState.Load
+                });
+            // Keep your existing final-URL safety validation here.
+            // Capture cookies only after the initial navigation has completed.
+            var cookieObservations =
+                await beforeConsentObserver.CaptureCookiesAsync(
+                    context,
+                    cancellationToken);
+            var networkObservations =
+                beforeConsentObserver.GetNetworkObservations();
+            // Pass both collections to WebsiteScanResult.
+        }
+        finally
+        {
+            beforeConsentObserver.Stop(page);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         // Navigate to the target URL and wait until the DOM content is fully loaded
@@ -140,7 +172,9 @@ public class WebsiteScanner : IWebsiteScanner
             ScanId = scanId,
             SourcePageUrl = finalUrl,
             PolicyLinkCandidates = candidates,
-            PrivacyPolicyObservation = observation
+            PrivacyPolicyObservation = observation,
+            CookieObservations = cookieObservations,
+            NetworkRequestObservations = networkObservations
         };
 
     }

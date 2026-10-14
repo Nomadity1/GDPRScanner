@@ -18,10 +18,10 @@ namespace GDPRScanner.Domain.Entities
         public DateTime CreatedAtUtc { get; init; }
 
         // Property setting and carrying the timestamp when the scan was started
-        public DateTime StartedAtUtc { get; init; }
+        public DateTime? StartedAtUtc { get; init; } // Nullable DateTime to indicate that the scan may not have started yet
 
         // Property setting and carrying the timestamp when the scan was completed
-        public DateTime CompletedAtUtc { get; init; }
+        public DateTime? CompletedAtUtc { get; init; } // Nullable DateTime to indicate that the scan may not have completed yet
 
         // Property setting and carrying the error message if the scan failed, otherwise it can be null
         public string? ErrorMessage { get; set; }

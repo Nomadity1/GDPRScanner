@@ -57,6 +57,12 @@ public class ScanAnalysisContext
         _findings.AddRange(findings);
     }
 
+
+    ///========================= CONSENT OBSERVATION =========================
+
+    // Stores the outcome of searching for a consent banner.
+    public ConsentObservation? ConsentObservation { get; set; } // Nullable to indicate that consent observation may not have been performed yet.
+
     // To be further developed 
     // What is the scan working with? What did it find?
     // Observations, Classifications, Evidence, Findings 

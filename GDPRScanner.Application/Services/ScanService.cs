@@ -58,6 +58,9 @@ namespace GDPRScanner.Application.Services
             // Store state in memory
             _scanStateStore.Add(state);
 
+            //ScanJob is an object that will be added to the queue for processing.
+            //It contains the ScanId and the URL to be scanned.
+
             var job = new ScanJob(scanId, state.Url); // Add target.Url later! 
 
             try

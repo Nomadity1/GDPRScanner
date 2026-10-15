@@ -1,44 +1,45 @@
-# Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
+```yaml
+# Build and deploy GDPRScanner API to Azure App Service
 
-name: Build and deploy ASP.Net Core app to Azure Web App - GDPRScanner
+name: Build and deploy ASP.NET Core API - GDPRScanner
 
 on:
   push:
     branches:
-      - 'main'
+      - main
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
+
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up .NET Core
+      - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.x'
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
-
-      - name: dotnet publish
-        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+      - name: Build API
+        run: dotnet build GDPRScanner.Api/GDPRScanner.Api.csproj --configuration Release
 
       - name: Publish API
-        run: dotnet publish GDPRScanner.Api/GDPRScanner.Api.csproj -c Release -o ./publish
+        run: dotnet publish GDPRScanner.Api/GDPRScanner.Api.csproj --configuration Release --output ./publish
 
       - name: Install Playwright Chromium
         shell: pwsh
         run: |
-          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD "publish\ms-playwright"
+          $publishPath = Join-Path $PWD "publish"
+          $browserPath = Join-Path $publishPath "ms-playwright"
+
+          $env:PLAYWRIGHT_BROWSERS_PATH = $browserPath
 
           $playwrightScript = Get-ChildItem `
-            -Path ./publish `
+            -Path $publishPath `
             -Filter playwright.ps1 `
             -Recurse |
             Select-Object -First 1
@@ -50,44 +51,48 @@ jobs:
           & $playwrightScript.FullName install chromium
 
           if ($LASTEXITCODE -ne 0) {
-            throw "Playwright kunde inte installera Chromium."
+            throw "Installationen av Playwright Chromium misslyckades."
           }
 
-          if (-not (Test-Path $env:PLAYWRIGHT_BROWSERS_PATH)) {
+          if (-not (Test-Path $browserPath)) {
             throw "Chromium-katalogen skapades inte."
           }
-          
-      - name: Upload artifact for deployment job
+
+          Write-Host "Playwright Chromium installerades i: $browserPath"
+
+      - name: Upload artifact for deployment
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          path: ./publish
+          if-no-files-found: error
 
   deploy:
     runs-on: windows-latest
     needs: build
+
     permissions:
       id-token: write
       contents: read
- 
+
     steps:
-      - name: Download artifact from build job
+      - name: Download artifact
         uses: actions/download-artifact@v4
         with:
           name: .net-app
- 
+          path: ./publish
+
       - name: Login to Azure
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_FE3F4F8DF6B345BD99C43C022FF531D9 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_C63DB6128B8541EBBBFBA6C5D0D10DC2 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_B83EDDC303B248B0A7A65A93C623D81C }}
- 
+
       - name: Deploy to Azure Web App
-        id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
           app-name: GDPRScanner
           slot-name: Production
-          package: .
-          
+          package: ./publish
+```

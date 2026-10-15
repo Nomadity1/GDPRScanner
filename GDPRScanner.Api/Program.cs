@@ -118,7 +118,7 @@ builder.Services.AddCors(options =>
     {
         policy
             .WithOrigins("http://localhost:5173",
-            "https://gdprscanner-e0hnfehwa7axamh0.germanywestcentral-01.azurewebsites.net")
+            "https://gdpr-frontend-f7e5abavf2h6bkfq.germanywestcentral-01.azurewebsites.net/")
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();

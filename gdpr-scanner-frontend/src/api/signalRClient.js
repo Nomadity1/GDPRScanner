@@ -1,9 +1,11 @@
 import * as signalR from "@microsoft/signalr";
 
-// Each mounted scan subscription owns its connection and cleanup.
 export function createScanHubConnection() {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+  const hubUrl = new URL("/hubs/scans", apiBaseUrl).href;
+
   return new signalR.HubConnectionBuilder()
-    .withUrl("https://localhost:7059/hubs/scans")
+    .withUrl(hubUrl)
     .withAutomaticReconnect()
     .build();
 }

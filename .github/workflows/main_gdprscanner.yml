@@ -35,6 +35,7 @@ jobs:
           name: .net-app
           path: ./publish
           if-no-files-found: error
+          include-hidden-files: true
 
   deploy:
     runs-on: windows-latest

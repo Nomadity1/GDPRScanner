@@ -14,7 +14,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 // ===== Dependency injection =====
 
-
+// --------------------------------------------------------------
+// PLAYWRIGHT
+// --------------------------------------------------------------
+var playwrightBrowsersPath = Path.Combine(
+    AppContext.BaseDirectory,
+    "ms-playwright");
+Environment.SetEnvironmentVariable(
+    "PLAYWRIGHT_BROWSERS_PATH",
+    playwrightBrowsersPath);
 // --------------------------------------------------------------
 // CROSS APP RESOURCES 
 // --------------------------------------------------------------

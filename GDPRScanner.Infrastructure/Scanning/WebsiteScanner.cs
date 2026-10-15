@@ -13,9 +13,6 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
 
-    // Fields to store cookie and network observations
-    private IReadOnlyCollection<CookieObservation> cookieObservations;
-    private IReadOnlyCollection<NetworkRequestObservation> networkObservations;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -96,7 +93,13 @@ public class WebsiteScanner : IWebsiteScanner
         
         // Start collecting requests BEFORE the first navigation
         beforeConsentObserver.Start(page);
-        
+
+        IReadOnlyCollection<CookieObservation> cookieObservations =
+            Array.Empty<CookieObservation>();
+
+        IReadOnlyCollection<NetworkRequestObservation> networkObservations =
+            Array.Empty<NetworkRequestObservation>();
+
         try
         {
             await page.GotoAsync(
@@ -110,11 +113,11 @@ public class WebsiteScanner : IWebsiteScanner
             
             // Keep your existing final-URL safety validation here
             // Capture cookies only after the initial navigation has completed
-            var cookieObservations =
+            cookieObservations =
                 await beforeConsentObserver.CaptureCookiesAsync(
                     context,
                     cancellationToken);
-            var networkObservations =
+            networkObservations =
                 beforeConsentObserver.GetNetworkObservations();
             // Pass both collections to WebsiteScanResult
         }

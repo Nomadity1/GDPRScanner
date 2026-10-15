@@ -78,18 +78,6 @@ builder.Services.AddScoped<ScanService>();
 // Retrieve scan metadata and stored privacy-policy results.
 builder.Services.AddScoped<PrivacyPolicyResultService>();
 
-// Allow the local React application to access the API and SignalR hub.
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowReactApp", policy =>
-    {
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
-    });
-});
-
 // Register SignalR and serialize enum values as text.
 builder.Services.AddSignalR()
     .AddJsonProtocol(options =>
@@ -118,7 +106,7 @@ builder.Services.AddCors(options =>
     {
         policy
             .WithOrigins("http://localhost:5173",
-            "https://gdpr-frontend-f7e5abavf2h6bkfq.germanywestcentral-01.azurewebsites.net/")
+            "https://gdpr-frontend-f7e5abavf2h6bkfq.germanywestcentral-01.azurewebsites.net")
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();

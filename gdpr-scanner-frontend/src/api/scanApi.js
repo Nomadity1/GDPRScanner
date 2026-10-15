@@ -3,8 +3,7 @@
 
 export async function startScan(url) {
   // CHANGE TO THIS LATER:
-  // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-  const API_BASE_URL = "https://localhost:7059/api";
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const response = await fetch(`${API_BASE_URL}/scans`, {
     method: "POST",
     headers: {
@@ -26,11 +25,9 @@ export async function startScan(url) {
 
 // Fetch the current status for an existing scan.
 export async function getScanStatus(scanId) {
-  const API_BASE_URL = "https://localhost:7059/api";
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-  const response = await fetch(
-    `${API_BASE_URL}/scans/${scanId}/status`,
-  );
+  const response = await fetch(`${API_BASE_URL}/scans/${scanId}/status`);
 
   if (!response.ok) {
     const message = await response.text();
@@ -41,10 +38,9 @@ export async function getScanStatus(scanId) {
   return await response.json();
 }
 
-
 // Fetch scan metadata and the stored privacy-policy result.
 export async function getPrivacyPolicyResult(scanId, signal) {
-  const API_BASE_URL = "https://localhost:7059/api";
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
   const response = await fetch(
     `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/privacy-policy`,

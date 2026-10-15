@@ -29,6 +29,34 @@ jobs:
       - name: dotnet publish
         run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
 
+      - name: Publish API
+        run: dotnet publish GDPRScanner.Api/GDPRScanner.Api.csproj -c Release -o ./publish
+
+      - name: Install Playwright Chromium
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD "publish\ms-playwright"
+
+          $playwrightScript = Get-ChildItem `
+            -Path ./publish `
+            -Filter playwright.ps1 `
+            -Recurse |
+            Select-Object -First 1
+
+          if ($null -eq $playwrightScript) {
+            throw "playwright.ps1 hittades inte i publiceringsmappen."
+          }
+
+          & $playwrightScript.FullName install chromium
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Playwright kunde inte installera Chromium."
+          }
+
+          if (-not (Test-Path $env:PLAYWRIGHT_BROWSERS_PATH)) {
+            throw "Chromium-katalogen skapades inte."
+          }
+          
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:

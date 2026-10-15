@@ -88,7 +88,21 @@ builder.Services.AddHostedService<ScanWorker>();
 // Share retrieved policy content between the worker and API requests.
 builder.Services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
 
-
+//------------------------------------
+// CORS React/Vte
+//------------------------------------
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("ReactApp", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173",
+            "https://gdprscanner-e0hnfehwa7axamh0.germanywestcentral-01.azurewebsites.net")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
 
 var app = builder.Build();
 

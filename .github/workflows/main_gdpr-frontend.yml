@@ -10,30 +10,34 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+build:
     runs-on: windows-latest
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up .NET Core
-        uses: actions/setup-dotnet@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          dotnet-version: '10.x'
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: gdpr-scanner-frontend/package-lock.json
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      - name: Install dependencies
+        working-directory: gdpr-scanner-frontend
+        run: npm ci
 
-      - name: dotnet publish
-        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+      - name: Build React
+        working-directory: gdpr-scanner-frontend
+        run: npm run build
 
-      - name: Upload artifact for deployment job
+      - name: Upload frontend
         uses: actions/upload-artifact@v4
         with:
-          name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          name: frontend
+          path: gdpr-scanner-frontend/dist
 
   deploy:
     runs-on: windows-latest

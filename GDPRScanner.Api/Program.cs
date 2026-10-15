@@ -114,7 +114,7 @@ builder.Services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>()
 //------------------------------------
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("ReactApp", policy =>
+    options.AddPolicy("AllowReactApp", policy =>
     {
         policy
             .WithOrigins("http://localhost:5173",

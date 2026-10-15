@@ -2,69 +2,68 @@
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 
 name: Build and deploy React frontend - gdpr-frontend
-
+ 
 on:
   push:
     branches:
-      - 'main'
+      - main
   workflow_dispatch:
-
+ 
 jobs:
-build:
+  build:
     runs-on: windows-latest
     permissions:
       contents: read
-
+ 
     steps:
       - uses: actions/checkout@v4
-
+ 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: gdpr-scanner-frontend/package-lock.json
-
+ 
       - name: Install dependencies
         working-directory: gdpr-scanner-frontend
         run: npm ci
-
+ 
       - name: Build React
         working-directory: gdpr-scanner-frontend
         run: npm run build
-
+ 
       - name: Upload frontend
         uses: actions/upload-artifact@v4
         with:
           name: frontend
           path: gdpr-scanner-frontend/dist
           if-no-files-found: error
-
+ 
   deploy:
     runs-on: windows-latest
     needs: build
     permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
-
+      id-token: write
+      contents: read
+ 
     steps:
       - name: Download frontend
         uses: actions/download-artifact@v4
         with:
           name: frontend
           path: frontend
-      
+ 
       - name: Login to Azure
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_0613B054BCB641CB8D77F7AB25A3B1BE }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_5A6269CB9FD3437B8019B2983FB64CF9 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_4984BD6B05C04AE096AF78CC17B35975 }}
-
+ 
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
         with:
-          app-name: 'gdpr-frontend'
-          slot-name: 'Production'
+          app-name: gdpr-frontend
+          slot-name: Production
           package: frontend
-          

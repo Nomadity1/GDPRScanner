@@ -1,4 +1,3 @@
-```yaml
 # Build and deploy GDPRScanner API to Azure App Service
 
 name: Build and deploy ASP.NET Core API - GDPRScanner
@@ -95,4 +94,3 @@ jobs:
           app-name: GDPRScanner
           slot-name: Production
           package: ./publish
-```

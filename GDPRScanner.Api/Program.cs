@@ -17,12 +17,13 @@ var builder = WebApplication.CreateBuilder(args);
 // --------------------------------------------------------------
 // PLAYWRIGHT
 // --------------------------------------------------------------
-var playwrightBrowsersPath = Path.Combine(
-    AppContext.BaseDirectory,
-    "ms-playwright");
-Environment.SetEnvironmentVariable(
-    "PLAYWRIGHT_BROWSERS_PATH",
-    playwrightBrowsersPath);
+// Keep Playwright's normal browser location during local development.
+if (!builder.Environment.IsDevelopment())
+{
+    Environment.SetEnvironmentVariable(
+        "PLAYWRIGHT_BROWSERS_PATH",
+        Path.Combine(AppContext.BaseDirectory, "ms-playwright"));
+}
 // --------------------------------------------------------------
 // CROSS APP RESOURCES 
 // --------------------------------------------------------------

@@ -58,7 +58,10 @@ export default function ScanPage() {
       <section className="scan-page-main">
         <div className="scan-page-content">
           <h1>GDPR Scanner</h1>
-          <p className="scan-page-intro">Find privacy information on your website and see what needs a closer look.</p>
+          <p className="scan-page-intro">
+            Find privacy information on your website and see what needs a closer
+            look.
+          </p>
           <div className="scan-page-main__scan-pageform">
             <label htmlFor="website-url">Website address</label>
             <ScanForm

@@ -31,10 +31,7 @@ test("fetches and returns the privacy-policy result", async () => {
 
   vi.stubGlobal("fetch", fetchMock);
 
-  const result = await getPrivacyPolicyResult(
-    scanId,
-    controller.signal,
-  );
+  const result = await getPrivacyPolicyResult(scanId, controller.signal);
 
   expect(fetchMock).toHaveBeenCalledWith(
     `https://localhost:7059/api/scans/${scanId}/privacy-policy`,

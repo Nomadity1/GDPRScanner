@@ -29,7 +29,7 @@ jobs:
       - name: Publish API
         run: dotnet publish GDPRScanner.Api/GDPRScanner.Api.csproj --configuration Release --output ./publish
         
-        - name: Install Playwright Chromium
+      - name: Install Playwright Chromium
         shell: pwsh
         run: |
           $publishPath = Join-Path $PWD "publish"
@@ -62,7 +62,7 @@ jobs:
           name: .net-app
           path: ./publish
           if-no-files-found: error
-          include-hidden-files: true --only-shell
+          include-hidden-files: true
 
   deploy:
     runs-on: windows-latest

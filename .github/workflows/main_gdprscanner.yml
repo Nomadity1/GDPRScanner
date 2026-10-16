@@ -28,6 +28,33 @@ jobs:
 
       - name: Publish API
         run: dotnet publish GDPRScanner.Api/GDPRScanner.Api.csproj --configuration Release --output ./publish
+        
+        - name: Install Playwright Chromium
+        shell: pwsh
+        run: |
+          $publishPath = Join-Path $PWD "publish"
+          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $publishPath "ms-playwright"
+          $scriptPath = Join-Path $publishPath "playwright.ps1"
+
+          if (-not (Test-Path -LiteralPath $scriptPath)) {
+            throw "playwright.ps1 saknas i publiceringen."
+          }
+
+          & $scriptPath install chromium --only-shell
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Installationen av Chromium misslyckades."
+          }
+
+          $executable = Get-ChildItem `
+            -LiteralPath $env:PLAYWRIGHT_BROWSERS_PATH `
+            -Filter chrome-headless-shell.exe `
+            -Recurse |
+            Select-Object -First 1
+
+          if ($null -eq $executable) {
+            throw "Chromiums körbara fil saknas."
+          }
 
       - name: Upload artifact for deployment
         uses: actions/upload-artifact@v4

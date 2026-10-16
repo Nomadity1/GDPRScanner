@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
@@ -39,7 +39,7 @@ public sealed class ConsentScanner : IConsentScanner
         @"godkänn( alla( cookies| kakor)?)?|" +
         @"tillåt alla( cookies| kakor)?" +
         @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase);
 
     // Common Swedish and English Reject button names.
     private static readonly Regex RejectTextPattern = new(
@@ -51,7 +51,7 @@ public sealed class ConsentScanner : IConsentScanner
         @"neka( alla( cookies| kakor)?)?|" +
         @"avböj( alla( cookies| kakor)?)?" +
         @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase);
 
     private readonly ILogger<ConsentScanner> _logger;
     private readonly Func<string, Task<bool>> _isAllowed;

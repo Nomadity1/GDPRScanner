@@ -128,6 +128,35 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                             </body></html>
                             """;
                         break;
+                    case "/consent":
+                        body = """
+                            <!doctype html>
+                            <html lang="sv">
+                            <head>
+                                <meta charset="utf-8">
+                                <title>Consent test page</title>
+                            </head>
+                            <body>
+                                <h1>Testsida</h1>
+
+                                <div id="cookie-banner" role="dialog"
+                                     aria-label="Samtycke till cookies">
+                                    <p>Vi använder cookies. Välj ditt samtycke.</p>
+
+                                    <button id="accept-cookies"
+                                            onclick="document.body.dataset.choice = 'accepted'">
+                                        Acceptera alla
+                                    </button>
+
+                                    <button id="reject-cookies"
+                                            onclick="document.body.dataset.choice = 'rejected'">
+                                        Avvisa alla
+                                    </button>
+                                </div>
+                            </body>
+                            </html>
+                            """;
+                        break;
                     default:
                         status = "503 Service Unavailable";
                         body = "<html><body>Server unavailable</body></html>";

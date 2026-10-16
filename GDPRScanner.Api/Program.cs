@@ -12,6 +12,8 @@ using GDPRScanner.Application.Services.Analysis;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Logging.AddAzureWebAppDiagnostics();
+
 // ===== Dependency injection =====
 
 // --------------------------------------------------------------
@@ -123,6 +125,7 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
 
 // Configure API documentation tools for local development.
 if (app.Environment.IsDevelopment())

@@ -6,8 +6,11 @@ namespace GDPRScanner.Infrastructure.Tests;
 
 public class ConsentScannerTests
 {
-    [Fact]
-    public async Task ScanAsync_ShouldDetectBannerAndAcceptRejectControls()
+    [Theory]
+    [InlineData("/consent")]
+    [InlineData("/consent-english")]
+    public async Task ScanAsync_ShouldDetectBannerAndAcceptRejectControls(
+        string path)
     {
         // Arrange: serve a known page without using an external website.
         await using var server = new PolicyTestServer();
@@ -18,7 +21,7 @@ public class ConsentScannerTests
             server.IsAllowedAsync);
 
         var scanId = Guid.NewGuid();
-        var url = $"{server.Origin}/consent";
+        var url = $"{server.Origin}{path}";
 
         using var timeout = new CancellationTokenSource(
             TimeSpan.FromSeconds(30));
@@ -43,6 +46,43 @@ public class ConsentScannerTests
         Assert.False(string.IsNullOrWhiteSpace(result.AcceptSelector));
         Assert.False(string.IsNullOrWhiteSpace(result.RejectSelector));
 
+        Assert.Null(result.Observation.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ScanAsync_ShouldReturnNotDetected_WhenNoBannerExists()
+    {
+        // Arrange: this page contains a contact link but no consent banner.
+        await using var server = new PolicyTestServer();
+
+        var scanner = new ConsentScanner(
+            Microsoft.Extensions.Logging.Abstractions
+                .NullLogger<ConsentScanner>.Instance,
+            server.IsAllowedAsync);
+
+        var scanId = Guid.NewGuid();
+        var url = $"{server.Origin}/missing";
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(30));
+
+        // Act
+        var result = await scanner.ScanAsync(
+            scanId,
+            url,
+            timeout.Token);
+
+        // Assert: an empty search is different from a detection failure.
+        Assert.Equal(
+            ConsentDetectionStatus.NotDetected,
+            result.Observation.DetectionStatus);
+
+        Assert.Equal(scanId, result.Observation.ScanId);
+        Assert.Equal(url, result.Observation.SourcePageUrl);
+        Assert.False(result.Observation.AcceptControlDetected);
+        Assert.False(result.Observation.RejectControlDetected);
+        Assert.Null(result.AcceptSelector);
+        Assert.Null(result.RejectSelector);
         Assert.Null(result.Observation.ErrorMessage);
     }
 }

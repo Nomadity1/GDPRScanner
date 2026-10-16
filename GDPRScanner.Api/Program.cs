@@ -14,6 +14,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddAzureWebAppDiagnostics();
 
+builder.Logging.AddFilter<
+    Microsoft.Extensions.Logging.AzureAppServices.FileLoggerProvider>(
+    "GDPRScanner.Infrastructure.Workers.ScanWorker",
+    LogLevel.Information);
+
 // ===== Dependency injection =====
 
 // --------------------------------------------------------------

@@ -1,0 +1,21 @@
+/* Group related evidence on a pale blue surface while keeping each result card white. */
+.result-group {
+  background: #edf3ff;
+  border: 1px solid #bdcfee;
+  border-radius: 22px;
+  padding: 24px;
+  margin: 0 0 32px;
+  min-width: 0;
+}
+.result-group-heading { border-bottom: 1px solid #cbd9ef; padding-bottom: 18px; margin-bottom: 24px; }
+.result-group-heading h2 { color: #171766; margin: 0; font-size: 1.5rem; }
+.result-group > .findings-panel:last-child,
+.result-group > .reject-card:last-child { margin-bottom: 0; }
+.result-phase { margin-bottom: 24px; }
+.result-phase > h3 { color: #263e70; font-size: 1.1rem; margin: 0 0 14px; }
+.result-phase > .observation-card:last-child { margin-bottom: 0; }
+@media (max-width: 600px) {
+  .result-group { padding: 14px; border-radius: 16px; margin-bottom: 24px; }
+  .result-group-heading { padding: 4px 4px 14px; margin-bottom: 16px; }
+  .result-group-heading h2 { font-size: 1.3rem; }
+}

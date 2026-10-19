@@ -32,7 +32,7 @@ if (!builder.Environment.IsDevelopment())
         Path.Combine(AppContext.BaseDirectory, "ms-playwright"));
 }
 // --------------------------------------------------------------
-// CROSS APP RESOURCES 
+// GENERIC MEMORY STORAGE
 // --------------------------------------------------------------
 // Register shared in-memory storage for scan states.
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
@@ -54,6 +54,7 @@ builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
 builder.Services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
 // Resolve policy processing and retrieval in the worker's per-scan scope.
 builder.Services.AddScoped<IPrivacyPolicyFetcher, PrivacyPolicyFetcher>();
+// Service
 builder.Services.AddScoped<PrivacyPolicyService>();
 // Register the rules engine in the worker's per-scan scope
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyFoundRule>();
@@ -67,22 +68,31 @@ builder.Services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
 // --------------------------------------------------------------
 // COOKIES AND NETWORK REQUEST OBSERVATIONS 
 // --------------------------------------------------------------
-// Register the in-memory stores for scan results and observations as singletons
+// Register in-memory stores as singletons
 builder.Services.AddSingleton<
     ICookieObservationStore,
     InMemoryCookieObservationStore>();
 builder.Services.AddSingleton<
     INetworkObservationStore,
     InMemoryNetworkObservationStore>();
-// Register the services that retrieve cookie and network request scan results
+// Register cookie and network result services
 builder.Services.AddScoped<CookieResultService>();
-// Read consent evidence from the shared store without running another scan.
-builder.Services.AddScoped<ConsentResultService>();
 builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------
-// TBD  
+// CONSENT BEHAVIOURS/SCENARIOS
 // --------------------------------------------------------------
-
+// Read consent evidence from the shared store without running another scan.
+builder.Services.AddScoped<ConsentResultService>();
+// Accept consent scenario
+builder.Services.AddScoped<
+    IAcceptConsentRunner,
+    AcceptConsentRunner>();
+// In-memory storage for Accept scenario results
+builder.Services.AddSingleton<
+    IConsentComparisonStore,
+    InMemoryConsentComparisonStore>();// --------------------------------------------------------------
+// GENERIC FINDING MEMORY STORAGE
+// --------------------------------------------------------------
 // Register the in-memory finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();
 

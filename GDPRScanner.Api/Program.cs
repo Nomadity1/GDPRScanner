@@ -38,6 +38,9 @@ if (!builder.Environment.IsDevelopment())
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
 // Worker and result requests share the same consent observations for this process.
 builder.Services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+// Share Reject evidence with later result requests; compare within each worker scope.
+builder.Services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+builder.Services.AddScoped<RejectComparisonService>();
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 // Resolve a scanner inside the worker's separate scope for each scan job.
@@ -79,6 +82,8 @@ builder.Services.AddSingleton<
 builder.Services.AddScoped<CookieResultService>();
 // Read consent evidence from the shared store without running another scan.
 builder.Services.AddScoped<ConsentResultService>();
+// Retrieve saved Reject status, observations and comparison without repeating the click.
+builder.Services.AddScoped<RejectResultService>();
 builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------
 // TBD  

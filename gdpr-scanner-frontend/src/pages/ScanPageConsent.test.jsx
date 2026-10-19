@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getCookieObservations, getNetworkObservations } from "../api/scanApi";
+import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
 import ScanPage from "./ScanPage";
 
@@ -16,6 +16,7 @@ test("loads consent evidence on the scan page only after completion", async () =
   createScanHubConnection.mockReturnValue(connection);
   startScan.mockResolvedValue({ scanId });
   getScanStatus.mockResolvedValue({ scanId, status: "Running" });
+  getRejectResult.mockResolvedValue({ reject: { status: "Completed", cookies: [], networkRequests: [], comparison: { addedCookies: [], removedCookies: [], remainingCookies: [], addedRequests: [], removedRequests: [], remainingRequests: [] } } });
   getPrivacyPolicyResult.mockResolvedValue({ status: "Completed", policy: null, findings: [] });
   getCookieObservations.mockResolvedValue({ observations: [{ id: "cookie", name: "session-cookie", domain: "example.com", consentState: "BeforeConsent" }] });
   getNetworkObservations.mockResolvedValue({ observations: [{ id: "request", domain: "cdn.example.com", resourceType: "script", consentState: "BeforeConsent" }] });
@@ -26,6 +27,7 @@ test("loads consent evidence on the scan page only after completion", async () =
   fireEvent.click(screen.getByRole("button", { name: "Start scan" }));
   expect(await screen.findByText("Scanning...")).toBeInTheDocument();
   expect(getConsentResult).not.toHaveBeenCalled();
+  expect(getRejectResult).not.toHaveBeenCalled();
   expect(getCookieObservations).not.toHaveBeenCalled();
   expect(getNetworkObservations).not.toHaveBeenCalled();
 
@@ -35,6 +37,8 @@ test("loads consent evidence on the scan page only after completion", async () =
   expect(await screen.findByRole("region", { name: "Cookie consent result" })).toBeInTheDocument();
   expect(screen.getByText("A cookie or consent banner was detected.")).toBeInTheDocument();
   expect(getConsentResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+  expect(getRejectResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+  expect(await screen.findByRole("region", { name: "Reject comparison" })).toBeInTheDocument();
   expect(await screen.findByText("session-cookie")).toBeInTheDocument();
   expect(await screen.findByText("cdn.example.com")).toBeInTheDocument();
   expect(getCookieObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));

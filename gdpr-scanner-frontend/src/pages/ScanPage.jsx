@@ -8,6 +8,7 @@ import { startScan } from "../api/scanApi";
 import "./ScanPage.css";
 import ScanStatus from "../components/ScanStatus";
 import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
+import RejectResultLoader from "../components/RejectResultLoader";
 import ConsentResultLoader from "../components/ConsentResultLoader";
 import ObservationResultsLoader from "../components/ObservationResultsLoader";
 
@@ -89,6 +90,8 @@ export default function ScanPage() {
               <PrivacyPolicyResultLoader scanId={scanId} />
               {/* Consent detection is fetched only after the worker finishes saving results. */}
               <ConsentResultLoader scanId={scanId} />
+              {/* Show the saved Reject attempt and differences without triggering another click. */}
+              <RejectResultLoader scanId={scanId} />
               <ObservationResultsLoader scanId={scanId} kind="cookies" />
               <ObservationResultsLoader scanId={scanId} kind="network" />
             </ScanStatus>

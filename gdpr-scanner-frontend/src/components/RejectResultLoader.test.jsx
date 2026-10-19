@@ -12,7 +12,7 @@ test("shows loading followed by the Reject result", async () => {
   render(<RejectResultLoader scanId="one" />);
   expect(screen.getByRole("status")).toHaveTextContent("Loading Reject result...");
   await act(async () => resolve({ reject: { status: "ControlMissing" } }));
-  expect(screen.getByText("No Reject control was available for this scan.")).toBeInTheDocument();
+  expect(screen.getByText("No usable direct Reject control was identified. Rejecting through cookie settings may require additional steps.")).toBeInTheDocument();
   expect(getRejectResult).toHaveBeenCalledWith("one", expect.any(AbortSignal));
 });
 
@@ -20,7 +20,7 @@ test("distinguishes a request failure from a missing Reject button", async () =>
   getRejectResult.mockRejectedValue(new Error("Could not load the Reject result."));
   render(<RejectResultLoader scanId="one" />);
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the Reject result.");
-  expect(screen.queryByText("Reject unavailable")).not.toBeInTheDocument();
+  expect(screen.queryByText("Direct Reject unavailable")).not.toBeInTheDocument();
 });
 
 test("shows null results as unavailable", async () => {
@@ -37,7 +37,7 @@ test("ignores a late response after changing scan", async () => {
   const firstSignal = getRejectResult.mock.calls[0][1];
   rerender(<RejectResultLoader scanId="two" />);
   expect(firstSignal.aborted).toBe(true);
-  expect(await screen.findByText("Reject unavailable")).toBeInTheDocument();
+  expect(await screen.findByText("Direct Reject unavailable")).toBeInTheDocument();
   await act(async () => resolveFirst({ reject: { status: "Completed" } }));
   expect(screen.queryByText("Measurement completed")).not.toBeInTheDocument();
 });

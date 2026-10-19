@@ -116,3 +116,16 @@ scanner and fetcher, and the worker saving the policy outcome before publishing
 Completed. Run `dotnet test` from the repository root to include these tests with
 the rest of the backend suite. A missing Chromium installation causes a test
 failure rather than silently skipping browser coverage.
+
+##### PDF privacy policies
+
+PrivacyPolicyFetcher supports text-based PDFs served as application/pdf using PdfPig.
+It also follows a single distinct policy-PDF link from an HTML landing page.
+Every linked URL and redirect uses the existing URL safety checks. Extracted text
+is passed to the existing PrivacyPolicyAnalyzer without format-specific changes.
+
+Image-only PDFs require OCR, which is not supported. Unreadable PDFs and ambiguous
+policy-PDF links produce a retrieval failure rather than successful empty text.
+Supported documents are limited to 20 MB, 200 pages and 2 million extracted characters.
+Controlled PDF fixtures cover Swedish text on multiple pages, image-only documents,
+redirects, blocked destinations and the existing analysis flow.

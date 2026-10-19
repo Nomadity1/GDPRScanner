@@ -8,7 +8,7 @@ test.each([
   render(<ConsentResult consent={{ detectionStatus: "Detected", acceptControlDetected: accept, rejectControlDetected: reject }} />);
   expect(screen.getByText("A cookie or consent banner was detected.")).toBeInTheDocument();
   expect(screen.getByText("Accept control").nextElementSibling).toHaveTextContent(accept ? /^Detected$/ : /^Not detected$/);
-  expect(screen.getByText("Reject control").nextElementSibling).toHaveTextContent(reject ? /^Detected$/ : /^Not detected$/);
+  expect(screen.getByText("Direct Reject control").nextElementSibling).toHaveTextContent(reject ? /^Detected$/ : /^Not detected$/);
   // These labels describe evidence; they are not buttons for changing website consent.
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

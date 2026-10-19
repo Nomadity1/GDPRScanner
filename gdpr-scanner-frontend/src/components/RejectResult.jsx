@@ -7,14 +7,14 @@ import "./RejectResult.css";
 export default function RejectResult({ reject }) {
   const labels = {
     NotAttempted: "Not attempted",
-    ControlMissing: "Reject unavailable",
+    ControlMissing: "Direct Reject unavailable",
     InteractionFailed: "Interaction failed",
     ObservationFailed: "Observation failed",
     Completed: "Measurement completed",
   };
   const messages = {
     NotAttempted: "The Reject scenario was not attempted.",
-    ControlMissing: "No Reject control was available for this scan.",
+    ControlMissing: "No usable direct Reject control was identified. Rejecting through cookie settings may require additional steps.",
     InteractionFailed: "The Reject control could not be interacted with.",
     ObservationFailed: "The observations after Reject could not be collected.",
   };
@@ -31,7 +31,7 @@ export default function RejectResult({ reject }) {
       {!reject && <p>Reject result is not available for this scan.</p>}
       {reject && !completed && (
         <p role={failed ? "alert" : undefined}>
-          {reject.errorMessage?.trim() || messages[reject.status] || "The Reject result has an unrecognized status."}
+          {(reject.status === "ControlMissing" ? messages.ControlMissing : reject.errorMessage?.trim()) || messages[reject.status] || "The Reject result has an unrecognized status."}
         </p>
       )}
       {completed && (

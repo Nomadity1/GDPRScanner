@@ -39,6 +39,9 @@ public class PrivacyPolicyFetcherBehaviorTests
         _page.Setup(x => x.TitleAsync()).ReturnsAsync("Privacy policy");
         _page.Setup(x => x.Locator("body", It.IsAny<PageLocatorOptions>()))
             .Returns(_body.Object);
+        var links = new Mock<ILocator>();
+        _page.Setup(x => x.Locator("a[href]", It.IsAny<PageLocatorOptions>())).Returns(links.Object);
+        links.Setup(x => x.EvaluateAllAsync<string[]>(It.IsAny<string>(), It.IsAny<object>())).ReturnsAsync(Array.Empty<string>());
         _body.Setup(x => x.InnerTextAsync(It.IsAny<LocatorInnerTextOptions>()))
             .ReturnsAsync("  Our privacy policy text.  ");
     }

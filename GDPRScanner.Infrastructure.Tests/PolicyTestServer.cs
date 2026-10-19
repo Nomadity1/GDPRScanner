@@ -14,6 +14,8 @@ internal sealed class PolicyTestServer : IAsyncDisposable
     private readonly Task _acceptLoop;
     // Per-test HTML fixtures, isolated to this server instance.
     public ConcurrentDictionary<string, string> HtmlPages { get; } = new();
+    public ConcurrentDictionary<string, (byte[] Body, string ContentType, int Status)> BinaryPages { get; } = new();
+    public ConcurrentDictionary<string, string> RedirectPages { get; } = new();
     public string Origin { get; }
     public string? RedirectDestination { get; set; }
     public ConcurrentBag<string> ReceivedPaths { get; } = new();
@@ -77,6 +79,20 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                 }
                 if (path == "/disconnect") return;
 
+                if (RedirectPages.TryGetValue(path, out var redirect))
+                {
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                        $"HTTP/1.1 302 Found\r\nLocation: {redirect}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), _stop.Token);
+                    return;
+                }
+                if (BinaryPages.TryGetValue(path, out var binary))
+                {
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                        $"HTTP/1.1 {binary.Status} Test\r\nContent-Type: {binary.ContentType}\r\nContent-Length: {binary.Body.Length}\r\n" +
+                        "Content-Disposition: attachment; filename=policy.pdf\r\nConnection: close\r\n\r\n"), _stop.Token);
+                    await stream.WriteAsync(binary.Body, _stop.Token);
+                    return;
+                }
                 var status = "200 OK";
                 var extraHeaders = "";
                 string body;

@@ -12,7 +12,7 @@ test("shows missing data without inventing a successful empty measurement", () =
 
 test.each([
   ["NotAttempted", "The Reject scenario was not attempted."],
-  ["ControlMissing", "No Reject control was available for this scan."],
+  ["ControlMissing", "No usable direct Reject control was identified. Rejecting through cookie settings may require additional steps."],
   ["InteractionFailed", "The Reject control could not be interacted with."],
   ["ObservationFailed", "The observations after Reject could not be collected."],
   ["Unexpected", "The Reject result has an unrecognized status."],

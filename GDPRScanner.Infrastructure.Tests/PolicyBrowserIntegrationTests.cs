@@ -126,6 +126,8 @@ public class PolicyBrowserIntegrationTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+        services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();

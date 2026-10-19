@@ -1,0 +1,21 @@
+﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Enums;
+
+namespace GDPRScanner.Application.Models;
+
+// Contains the outcome of the Reject attempt and its observations.
+public sealed class RejectScanResult
+{
+    public required RejectScenarioStatus Status { get; init; }
+
+    // Cookies present in the browser context after Reject.
+    public IReadOnlyCollection<CookieObservation> Cookies { get; init; }
+        = Array.Empty<CookieObservation>();
+
+    // Requests observed during the Reject interaction and the following observation window.
+    public IReadOnlyCollection<NetworkRequestObservation> NetworkRequests { get; init; }
+        = Array.Empty<NetworkRequestObservation>();
+
+    // Explains why the scenario could not be completed.
+    public string? ErrorMessage { get; init; }
+}

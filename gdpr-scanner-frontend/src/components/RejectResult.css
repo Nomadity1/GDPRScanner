@@ -1,0 +1,20 @@
+/* Match existing result cards and keep long evidence readable on narrow screens. */
+.reject-card { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin-bottom: 24px; box-shadow: 0 6px 24px #17244406; }
+.reject-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.reject-heading h2 { margin: 0; }
+.reject-badge { padding: 5px 12px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #eef0f5; color: #46536a; }
+.reject-badge[data-status="Completed"] { background: #CDF3DF; color: #126B41; border: 1px solid #126B41; }
+.reject-badge[data-status="ControlMissing"] { background: #FFEFC7; color: #9F4C00; }
+.reject-badge[data-status="InteractionFailed"], .reject-badge[data-status="ObservationFailed"] { background: #f3ecfb; color: #694092; }
+.reject-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.reject-totals > div { background: #f4f6fc; padding: 14px 18px; border-radius: 10px; border: 1px solid var(--border); }
+.reject-totals dt { font-weight: 650; }
+.reject-totals dd { margin: 4px 0 0; font-size: 1.3rem; }
+.reject-note { color: var(--muted); font-size: .875rem; }
+.reject-card > p:last-child { margin-bottom: 0; }
+.reject-difference { border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; padding: 12px 16px; overflow-wrap: anywhere; }
+.reject-difference summary { cursor: pointer; font-weight: 650; }
+.reject-difference ul { padding-left: 22px; margin-bottom: 0; }
+.reject-difference li { margin-top: 12px; }
+.reject-difference p { margin: 12px 0 0; }
+@media (max-width: 600px) { .reject-card { padding: 20px; border-radius: 12px; } .reject-totals { grid-template-columns: 1fr; } }

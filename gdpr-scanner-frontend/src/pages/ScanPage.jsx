@@ -6,8 +6,10 @@ import { useState } from "react";
 import ScanForm from "../components/ScanForm";
 import { startScan } from "../api/scanApi";
 import "./ScanPage.css";
+import "../components/ResultGroups.css";
 import ScanStatus from "../components/ScanStatus";
 import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
+import RejectResultLoader from "../components/RejectResultLoader";
 import ConsentResultLoader from "../components/ConsentResultLoader";
 import ObservationResultsLoader from "../components/ObservationResultsLoader";
 
@@ -87,10 +89,19 @@ export default function ScanPage() {
           {scanId && (
             <ScanStatus scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
-              {/* Consent detection is fetched only after the worker finishes saving results. */}
-              <ConsentResultLoader scanId={scanId} />
-              <ObservationResultsLoader scanId={scanId} kind="cookies" />
-              <ObservationResultsLoader scanId={scanId} kind="network" />
+              {/* Consent evidence follows the scan order: detection, BeforeConsent, then Reject. */}
+              <section className="result-group" aria-label="Cookie consent results">
+                <header className="result-group-heading">
+                  <h2>Cookie consent results</h2>
+                </header>
+                <ConsentResultLoader scanId={scanId} />
+                <div className="result-phase">
+                  <h3>Before consent</h3>
+                  <ObservationResultsLoader scanId={scanId} kind="cookies" />
+                  <ObservationResultsLoader scanId={scanId} kind="network" />
+                </div>
+                <RejectResultLoader scanId={scanId} />
+              </section>
             </ScanStatus>
           )}
 

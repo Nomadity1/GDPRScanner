@@ -452,4 +452,24 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
             }
             """).WaitAsync(cancellationToken);
     }
+
+    // Reuse the same Reject names during detection and before interaction.
+    internal static async Task<bool> IsRejectControlAsync(
+        IPage page,
+        ILocator control,
+        CancellationToken cancellationToken)
+    {
+        var rejectButtons = page.GetByRole(
+            AriaRole.Button,
+            new PageGetByRoleOptions
+            {
+                NameRegex = RejectTextPattern
+            });
+
+        // The selected element must also match a recognized Reject button.
+        var matches = await control.And(rejectButtons).CountAsync()
+            .WaitAsync(cancellationToken);
+
+        return matches == 1;
+    }
 }

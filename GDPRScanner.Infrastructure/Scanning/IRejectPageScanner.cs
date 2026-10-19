@@ -1,0 +1,13 @@
+﻿using GDPRScanner.Application.Models;
+using Microsoft.Playwright;
+
+namespace GDPRScanner.Infrastructure.Scanning;
+
+// Runs the Reject scenario on the page already opened by WebsiteScanner.
+public interface IRejectPageScanner
+{
+    Task<RejectScanResult> ScanAsync(
+        IPage page,
+        ConsentScanResult consentResult,
+        CancellationToken cancellationToken = default);
+}

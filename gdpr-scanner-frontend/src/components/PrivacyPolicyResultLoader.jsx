@@ -67,16 +67,16 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
             <strong>Scanned URL:</strong> {current.result.scannedUrl}
           </p>
         </div>
-        {current.result.status === "Completed" && (
-          <span className="completion-badge">Scan completed</span>
-        )}
       </header>
 
-      {/* Display policy detection and retrieval information. */}
-      <PrivacyPolicyResult policy={current.result.policy} />
-
-      {/* Display findings and their supporting evidence. */}
-      <FindingsList findings={current.result.findings} />
+      {/* Keep privacy-policy evidence and its findings inside the same visual group. */}
+      <section className="result-group" aria-label="Privacy policy results">
+        <header className="result-group-heading">
+          <h2>Privacy policy results</h2>
+        </header>
+        <PrivacyPolicyResult policy={current.result.policy} />
+        <FindingsList findings={current.result.findings} />
+      </section>
     </>
   );
 }

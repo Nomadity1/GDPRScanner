@@ -27,6 +27,8 @@ public class ScanWorkerTests
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+        services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -107,6 +109,8 @@ public class ScanWorkerTests
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+        services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -191,6 +195,8 @@ public class ScanWorkerTests
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+        services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -277,6 +283,8 @@ public class ScanWorkerTests
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+        services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -365,6 +373,8 @@ public class ScanWorkerTests
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+        services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();

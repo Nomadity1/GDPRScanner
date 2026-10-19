@@ -118,3 +118,18 @@ export async function getConsentResult(scanId, signal) {
 
   return await response.json();
 }
+
+
+// Fetch saved Reject evidence and differences without repeating the interaction.
+export async function getRejectResult(scanId, signal) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/reject`,
+    { signal },
+  );
+  if (!response.ok) {
+    if (response.status === 404) throw new Error("The scan could not be found.");
+    throw new Error("Could not load the Reject result.");
+  }
+  return await response.json();
+}

@@ -30,7 +30,7 @@ export default function ConsentResult({ consent }) {
               <dd>{consent.acceptControlDetected ? "Detected" : "Not detected"}</dd>
             </div>
             <div>
-              <dt>Reject control</dt>
+              <dt>Direct Reject control</dt>
               <dd>{consent.rejectControlDetected ? "Detected" : "Not detected"}</dd>
             </div>
           </dl>

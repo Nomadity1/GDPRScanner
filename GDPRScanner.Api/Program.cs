@@ -38,6 +38,9 @@ if (!builder.Environment.IsDevelopment())
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
 // Worker and result requests share the same consent observations for this process.
 builder.Services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+// Share Reject evidence with later result requests; compare within each worker scope.
+builder.Services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+builder.Services.AddScoped<RejectComparisonService>();
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 // Resolve a scanner inside the worker's separate scope for each scan job.
@@ -46,6 +49,7 @@ builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 builder.Services.AddScoped<ConsentScanner>();
 builder.Services.AddScoped<IConsentScanner>(services => services.GetRequiredService<ConsentScanner>());
 builder.Services.AddScoped<IConsentPageScanner>(services => services.GetRequiredService<ConsentScanner>());
+builder.Services.AddScoped<IRejectPageScanner, RejectPageScanner>();
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
 // --------------------------------------------------------------
 // PRIVACY POLICY DETECTION AND RETRIEVAL
@@ -92,6 +96,11 @@ builder.Services.AddSingleton<
     IConsentComparisonStore,
     InMemoryConsentComparisonStore>();// --------------------------------------------------------------
 // GENERIC FINDING MEMORY STORAGE
+// Retrieve saved Reject status, observations and comparison without repeating the click.
+builder.Services.AddScoped<RejectResultService>();
+builder.Services.AddScoped<NetworkResultService>();
+// --------------------------------------------------------------
+// TBD  
 // --------------------------------------------------------------
 // Register the in-memory finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();

@@ -1,6 +1,8 @@
 using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Models;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Enums;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -109,6 +111,9 @@ public class ScanWorker : BackgroundService
                     var consentStore = scope.ServiceProvider
                         .GetRequiredService<IConsentObservationStore>();
 
+                    var rejectStore = scope.ServiceProvider.GetRequiredService<IRejectResultStore>();
+                    var rejectComparison = scope.ServiceProvider.GetRequiredService<RejectComparisonService>();
+
                     // Accept scenario
                     var acceptRunner = scope.ServiceProvider
                         .GetRequiredService<IAcceptConsentRunner>();
@@ -157,6 +162,20 @@ public class ScanWorker : BackgroundService
                     context.AddNetworkRequestObservations(
                         scanResult.NetworkRequestObservations);
 
+                    // Preserve the scenario outcome even when Reject could not be completed.
+                    if (scanResult.RejectResult is { } rejectResult)
+                    {
+                        context.RejectStatus = rejectResult.Status;
+                        context.RejectErrorMessage = rejectResult.ErrorMessage;
+
+                        // Only completed measurements can be compared as after-Reject evidence.
+                        if (rejectResult.Status == RejectScenarioStatus.Completed)
+                        {
+                            context.AddCookieObservations(rejectResult.Cookies);
+                            context.AddNetworkRequestObservations(
+                                rejectResult.NetworkRequests);
+                        }
+                    }
                     // Continue with Privacy Policy processing 
                     await privacyPolicyService.ProcessAsync(
                         context,
@@ -197,6 +216,24 @@ public class ScanWorker : BackgroundService
                         await consentStore.SaveAsync(
                             context.ConsentObservation,
                             timeoutCts.Token);
+                    }
+
+                    if (scanResult.RejectResult is { } scenario)
+                    {
+                        // Compare only the original BeforeConsent lists, not the mixed context lists.
+                        // The service returns null for missing or failed Reject measurements.
+                        var comparison = rejectComparison.Compare(
+                            scanResult.CookieObservations,
+                            scanResult.NetworkRequestObservations,
+                            scenario);
+
+                        // Save status, evidence and comparison before announcing Completed.
+                        await rejectStore.SaveAsync(new RejectAnalysisResult
+                        {
+                            ScanId = job.ScanId,
+                            Scenario = scenario,
+                            Comparison = comparison
+                        }, timeoutCts.Token);
                     }
 
                     // Do not mark a cancelled scan as successful.

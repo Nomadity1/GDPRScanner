@@ -3,9 +3,13 @@ using Microsoft.Playwright;
 namespace GDPRScanner.Infrastructure.Security;
 
 // Follow HTTP redirects explicitly: Playwright routing only intercepts the first hop.
-internal sealed class BrowserRequestGuard(Func<string, Task<bool>> isAllowed, float timeoutMs)
+internal sealed class BrowserRequestGuard(
+    Func<string, Task<bool>> isAllowed, float timeoutMs, bool capturePolicyPdf = false)
 {
     public string? FinalDocumentUrl { get; private set; }
+    public byte[]? PolicyPdfBytes { get; private set; }
+    public string? PolicyPdfError { get; private set; }
+    internal const int MaxPolicyPdfBytes = 20 * 1024 * 1024;
 
     public async Task HandleAsync(IRoute route)
     {
@@ -36,8 +40,37 @@ internal sealed class BrowserRequestGuard(Func<string, Task<bool>> isAllowed, fl
                         url = target.AbsoluteUri;
                         continue;
                     }
-                    if (route.Request.IsNavigationRequest && route.Request.Frame.ParentFrame is null)
+                    var mainDocument = route.Request.IsNavigationRequest && route.Request.Frame.ParentFrame is null;
+                    if (mainDocument)
                         FinalDocumentUrl = url;
+
+                    // Headless Chromium may treat PDFs as downloads instead of DOM pages.
+                    // Capture the validated response here and fulfill a harmless HTML placeholder.
+                    // Other scanners keep the original behavior because this is opt-in.
+                    if (capturePolicyPdf && mainDocument && response.Ok &&
+                        response.Headers.TryGetValue("content-type", out var mediaType) &&
+                        mediaType.Split(';')[0].Trim().Equals("application/pdf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (response.Headers.TryGetValue("content-length", out var length) &&
+                            long.TryParse(length, out var declaredLength) && declaredLength > MaxPolicyPdfBytes)
+                            PolicyPdfError = "The policy PDF exceeds the supported size of 20 MB.";
+                        else
+                        {
+                            PolicyPdfBytes = await response.BodyAsync();
+                            if (PolicyPdfBytes.Length > MaxPolicyPdfBytes)
+                            {
+                                PolicyPdfBytes = null;
+                                PolicyPdfError = "The policy PDF exceeds the supported size of 20 MB.";
+                            }
+                        }
+                        await route.FulfillAsync(new RouteFulfillOptions
+                        {
+                            Status = response.Status,
+                            ContentType = "text/html",
+                            Body = "<!doctype html><html><body></body></html>"
+                        });
+                        return;
+                    }
                     var options = new RouteFulfillOptions { Response = response };
                     // Fulfillment retains the requested browser URL. Preserve relative HTML
                     // resource/link resolution using the actual response URL after redirects.

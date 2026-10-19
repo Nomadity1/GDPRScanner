@@ -1,0 +1,13 @@
+using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Models;
+
+namespace GDPRScanner.Application.Services;
+
+/// <summary>
+/// Retrieves saved Reject results without opening a browser or repeating the interaction.
+/// </summary>
+public sealed class RejectResultService(IRejectResultStore store)
+{
+    public Task<RejectAnalysisResult?> GetAsync(Guid scanId, CancellationToken cancellationToken = default) =>
+        store.GetAsync(scanId, cancellationToken);
+}

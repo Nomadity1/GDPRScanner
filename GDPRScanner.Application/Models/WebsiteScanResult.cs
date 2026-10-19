@@ -38,4 +38,8 @@ public sealed class WebsiteScanResult
     // The outcome of searching for a consent banner and its controls.
     public ConsentObservation? ConsentObservation { get; init; }
 
+    // The outcome and observations from the Reject scenario.
+    // null means the scenario has not been run.
+    public RejectScanResult? RejectResult { get; init; }
+
 }

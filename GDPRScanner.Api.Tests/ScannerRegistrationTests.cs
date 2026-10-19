@@ -23,6 +23,11 @@ public class ScannerRegistrationTests
         await using var resultScope = factory.Services.CreateAsyncScope();
         Assert.Same(consentStore,
             resultScope.ServiceProvider.GetRequiredService<IConsentObservationStore>());
+        var rejectStore = scope.ServiceProvider.GetRequiredService<IRejectResultStore>();
+        Assert.Same(rejectStore,
+            resultScope.ServiceProvider.GetRequiredService<IRejectResultStore>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<
+            GDPRScanner.Application.Services.RejectComparisonService>());
         // Both contracts must resolve the same scoped detector used by WebsiteScanner.
         var consentScanner = scope.ServiceProvider.GetRequiredService<IConsentScanner>();
         Assert.IsType<ConsentScanner>(consentScanner);

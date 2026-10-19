@@ -5,7 +5,12 @@ using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning;
 
-// Retrieves visible content from an identified privacy-policy page.
+/// <summary>
+/// Retrieves visible HTML or extracts text from a text-based policy PDF.
+/// Follows one explicit policy-PDF link from a landing page and validates every redirect.
+/// Returns the same PrivacyPolicy model so the analyzer does not need format-specific logic.
+/// Image-only PDFs require OCR and are reported as unreadable rather than analyzed as empty text.
+/// </summary>
 public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
 {
     private readonly Func<Task<IPlaywright>> _createPlaywright;
@@ -94,11 +99,12 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         IBrowserContext context,
         Guid observationId,
         string policyUrl,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool requirePdf = false)
     {
 
         // Inspect every browser request made by the policy page.
-        var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs);
+        var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs, capturePolicyPdf: true);
         await context.RouteAsync("**/*", guard.HandleAsync);
 
         // Create a page inside the isolated browser context.
@@ -131,7 +137,43 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
                 "The final policy URL is not allowed.");
         }
 
-        // Extract visible text from the page body.
+        if (guard.PolicyPdfError is not null)
+            throw new HttpRequestException(guard.PolicyPdfError);
+
+        if (guard.PolicyPdfBytes is not null)
+            return PdfPolicyTextExtractor.Extract(
+                guard.PolicyPdfBytes, observationId, finalUrl, cancellationToken);
+
+        if (requirePdf)
+            throw new HttpRequestException("The linked policy document did not return application/pdf.");
+
+        // A policy landing page can link to the actual PDF instead of containing policy text.
+        // Resolve browser hrefs so relative links respect redirects and the document's base URL.
+        var pdfLinks = await page.Locator("a[href]").EvaluateAllAsync<string[]>(
+            """
+            elements => elements.filter(element => {
+                try {
+                    const url = new URL(element.href);
+                    return url.pathname.toLowerCase().endsWith('.pdf') &&
+                        /integritet|privacy|personuppgift|dataskydd|data.?protection/i.test(
+                            `${element.innerText || ''} ${url.pathname}`);
+                } catch { return false; }
+            }).map(element => element.href)
+            """);
+        var distinctLinks = pdfLinks.Distinct(StringComparer.Ordinal).ToArray();
+        if (distinctLinks.Length > 1)
+            throw new HttpRequestException("Multiple policy PDFs were found. Manual selection is required.");
+        if (distinctLinks.Length == 1)
+        {
+            var pdfUrl = distinctLinks[0];
+            if (!await _isAllowed(pdfUrl).WaitAsync(cancellationToken))
+                throw new HttpRequestException("The linked policy PDF URL is not allowed.");
+
+            // The second call must be a PDF; do not recursively crawl further landing pages.
+            return await ReadPolicyAsync(context, observationId, pdfUrl, cancellationToken, requirePdf: true);
+        }
+
+        // Extract visible text when this is an HTML policy without a linked PDF.
         var text =
             (await page.Locator("body").InnerTextAsync()).Trim();
 

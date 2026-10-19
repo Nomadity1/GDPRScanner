@@ -36,9 +36,16 @@ if (!builder.Environment.IsDevelopment())
 // --------------------------------------------------------------
 // Register shared in-memory storage for scan states.
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
+// Worker and result requests share the same consent observations for this process.
+builder.Services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 // Resolve a scanner inside the worker's separate scope for each scan job.
+// Share one consent detector within the scan's dependency-injection scope.
+// The page-based interface stays in Infrastructure because it uses Playwright.
+builder.Services.AddScoped<ConsentScanner>();
+builder.Services.AddScoped<IConsentScanner>(services => services.GetRequiredService<ConsentScanner>());
+builder.Services.AddScoped<IConsentPageScanner>(services => services.GetRequiredService<ConsentScanner>());
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
 // --------------------------------------------------------------
 // PRIVACY POLICY DETECTION AND RETRIEVAL
@@ -69,6 +76,8 @@ builder.Services.AddSingleton<
     InMemoryNetworkObservationStore>();
 // Register the services that retrieve cookie and network request scan results
 builder.Services.AddScoped<CookieResultService>();
+// Read consent evidence from the shared store without running another scan.
+builder.Services.AddScoped<ConsentResultService>();
 builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------
 // TBD  

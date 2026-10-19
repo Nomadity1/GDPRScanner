@@ -125,6 +125,10 @@ public class PolicyBrowserIntegrationTests
         var notifier = new StoredResultNotifier(policies);
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        // Match the observation-store dependencies used by ScanWorker.
+        services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(states);
         services.AddSingleton<IPrivacyPolicyStore>(policies);

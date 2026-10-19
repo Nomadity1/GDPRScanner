@@ -1,0 +1,16 @@
+/* Keep observation results readable on the scan page's dark background. */
+.observation-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px;
+  margin-bottom: 24px;
+  box-shadow: 0 6px 24px #17244406;
+  overflow-wrap: anywhere;
+}
+.observation-card p:last-child { margin-bottom: 0; }
+.observation-card ul { padding-left: 22px; }
+.observation-card li + li { margin-top: 10px; }
+@media (max-width: 600px) {
+  .observation-card { padding: 20px; border-radius: 12px; }
+}

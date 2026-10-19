@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
@@ -26,6 +26,10 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        // Match the observation-store dependencies used by ScanWorker.
+        services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);
@@ -102,6 +106,10 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        // Match the observation-store dependencies used by ScanWorker.
+        services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);
@@ -182,6 +190,10 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        // Match the observation-store dependencies used by ScanWorker.
+        services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);
@@ -264,6 +276,10 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        // Match the observation-store dependencies used by ScanWorker.
+        services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);
@@ -348,6 +364,10 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        // Match the observation-store dependencies used by ScanWorker.
+        services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
         services.AddSingleton<IWebsiteScanner>(scanner);

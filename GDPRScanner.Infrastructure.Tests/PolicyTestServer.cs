@@ -12,6 +12,8 @@ internal sealed class PolicyTestServer : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentBag<Task> _requests = new();
     private readonly Task _acceptLoop;
+    // Per-test HTML fixtures, isolated to this server instance.
+    public ConcurrentDictionary<string, string> HtmlPages { get; } = new();
     public string Origin { get; }
     public string? RedirectDestination { get; set; }
     public ConcurrentBag<string> ReceivedPaths { get; } = new();
@@ -78,7 +80,11 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                 var status = "200 OK";
                 var extraHeaders = "";
                 string body;
-                switch (path)
+                if (HtmlPages.TryGetValue(path, out var customBody))
+                {
+                    body = customBody;
+                }
+                else switch (path)
                 {
                     case "/":
                         body = "<html><body><a href='/redirect-policy'>Integritetspolicy</a></body></html>";
@@ -126,6 +132,54 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                             <p class="hidden">HIDDEN_SECRET</p><p hidden>HIDDEN_ATTRIBUTE</p>
                             <script>const value = 'SCRIPT_SECRET';</script>
                             </body></html>
+                            """;
+                        break;
+                    case "/consent":
+                        body = """
+                            <!doctype html>
+                            <html lang="sv">
+                            <head>
+                                <meta charset="utf-8">
+                                <title>Consent test page</title>
+                            </head>
+                            <body>
+                                <h1>Testsida</h1>
+
+                                <div id="cookie-banner" role="dialog"
+                                     aria-label="Samtycke till cookies">
+                                    <p>Vi använder cookies. Välj ditt samtycke.</p>
+
+                                    <button id="accept-cookies"
+                                            onclick="document.body.dataset.choice = 'accepted'">
+                                        Acceptera alla
+                                    </button>
+
+                                    <button id="reject-cookies"
+                                            onclick="document.body.dataset.choice = 'rejected'">
+                                        Avvisa alla
+                                    </button>
+                                </div>
+                            </body>
+                            </html>
+                            """;
+                        break;
+                    case "/consent-english":
+                        body = """
+                            <!doctype html>
+                            <html lang="en">
+                            <head>
+                                <meta charset="utf-8">
+                                <title>English consent test page</title>
+                            </head>
+                            <body>
+                                <div id="cookie-banner" role="dialog"
+                                     aria-label="Cookie consent">
+                                    <p>We use cookies. Choose your consent preferences.</p>
+                                    <button id="accept-cookies">Accept all</button>
+                                    <button id="reject-cookies">Reject all</button>
+                                </div>
+                            </body>
+                            </html>
                             """;
                         break;
                     default:

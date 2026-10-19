@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 
 namespace GDPRScanner.Infrastructure.Scanning;
 
-public sealed class ConsentScanner : IConsentScanner
+public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
 {
     // Possible banner containers.
     // Matches must also be visible and contain consent-related text.
@@ -18,6 +18,7 @@ public sealed class ConsentScanner : IConsentScanner
         "#onetrust-banner-sdk, " +
         "#CybotCookiebotDialog, " +
         ".didomi-popup-container, " +
+        "dialog, [role='alertdialog'], [aria-modal='true'], " +
         "[role='dialog'], " +
         "[id*='cookie' i], " +
         "[class*='cookie' i], " +
@@ -39,7 +40,7 @@ public sealed class ConsentScanner : IConsentScanner
         @"godkänn( alla( cookies| kakor)?)?|" +
         @"tillåt alla( cookies| kakor)?" +
         @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase);
 
     // Common Swedish and English Reject button names.
     private static readonly Regex RejectTextPattern = new(
@@ -51,7 +52,12 @@ public sealed class ConsentScanner : IConsentScanner
         @"neka( alla( cookies| kakor)?)?|" +
         @"avböj( alla( cookies| kakor)?)?" +
         @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase);
+
+    // A settings-only banner is still a consent mechanism even without Accept or Reject.
+    private static readonly Regex SettingsTextPattern = new(
+        @"^\s*(cookie settings|consent settings|manage preferences|settings|inställningar|anpassa|hantera (cookies|samtycke))\s*[.!]?\s*$",
+        RegexOptions.IgnoreCase);
 
     private readonly ILogger<ConsentScanner> _logger;
     private readonly Func<string, Task<bool>> _isAllowed;
@@ -78,14 +84,41 @@ public sealed class ConsentScanner : IConsentScanner
         string url,
         CancellationToken cancellationToken = default)
     {
+        return await RunSafelyAsync(
+            scanId, url,
+            () => ScanCoreAsync(scanId, url, cancellationToken),
+            cancellationToken);
+    }
+
+    // Inspect the page the website scanner already opened.
+    // The caller owns navigation, request safety checks and browser disposal.
+    // This method leaves the page, cookies and context open for the next scan step.
+    public Task<ConsentScanResult> ScanPageAsync(
+        Guid scanId,
+        IPage page,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        return RunSafelyAsync(
+            scanId, page.Url,
+            () => DetectOnPageAsync(scanId, page, cancellationToken),
+            cancellationToken);
+    }
+
+    // Both entry points use the same failure handling.
+    // A consent error becomes a Failed observation, while cancellation still stops the scan.
+    private async Task<ConsentScanResult> RunSafelyAsync(
+        Guid scanId,
+        string sourcePageUrl,
+        Func<Task<ConsentScanResult>> detect,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         try
         {
-            return await ScanCoreAsync(
-                scanId,
-                url,
-                cancellationToken);
+            return await detect();
         }
         catch (OperationCanceledException)
             when (cancellationToken.IsCancellationRequested)
@@ -108,7 +141,7 @@ public sealed class ConsentScanner : IConsentScanner
                 Observation = new ConsentObservation
                 {
                     ScanId = scanId,
-                    SourcePageUrl = url,
+                    SourcePageUrl = sourcePageUrl,
                     DetectionStatus = ConsentDetectionStatus.Failed,
                     ErrorMessage = "Consent detection could not be completed."
                 }
@@ -193,6 +226,19 @@ public sealed class ConsentScanner : IConsentScanner
                 "The final URL is not allowed.");
         }
 
+        // Standalone scans use exactly the same detection as scans on an existing page.
+        return await DetectOnPageAsync(scanId, page, cancellationToken);
+    }
+
+    // Read the existing DOM without navigating, clicking or opening another context.
+    private static async Task<ConsentScanResult> DetectOnPageAsync(
+        Guid scanId,
+        IPage page,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var sourcePageUrl = page.Url;
+
         var detectedBanner = await FindBannerAsync(
             page,
             cancellationToken);
@@ -206,7 +252,7 @@ public sealed class ConsentScanner : IConsentScanner
                 Observation = new ConsentObservation
                 {
                     ScanId = scanId,
-                    SourcePageUrl = finalUrl,
+                    SourcePageUrl = sourcePageUrl,
                     DetectionStatus = ConsentDetectionStatus.NotDetected
                 }
             };
@@ -240,7 +286,7 @@ public sealed class ConsentScanner : IConsentScanner
             Observation = new ConsentObservation
             {
                 ScanId = scanId,
-                SourcePageUrl = finalUrl,
+                SourcePageUrl = sourcePageUrl,
                 DetectionStatus = ConsentDetectionStatus.Detected,
                 AcceptControlDetected = acceptControl is not null,
                 RejectControlDetected = rejectControl is not null
@@ -282,8 +328,10 @@ public sealed class ConsentScanner : IConsentScanner
                 var text = await candidate.InnerTextAsync()
                     .WaitAsync(cancellationToken);
 
-                // This is a heuristic match, not proof of a consent mechanism.
-                if (ConsentTextPattern.IsMatch(text))
+                // Text alone also matches cookie-policy articles and footer information.
+                // Require a banner container or visible consent-related controls as well.
+                if (ConsentTextPattern.IsMatch(text) &&
+                    await HasBannerContextAsync(candidate, cancellationToken))
                 {
                     return candidate;
                 }
@@ -303,6 +351,38 @@ public sealed class ConsentScanner : IConsentScanner
 
             await Task.Delay(delay, cancellationToken);
         }
+    }
+
+    private static async Task<bool> HasBannerContextAsync(
+        ILocator candidate,
+        CancellationToken cancellationToken)
+    {
+        var context = await candidate.EvaluateAsync<string>(
+            """
+            element => {
+                // A link or button can open a banner, but is not itself the banner.
+                if (['a', 'button', 'input', 'select', 'textarea', 'html', 'body'].includes(element.localName))
+                    return 'not-container';
+
+                const role = (element.getAttribute('role') || '').toLowerCase();
+                const name = `${element.id} ${element.className}`;
+                const knownBanner = element.matches('#onetrust-banner-sdk, #CybotCookiebotDialog, .didomi-popup-container');
+                const bannerName = /(cookie|consent)[-_ ]*(banner|dialog|modal|popup|notice)|(banner|dialog|modal|popup|notice)[-_ ]*(cookie|consent)/i.test(name);
+
+                return knownBanner || bannerName || element.localName === 'dialog' || ['dialog', 'alertdialog'].includes(role)
+                    || element.getAttribute('aria-modal') === 'true'
+                    ? 'banner-container' : 'needs-controls';
+            }
+            """).WaitAsync(cancellationToken);
+
+        // Explicit containers may be valid even if their buttons are missing or hidden.
+        if (context == "banner-container") return true;
+        if (context == "not-container") return false;
+
+        // Generic cookie/consent names need stronger evidence than informational text.
+        return await FindControlAsync(candidate, AcceptTextPattern, cancellationToken) is not null
+            || await FindControlAsync(candidate, RejectTextPattern, cancellationToken) is not null
+            || await FindControlAsync(candidate, SettingsTextPattern, cancellationToken) is not null;
     }
 
     // Find a visible button matching an accessible name.

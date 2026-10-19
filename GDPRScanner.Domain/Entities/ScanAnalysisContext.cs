@@ -68,6 +68,10 @@ public class ScanAnalysisContext
     public RejectScenarioStatus RejectStatus { get; set; }
         = RejectScenarioStatus.NotAttempted;
 
+    // Accept scenario
+    public ConsentState AcceptStatus { get; set; }
+        = ConsentState.NotAttempted;
+
     // Explains a missing control, failed interaction or failed observation.
     public string? RejectErrorMessage { get; set; }
 

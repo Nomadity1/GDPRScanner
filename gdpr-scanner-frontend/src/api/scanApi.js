@@ -102,7 +102,6 @@ export async function getNetworkObservations(scanId, signal) {
   return await response.json();
 }
 
-
 // Fetch stored consent evidence. This request never starts a new scan.
 export async function getConsentResult(scanId, signal) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -112,13 +111,13 @@ export async function getConsentResult(scanId, signal) {
   );
 
   if (!response.ok) {
-    if (response.status === 404) throw new Error("The scan could not be found.");
+    if (response.status === 404)
+      throw new Error("The scan could not be found.");
     throw new Error("Could not load the consent result.");
   }
 
   return await response.json();
 }
-
 
 // Fetch saved Reject evidence and differences without repeating the interaction.
 export async function getRejectResult(scanId, signal) {
@@ -128,8 +127,29 @@ export async function getRejectResult(scanId, signal) {
     { signal },
   );
   if (!response.ok) {
-    if (response.status === 404) throw new Error("The scan could not be found.");
+    if (response.status === 404)
+      throw new Error("The scan could not be found.");
     throw new Error("Could not load the Reject result.");
   }
   return await response.json();
+}
+
+// function for accessing the consent comparison of a scan
+export async function getConsentComparison(scanId, signal) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/consent-comparison`,
+    { signal },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error("Could not load the consent comparison.");
+  }
+
+  return response.json();
 }

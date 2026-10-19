@@ -109,13 +109,32 @@ public class ScanWorker : BackgroundService
                     var consentStore = scope.ServiceProvider
                         .GetRequiredService<IConsentObservationStore>();
 
+                    // Accept scenario
+                    var acceptRunner = scope.ServiceProvider
+                        .GetRequiredService<IAcceptConsentRunner>();
+
+                    var consentComparisonStore = scope.ServiceProvider
+                        .GetRequiredService<IConsentComparisonStore>();
+
                     // Finish this scan before taking another job.
                     var scanResult = await scanner.ScanAsync(
                         job.ScanId,
                         job.Url,
                         timeoutCts.Token);
 
-                    var targetUri = new Uri(job.Url);
+                    // Run sccept scenario
+                    var acceptResult = await acceptRunner.RunAsync(
+                        job.ScanId,
+                        job.Url,
+                        timeoutCts.Token);
+
+                    // Save results from accept scenario
+                    await consentComparisonStore.SaveAsync(
+                        job.ScanId,
+                        acceptResult,
+                        timeoutCts.Token);
+
+                    var targetUri = new Uri(job.Url); 
 
                     var context = new ScanAnalysisContext
                     {

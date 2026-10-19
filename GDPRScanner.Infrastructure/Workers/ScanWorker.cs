@@ -127,7 +127,7 @@ public class ScanWorker : BackgroundService
                         job.Url,
                         timeoutCts.Token);
 
-                    // Run sccept scenario
+                    // Run accept scenario
                     var acceptResult = await acceptRunner.RunAsync(
                         job.ScanId,
                         job.Url,

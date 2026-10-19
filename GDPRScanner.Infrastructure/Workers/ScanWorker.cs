@@ -1,6 +1,7 @@
 using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Enums;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -138,6 +139,20 @@ public class ScanWorker : BackgroundService
                     context.AddNetworkRequestObservations(
                         scanResult.NetworkRequestObservations);
 
+                    // Preserve the scenario outcome even when Reject could not be completed.
+                    if (scanResult.RejectResult is { } rejectResult)
+                    {
+                        context.RejectStatus = rejectResult.Status;
+                        context.RejectErrorMessage = rejectResult.ErrorMessage;
+
+                        // Only completed measurements can be compared as after-Reject evidence.
+                        if (rejectResult.Status == RejectScenarioStatus.Completed)
+                        {
+                            context.AddCookieObservations(rejectResult.Cookies);
+                            context.AddNetworkRequestObservations(
+                                rejectResult.NetworkRequests);
+                        }
+                    }
                     // Continue with Privacy Policy processing 
                     await privacyPolicyService.ProcessAsync(
                         context,

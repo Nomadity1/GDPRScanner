@@ -46,6 +46,7 @@ builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 builder.Services.AddScoped<ConsentScanner>();
 builder.Services.AddScoped<IConsentScanner>(services => services.GetRequiredService<ConsentScanner>());
 builder.Services.AddScoped<IConsentPageScanner>(services => services.GetRequiredService<ConsentScanner>());
+builder.Services.AddScoped<IRejectPageScanner, RejectPageScanner>();
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
 // --------------------------------------------------------------
 // PRIVACY POLICY DETECTION AND RETRIEVAL

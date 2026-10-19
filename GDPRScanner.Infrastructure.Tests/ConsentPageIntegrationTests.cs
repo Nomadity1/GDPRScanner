@@ -117,4 +117,128 @@ public class ConsentPageIntegrationTests
 
         Assert.False(page.IsClosed);
     }
+
+    [Fact]
+    public async Task WebsiteScanner_MissingReject_ReturnsResultAndPreservesBeforeConsent()
+    {
+        await using var server = new PolicyTestServer();
+
+        server.HtmlPages["/accept-only"] = """
+        <!doctype html>
+        <html>
+        <body>
+            <script>
+                document.cookie = "beforeCookie=present; path=/";
+            </script>
+
+            <div role="dialog">
+                <p>We use cookies.</p>
+                <button>Accept all</button>
+            </div>
+        </body>
+        </html>
+        """;
+
+        var scanner = new WebsiteScanner(
+            new PrivacyPolicyLocator(),
+            server.IsAllowedAsync);
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(30));
+
+        var result = await scanner.ScanAsync(
+            Guid.NewGuid(),
+            server.Origin + "/accept-only",
+            timeout.Token);
+
+        // Consent detection succeeded even though Reject was not found.
+        Assert.NotNull(result.ConsentObservation);
+        Assert.Equal(
+            ConsentDetectionStatus.Detected,
+            result.ConsentObservation.DetectionStatus);
+
+        Assert.True(result.ConsentObservation.AcceptControlDetected);
+        Assert.False(result.ConsentObservation.RejectControlDetected);
+
+        // Missing Reject is a scenario outcome, not an exception.
+        Assert.NotNull(result.RejectResult);
+        Assert.Equal(
+            RejectScenarioStatus.ControlMissing,
+            result.RejectResult.Status);
+
+        Assert.Empty(result.RejectResult.Cookies);
+        Assert.Empty(result.RejectResult.NetworkRequests);
+
+        // The initial measurement must remain available and unchanged.
+        Assert.NotEmpty(result.CookieObservations);
+        Assert.All(result.CookieObservations, cookie =>
+            Assert.Equal(ConsentState.BeforeConsent, cookie.ConsentState));
+
+        Assert.NotEmpty(result.NetworkRequestObservations);
+        Assert.All(result.NetworkRequestObservations, request =>
+            Assert.Equal(ConsentState.BeforeConsent, request.ConsentState));
+    }
+
+    [Fact]
+    public async Task WebsiteScanner_DisabledReject_PreservesOtherResults()
+    {
+        await using var server = new PolicyTestServer();
+
+        server.HtmlPages["/disabled-reject"] = """
+        <!doctype html>
+        <html>
+        <body>
+            <script>
+                document.cookie = "beforeCookie=present; path=/";
+            </script>
+
+            <a href="/policy">Privacy policy</a>
+
+            <div role="dialog">
+                <p>We use cookies.</p>
+                <button id="reject" disabled>Reject all</button>
+            </div>
+        </body>
+        </html>
+        """;
+
+        var scanner = new WebsiteScanner(
+            new PrivacyPolicyLocator(),
+            server.IsAllowedAsync);
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(30));
+
+        var result = await scanner.ScanAsync(
+            Guid.NewGuid(),
+            server.Origin + "/disabled-reject",
+            timeout.Token);
+
+        // Reject was found, but interaction could not be performed.
+        Assert.NotNull(result.RejectResult);
+        Assert.Equal(
+            RejectScenarioStatus.InteractionFailed,
+            result.RejectResult.Status);
+
+        Assert.False(
+            string.IsNullOrWhiteSpace(result.RejectResult.ErrorMessage));
+
+        // Failed interaction must not look like a completed empty measurement.
+        Assert.Empty(result.RejectResult.Cookies);
+        Assert.Empty(result.RejectResult.NetworkRequests);
+
+        // Policy and BeforeConsent observations must still be returned.
+        Assert.NotNull(result.PrivacyPolicyObservation);
+        Assert.Equal(
+            PolicyDetectionStatus.Found,
+            result.PrivacyPolicyObservation.DetectionStatus);
+
+        Assert.NotEmpty(result.CookieObservations);
+        Assert.All(result.CookieObservations, cookie =>
+            Assert.Equal(ConsentState.BeforeConsent, cookie.ConsentState));
+
+        Assert.NotEmpty(result.NetworkRequestObservations);
+        Assert.All(result.NetworkRequestObservations, request =>
+            Assert.Equal(ConsentState.BeforeConsent, request.ConsentState));
+    }
 }

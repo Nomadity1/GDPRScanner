@@ -1,4 +1,5 @@
-﻿using GDPRScanner.Shared.Enums;
+﻿using GDPRScanner.Domain.Enums;
+using GDPRScanner.Shared.Enums;
 
 namespace GDPRScanner.Domain.Entities;
 
@@ -62,6 +63,13 @@ public class ScanAnalysisContext
 
     // Stores the outcome of searching for a consent banner.
     public ConsentObservation? ConsentObservation { get; set; } // Nullable to indicate that consent observation may not have been performed yet.
+
+    // Describes whether the Reject scenario was completed or why it could not run.
+    public RejectScenarioStatus RejectStatus { get; set; }
+        = RejectScenarioStatus.NotAttempted;
+
+    // Explains a missing control, failed interaction or failed observation.
+    public string? RejectErrorMessage { get; set; }
 
     // To be further developed 
     // What is the scan working with? What did it find?

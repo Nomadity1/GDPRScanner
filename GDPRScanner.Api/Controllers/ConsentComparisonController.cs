@@ -16,9 +16,9 @@ namespace GDPRScanner.Api.Controllers
         }
 
         [HttpGet]
-        public ActionResult<ConsentComparisonResponse> Get(Guid scanId)
+        public async Task<ActionResult<ConsentComparisonResponse>> GetAcceptResultAsync(Guid scanId)
         {
-            var result = _store.Get(scanId);
+            var result = await _store.GetAcceptResultAsync(scanId);
 
             if (result is null)
             {

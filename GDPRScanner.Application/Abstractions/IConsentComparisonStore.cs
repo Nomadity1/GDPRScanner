@@ -1,8 +1,4 @@
 ﻿using GDPRScanner.Application.Models;
-using GDPRScanner.Shared.Responses;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace GDPRScanner.Application.Abstractions
 {
@@ -18,9 +14,5 @@ namespace GDPRScanner.Application.Abstractions
         Task<AcceptScenarioResult?> GetAcceptResultAsync(
             Guid scanId,
             CancellationToken cancellationToken = default);
-
-        ConsentComparisonResponse? Get(Guid scanId);
-
-        void Save(ConsentComparisonResponse result);
     }
 }

@@ -2,6 +2,7 @@ using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Security;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning;
@@ -10,6 +11,7 @@ namespace GDPRScanner.Infrastructure.Scanning;
 public class WebsiteScanner : IWebsiteScanner
 {
     private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
+    private readonly IConsentPageScanner _consentScanner;
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
 
@@ -20,11 +22,24 @@ public class WebsiteScanner : IWebsiteScanner
     {
     }
 
+    // Production receives the consent detector from dependency injection.
+    public WebsiteScanner(
+        IPrivacyPolicyLocator privacyPolicyLocator,
+        IConsentPageScanner consentScanner)
+        : this(privacyPolicyLocator, UrlSafetyValidator.IsAllowedAsync,
+            consentScanner: consentScanner)
+    {
+    }
+
     // Only tests can allow their own local server and shorten navigation timeouts.
     internal WebsiteScanner(IPrivacyPolicyLocator privacyPolicyLocator, 
-        Func<string, Task<bool>> isAllowed, float timeoutMs = 30_000)
+        Func<string, Task<bool>> isAllowed, float timeoutMs = 30_000,
+        IConsentPageScanner? consentScanner = null)
     {
         _privacyPolicyLocator = privacyPolicyLocator;
+        // Existing tests can keep their local URL validator and use the real detector.
+        _consentScanner = consentScanner ?? new ConsentScanner(
+            NullLogger<ConsentScanner>.Instance, isAllowed);
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
     }
@@ -100,19 +115,29 @@ public class WebsiteScanner : IWebsiteScanner
         IReadOnlyCollection<NetworkRequestObservation> networkObservations =
             Array.Empty<NetworkRequestObservation>();
 
+        string finalUrl;
+
         try
         {
-            await page.GotoAsync(
+            // Navigate once. BeforeConsent and consent detection must describe this same page load.
+            var response = await page.GotoAsync(
                 url,
                 new PageGotoOptions
                 {
-                    WaitUntil = WaitUntilState.Load
+                    WaitUntil = WaitUntilState.Load,
+                    Timeout = _timeoutMs
                 });
 
             cancellationToken.ThrowIfCancellationRequested();
             
-            // Keep your existing final-URL safety validation here
-            // Capture cookies only after the initial navigation has completed
+            if (response is null || !response.Ok)
+                throw new HttpRequestException("The scanned page could not be retrieved.");
+
+            finalUrl = guard.FinalDocumentUrl ?? page.Url;
+            if (!await _isAllowed(finalUrl).WaitAsync(cancellationToken))
+                throw new InvalidOperationException("The final URL is not allowed.");
+
+            // Finish the first measurement before consent detection or future interactions.
             cookieObservations =
                 await beforeConsentObserver.CaptureCookiesAsync(
                     context,
@@ -126,29 +151,10 @@ public class WebsiteScanner : IWebsiteScanner
             beforeConsentObserver.Stop(page);
         }
 
-        // Navigate to the target URL and wait until the DOM content is fully loaded
-        var response = await page.GotoAsync(
-            url,
-            new PageGotoOptions
-            {
-                WaitUntil = WaitUntilState.DOMContentLoaded,
-                Timeout = _timeoutMs
-            });
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // A failed source page must not be reported as a successful empty search.
-        if (response is null || !response.Ok)
-            throw new HttpRequestException("The scanned page could not be retrieved.");
-
-        var finalUrl = guard.FinalDocumentUrl ?? page.Url;
-
-        // Check the final URL after possible redirects
-        if (!await _isAllowed(finalUrl).WaitAsync(cancellationToken))
-        {
-            throw new InvalidOperationException(
-                "The final URL is not allowed.");
-        }
+        // Reuse the open page. The detector must not navigate or create a second session.
+        // Its Failed result does not discard the policy, cookie or network observations.
+        var consentResult = await _consentScanner.ScanPageAsync(
+            scanId, page, cancellationToken);
 
         // Capture links in one browser operation. Indexed locators can shift while
         // page scripts insert banners or navigation links, causing links to be skipped.
@@ -180,7 +186,8 @@ public class WebsiteScanner : IWebsiteScanner
             PolicyLinkCandidates = candidates,
             PrivacyPolicyObservation = observation,
             CookieObservations = cookieObservations,
-            NetworkRequestObservations = networkObservations
+            NetworkRequestObservations = networkObservations,
+            ConsentObservation = consentResult.Observation
         };
 
     }

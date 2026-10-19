@@ -8,8 +8,9 @@ import { startScan } from "../api/scanApi";
 import "./ScanPage.css";
 import ScanStatus from "../components/ScanStatus";
 import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
-import CookieObservations from "../components/CookieObservations";
-import NetworkObservations from "../components/NetworkObservations";
+import ConsentResultLoader from "../components/ConsentResultLoader";
+import ObservationResultsLoader from "../components/ObservationResultsLoader";
+
 
 export default function ScanPage() {
   const [url, setUrl] = useState("");
@@ -86,8 +87,10 @@ export default function ScanPage() {
           {scanId && (
             <ScanStatus scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
-              <CookieObservations scanId={scanId} />
-              <NetworkObservations scanId={scanId} />
+              {/* Consent detection is fetched only after the worker finishes saving results. */}
+              <ConsentResultLoader scanId={scanId} />
+              <ObservationResultsLoader scanId={scanId} kind="cookies" />
+              <ObservationResultsLoader scanId={scanId} kind="network" />
             </ScanStatus>
           )}
 

@@ -26,6 +26,7 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -105,6 +106,7 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -188,6 +190,7 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -273,6 +276,7 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
@@ -360,6 +364,7 @@ public class ScanWorkerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();

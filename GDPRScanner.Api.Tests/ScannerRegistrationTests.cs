@@ -18,6 +18,15 @@ public class ScannerRegistrationTests
         var scanner = scope.ServiceProvider.GetRequiredService<IWebsiteScanner>();
 
         Assert.IsType<WebsiteScanner>(scanner);
+        // Results must survive the worker scope so a later API scope can retrieve them.
+        var consentStore = scope.ServiceProvider.GetRequiredService<IConsentObservationStore>();
+        await using var resultScope = factory.Services.CreateAsyncScope();
+        Assert.Same(consentStore,
+            resultScope.ServiceProvider.GetRequiredService<IConsentObservationStore>());
+        // Both contracts must resolve the same scoped detector used by WebsiteScanner.
+        var consentScanner = scope.ServiceProvider.GetRequiredService<IConsentScanner>();
+        Assert.IsType<ConsentScanner>(consentScanner);
+        Assert.Same(consentScanner, scope.ServiceProvider.GetRequiredService<IConsentPageScanner>());
         Assert.IsType<PrivacyPolicyFetcher>(
             scope.ServiceProvider.GetRequiredService<IPrivacyPolicyFetcher>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<

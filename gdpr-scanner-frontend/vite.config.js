@@ -5,6 +5,8 @@ export default defineConfig({
   plugins: [react()],
 
   test: {
+    // Keep API tests independent of local .env files and deployment settings.
+    env: { VITE_API_BASE_URL: "https://localhost:7059/api" },
     // Simulate a browser environment for React component tests.
     environment: "jsdom",
 

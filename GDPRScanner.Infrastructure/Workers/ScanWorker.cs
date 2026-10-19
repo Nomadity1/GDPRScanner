@@ -105,6 +105,10 @@ public class ScanWorker : BackgroundService
                     var networkStore = scope.ServiceProvider
                         .GetRequiredService<INetworkObservationStore>();
 
+                    // Use the shared store so later API requests can retrieve this scan's result.
+                    var consentStore = scope.ServiceProvider
+                        .GetRequiredService<IConsentObservationStore>();
+
                     // Finish this scan before taking another job.
                     var scanResult = await scanner.ScanAsync(
                         job.ScanId,
@@ -122,7 +126,10 @@ public class ScanWorker : BackgroundService
                             StartUrl = targetUri,
                             AllowedHost = targetUri.Host
                         },
-                        Status = ScanStatus.Running
+                        Status = ScanStatus.Running,
+                        // Carry the scanner's consent result into analysis unchanged.
+                        // Failed means detection failed; null means no result was supplied.
+                        ConsentObservation = scanResult.ConsentObservation
                     };
 
                     // Register observations collected
@@ -163,6 +170,15 @@ public class ScanWorker : BackgroundService
                         job.ScanId,
                         scanResult.NetworkRequestObservations,
                         timeoutCts.Token);
+
+                    // Save real detection results, including NotDetected and Failed, before Completed.
+                    // Leave a missing observation absent instead of inventing a successful search.
+                    if (context.ConsentObservation is not null)
+                    {
+                        await consentStore.SaveAsync(
+                            context.ConsentObservation,
+                            timeoutCts.Token);
+                    }
 
                     // Do not mark a cancelled scan as successful.
                     timeoutCts.Token.ThrowIfCancellationRequested();

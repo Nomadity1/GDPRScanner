@@ -1,0 +1,25 @@
+/* Match the existing result cards and keep status meaning visible in text as well as colour. */
+.consent-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px;
+  margin-bottom: 24px;
+  box-shadow: 0 6px 24px #17244406;
+}
+.consent-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.consent-heading h2 { margin: 0; }
+.consent-badge { padding: 5px 12px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #eef0f5; color: #46536a; }
+.consent-badge[data-state="Detected"] { background: #CDF3DF; color: #126B41; border: 1px solid #126B41; }
+.consent-badge[data-state="NotDetected"] { background: #FFEFC7; color: #9F4C00; border: 1px solid #9F4C00; }
+.consent-badge[data-state="Failed"] { background: #f3ecfb; color: #694092; }
+.consent-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+.consent-controls > div { background: #f4f6fc; border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; }
+.consent-controls dt { font-weight: 650; }
+.consent-controls dd { margin: 4px 0 0; color: var(--muted); }
+.consent-card > p:last-child { margin-bottom: 0; }
+.consent-source { border-top: 1px solid var(--border); padding-top: 16px; color: var(--muted); overflow-wrap: anywhere; font-size: .875rem; }
+@media (max-width: 600px) {
+  .consent-card { padding: 20px; border-radius: 12px; }
+  .consent-controls { grid-template-columns: 1fr; }
+}

@@ -136,6 +136,23 @@ export async function getAcceptResult(scanId, signal) {
   return await response.json();
 }
 
+// Fetch stored consent evidence. This request never starts a new scan.
+export async function getConsentResult(scanId, signal) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/consent`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    if (response.status === 404)
+      throw new Error("The scan could not be found.");
+    throw new Error("Could not load the consent result.");
+  }
+
+  return await response.json();
+}
+
 // Fetch saved Reject evidence and differences without repeating the interaction.
 export async function getRejectResult(scanId, signal) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;

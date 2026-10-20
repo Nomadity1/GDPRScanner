@@ -5,14 +5,26 @@ const RETRY_INTERVAL_MS = 2000;
 const MAX_WAIT_MS = 90000;
 
 export default function ConsentComparison({ scanId }) {
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [timedOut, setTimedOut] = useState(false);
+  const [comparison, setComparison] = useState(() => ({
+    scanId,
+    result: null,
+    loading: Boolean(scanId),
+    error: null,
+    timedOut: false,
+  }));
+  const currentComparison =
+    comparison.scanId === scanId
+      ? comparison
+      : {
+          result: null,
+          loading: Boolean(scanId),
+          error: null,
+          timedOut: false,
+        };
+  const { result, loading, error, timedOut } = currentComparison;
 
   useEffect(() => {
     if (!scanId) {
-      setLoading(false);
       return undefined;
     }
 
@@ -23,42 +35,50 @@ export default function ConsentComparison({ scanId }) {
 
     async function loadResult() {
       try {
-        const data = await getConsentComparison(
-          scanId,
-          controller.signal,
-        );
+        const data = await getConsentComparison(scanId, controller.signal);
 
         if (!active) return;
 
         if (data) {
-          setResult(data);
-          setLoading(false);
-          setError(null);
+          setComparison({
+            scanId,
+            result: data,
+            loading: false,
+            error: null,
+            timedOut: false,
+          });
           return;
         }
 
         if (Date.now() - startedAt >= MAX_WAIT_MS) {
-          setTimedOut(true);
-          setLoading(false);
+          setComparison({
+            scanId,
+            result: null,
+            loading: false,
+            error: null,
+            timedOut: true,
+          });
           return;
         }
 
         retryTimer = setTimeout(loadResult, RETRY_INTERVAL_MS);
       } catch (err) {
         if (!active || err.name === "AbortError") return;
-        
-        if (Date.now() - startedAt >= MAX_WAIT_MS) {
-        setError(err.message || "Could not load the consent comparison.");
-        setLoading(false);
-        return; 
-      } 
-      retryTimer = setTimeout(loadResult, RETRY_INTERVAL_MS);
-    }
 
-    setResult(null);
-    setError(null);
-    setTimedOut(false);
-    setLoading(true);
+        if (Date.now() - startedAt >= MAX_WAIT_MS) {
+          setComparison({
+            scanId,
+            result: null,
+            loading: false,
+            error: err.message || "Could not load the consent comparison.",
+            timedOut: false,
+          });
+          return;
+        }
+
+        retryTimer = setTimeout(loadResult, RETRY_INTERVAL_MS);
+      }
+    }
 
     void loadResult();
 
@@ -135,8 +155,8 @@ export default function ConsentComparison({ scanId }) {
       />
 
       <p>
-        Network differences describe observations during the measured
-        scenarios. They do not by themselves prove that a request was blocked.
+        Network differences describe observations during the measured scenarios.
+        They do not by themselves prove that a request was blocked.
       </p>
     </section>
   );

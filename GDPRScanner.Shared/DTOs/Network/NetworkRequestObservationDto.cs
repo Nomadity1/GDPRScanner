@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Shared.DTOs;
+namespace GDPRScanner.Shared.DTOs.Network;
 
 public sealed class NetworkRequestObservationDto
 {

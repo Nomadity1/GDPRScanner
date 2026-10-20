@@ -1,4 +1,4 @@
-namespace GDPRScanner.Shared.DTOs;
+namespace GDPRScanner.Shared.DTOs.PrivacyPolicy;
 
 // Public representation of one privacy-policy content analysis result.
 public sealed class PrivacyPolicyAnalysisObservationDto

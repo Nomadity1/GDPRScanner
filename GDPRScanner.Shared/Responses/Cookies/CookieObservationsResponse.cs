@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Shared.DTOs;
+using GDPRScanner.Shared.DTOs.Cookies;
 
-namespace GDPRScanner.Shared.Responses;
+namespace GDPRScanner.Shared.Responses.Cookies;
 
 public sealed class CookieObservationsResponse
 {

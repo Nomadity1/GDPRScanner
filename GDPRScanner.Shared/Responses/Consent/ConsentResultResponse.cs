@@ -1,7 +1,7 @@
-using GDPRScanner.Shared.DTOs;
+using GDPRScanner.Shared.DTOs.Consent;
 using GDPRScanner.Shared.Enums;
 
-namespace GDPRScanner.Shared.Responses;
+namespace GDPRScanner.Shared.Responses.Consent;
 
 public sealed class ConsentResultResponse
 {

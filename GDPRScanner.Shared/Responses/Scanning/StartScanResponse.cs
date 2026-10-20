@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Shared.Enums;
+using GDPRScanner.Shared.Enums;
 
-namespace GDPRScanner.Shared.Responses
+namespace GDPRScanner.Shared.Responses.Scanning
 {
     // DTO-model that defines response from API to frontend
     public class StartScanResponse

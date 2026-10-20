@@ -1,4 +1,6 @@
-namespace GDPRScanner.Shared.DTOs;
+using GDPRScanner.Shared.DTOs.Cookies;
+using GDPRScanner.Shared.DTOs.Network;
+namespace GDPRScanner.Shared.DTOs.Consent;
 
 /// <summary>
 /// Describes cookie presence and request identities observed before and during Reject.

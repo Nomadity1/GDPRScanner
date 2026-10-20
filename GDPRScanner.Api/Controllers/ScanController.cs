@@ -1,6 +1,6 @@
+using GDPRScanner.Shared.Responses.Scanning;
 using GDPRScanner.Application.Services.Scanning;
 using GDPRScanner.Shared.Requests;
-using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GDPRScanner.Api.Controllers;

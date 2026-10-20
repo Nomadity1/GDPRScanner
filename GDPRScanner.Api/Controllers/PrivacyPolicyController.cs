@@ -1,7 +1,8 @@
+using GDPRScanner.Shared.Responses.PrivacyPolicy;
+using GDPRScanner.Shared.DTOs.PrivacyPolicy;
+using GDPRScanner.Shared.DTOs.Findings;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Shared.DTOs;
-using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GDPRScanner.Api.Controllers;

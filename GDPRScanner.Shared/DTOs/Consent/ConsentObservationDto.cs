@@ -1,4 +1,4 @@
-namespace GDPRScanner.Shared.DTOs;
+namespace GDPRScanner.Shared.DTOs.Consent;
 
 // Public consent-detection evidence. Browser locators stay inside Infrastructure.
 public sealed class ConsentObservationDto

@@ -1,10 +1,12 @@
+using GDPRScanner.Shared.Responses.Consent;
+using GDPRScanner.Shared.DTOs.Consent;
+using GDPRScanner.Shared.DTOs.Cookies;
+using GDPRScanner.Shared.DTOs.Network;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Shared.DTOs;
-using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GDPRScanner.Api.Controllers;

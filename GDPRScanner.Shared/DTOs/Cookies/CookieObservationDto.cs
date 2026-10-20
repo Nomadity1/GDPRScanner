@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Shared.DTOs;
+namespace GDPRScanner.Shared.DTOs.Cookies;
 
 public sealed class CookieObservationDto
 {

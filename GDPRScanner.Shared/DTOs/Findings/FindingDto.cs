@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Shared.DTOs;
+namespace GDPRScanner.Shared.DTOs.Findings;
 
 // Exposes a finding and its supporting evidence to the frontend.
 // Describes scan observations without claiming legal compliance.

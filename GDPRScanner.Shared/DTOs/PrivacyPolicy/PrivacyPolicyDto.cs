@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Shared.DTOs;
+namespace GDPRScanner.Shared.DTOs.PrivacyPolicy;
 
 // Represents privacy-policy information returned to the frontend.
 public class PrivacyPolicyDto

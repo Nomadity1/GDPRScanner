@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Shared.DTOs;
+namespace GDPRScanner.Shared.DTOs.Findings;
 
 // Provides supporting evidence for a finding.
 // Missing source URLs or text remain null rather than being invented.

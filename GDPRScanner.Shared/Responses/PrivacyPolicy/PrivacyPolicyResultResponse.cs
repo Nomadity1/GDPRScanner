@@ -1,7 +1,8 @@
-﻿using GDPRScanner.Shared.DTOs;
+using GDPRScanner.Shared.DTOs.PrivacyPolicy;
+using GDPRScanner.Shared.DTOs.Findings;
 using GDPRScanner.Shared.Enums;
 
-namespace GDPRScanner.Shared.Responses;
+namespace GDPRScanner.Shared.Responses.PrivacyPolicy;
 
 // Returns scan metadata and the policy result when available.
 public class PrivacyPolicyResultResponse

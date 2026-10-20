@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Shared.Responses
+namespace GDPRScanner.Shared.Responses.Consent
 {
     public sealed class ConsentComparisonResponse
     {

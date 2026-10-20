@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Shared.DTOs;
+using GDPRScanner.Shared.DTOs.Network;
 
-namespace GDPRScanner.Shared.Responses;
+namespace GDPRScanner.Shared.Responses.Network;
 
 public sealed class NetworkObservationsResponse
 {

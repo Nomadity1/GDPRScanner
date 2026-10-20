@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
 // NB: Further development with the growth of application (see comment block below) 
 
-namespace GDPRScanner.Domain.Entities
+namespace GDPRScanner.Domain.Entities.Scanning
 {
     // Object representing a target for scanning
     public class ScanTarget

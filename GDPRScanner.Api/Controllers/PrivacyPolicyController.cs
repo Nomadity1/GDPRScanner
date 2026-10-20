@@ -1,3 +1,4 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Shared.DTOs;
 using GDPRScanner.Shared.Responses;

@@ -1,7 +1,12 @@
-﻿using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Consent;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Domain.Enums;
 using GDPRScanner.Shared.Enums;
+using GDPRScanner.Domain.Entities.Findings;
 
-namespace GDPRScanner.Domain.Entities;
+namespace GDPRScanner.Domain.Entities.Scanning;
 
 // Class describing the state and content of the current scan 
 public class ScanAnalysisContext

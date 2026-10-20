@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Domain.Entities;
+namespace GDPRScanner.Domain.Entities.Consent;
 
 // Class describes what was observed during a scan regarding consent detection on a website.
 // It includes details such as the scan ID, the URL of the page where the observation was made,

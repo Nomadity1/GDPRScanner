@@ -1,3 +1,4 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Application.Abstractions.Cookies;

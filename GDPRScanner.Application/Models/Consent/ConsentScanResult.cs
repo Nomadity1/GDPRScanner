@@ -1,4 +1,4 @@
-using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities.Consent;
 
 namespace GDPRScanner.Application.Models.Consent;
 

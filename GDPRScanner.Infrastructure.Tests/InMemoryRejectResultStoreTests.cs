@@ -1,5 +1,6 @@
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Models.Consent;
-using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Storage;
 

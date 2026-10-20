@@ -1,5 +1,5 @@
+using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Application.Abstractions.Cookies;
-using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Application.Services.Cookies;
 

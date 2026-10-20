@@ -1,7 +1,6 @@
 using GDPRScanner.Application.Services.Scanning;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
 using Moq;
 using Xunit;

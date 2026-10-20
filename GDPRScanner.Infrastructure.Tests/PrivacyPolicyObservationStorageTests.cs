@@ -1,4 +1,4 @@
-using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Storage;
 

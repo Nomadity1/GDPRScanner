@@ -1,3 +1,5 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Rules.PrivacyPolicy;
 using GDPRScanner.Domain.Entities;

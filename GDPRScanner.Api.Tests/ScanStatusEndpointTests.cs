@@ -1,6 +1,6 @@
+using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Application.Abstractions.Scanning;
 using System.Net.Http.Json;
-using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;

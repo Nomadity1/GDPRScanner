@@ -1,6 +1,7 @@
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.DTOs;
 using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.Mvc;

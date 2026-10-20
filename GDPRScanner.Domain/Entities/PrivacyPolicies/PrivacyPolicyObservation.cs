@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Domain.Entities
+namespace GDPRScanner.Domain.Entities.PrivacyPolicies
 {
     // Class to represent an observation of a privacy policy link on a webpage
     //      sealed = closed for inheritance 

@@ -1,4 +1,3 @@
-using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
 using GDPRScanner.Shared.Requests;
 using GDPRScanner.Shared.Responses;

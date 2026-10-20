@@ -1,6 +1,6 @@
 ﻿using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Domain.Entities
+namespace GDPRScanner.Domain.Entities.Findings
 {
     // Class to represent a finding and associated properties
     public sealed class Finding

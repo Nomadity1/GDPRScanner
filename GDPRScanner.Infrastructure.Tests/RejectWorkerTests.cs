@@ -1,3 +1,7 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Services.Consent;
@@ -8,7 +12,6 @@ using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Services.Analysis;
-using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage;

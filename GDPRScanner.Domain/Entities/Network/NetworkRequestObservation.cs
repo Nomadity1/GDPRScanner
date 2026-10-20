@@ -1,5 +1,5 @@
-﻿using GDPRScanner.Domain.Enums;
-namespace GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Enums;
+namespace GDPRScanner.Domain.Entities.Network;
 
 public sealed class NetworkRequestObservation
 {

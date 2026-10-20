@@ -1,3 +1,4 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using System;
 using System.Collections.Generic;
 using System.Text;

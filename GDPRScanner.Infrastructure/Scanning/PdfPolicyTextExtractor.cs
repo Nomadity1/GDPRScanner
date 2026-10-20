@@ -1,5 +1,5 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using System.Text;
-using GDPRScanner.Domain.Entities;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 

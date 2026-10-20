@@ -1,4 +1,4 @@
-using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities.Network;
 
 namespace GDPRScanner.Application.Abstractions.Network;
 

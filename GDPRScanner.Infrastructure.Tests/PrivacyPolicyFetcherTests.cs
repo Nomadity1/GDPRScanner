@@ -1,4 +1,3 @@
-﻿using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Scanning;
 using Xunit;
 

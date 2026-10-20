@@ -1,6 +1,9 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Consent;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.PrivacyPolicy;
-using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Application.Models.Scanning;
 

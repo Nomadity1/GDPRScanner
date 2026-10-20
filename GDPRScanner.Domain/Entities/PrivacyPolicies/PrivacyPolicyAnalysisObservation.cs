@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Domain.Entities;
+namespace GDPRScanner.Domain.Entities.PrivacyPolicies;
 
 /// <summary>
 /// Represents the result of analysing one privacy-policy category.

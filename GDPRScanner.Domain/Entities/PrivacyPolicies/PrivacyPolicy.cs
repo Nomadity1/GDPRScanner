@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Domain.Entities;
+namespace GDPRScanner.Domain.Entities.PrivacyPolicies;
 
 // Stores content retrieved from an identified privacy-policy page.
 public class PrivacyPolicy

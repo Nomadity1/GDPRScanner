@@ -1,3 +1,5 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Scanning;
 using Microsoft.Extensions.Logging.Abstractions;

@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Shared.Enums;
+using GDPRScanner.Shared.Enums;
 
-namespace GDPRScanner.Domain.Entities
+namespace GDPRScanner.Domain.Entities.Scanning
 {
     // Entity (model) representing the state of a scan
     public class ScanState

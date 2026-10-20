@@ -1,5 +1,5 @@
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Models.PrivacyPolicy;
-using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Application.Abstractions.PrivacyPolicy
 {

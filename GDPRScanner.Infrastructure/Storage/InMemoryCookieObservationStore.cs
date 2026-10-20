@@ -1,6 +1,6 @@
+using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Application.Abstractions.Cookies;
 using System.Collections.Concurrent;
-using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Infrastructure.Storage;
 

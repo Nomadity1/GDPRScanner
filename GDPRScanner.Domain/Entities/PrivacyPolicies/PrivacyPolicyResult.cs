@@ -1,4 +1,6 @@
-namespace GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities.Findings;
+
+namespace GDPRScanner.Domain.Entities.PrivacyPolicies;
 
 // Stores the policy observation, optional content and generated findings.
 public class PrivacyPolicyResult

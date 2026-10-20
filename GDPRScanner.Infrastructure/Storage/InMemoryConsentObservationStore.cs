@@ -1,6 +1,6 @@
+using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Application.Abstractions.Consent;
 using System.Collections.Concurrent;
-using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Infrastructure.Storage;
 

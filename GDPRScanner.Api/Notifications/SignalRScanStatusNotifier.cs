@@ -1,7 +1,7 @@
-﻿using GDPRScanner.Api.Hubs;
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Shared.Responses.Scanning;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Api.Hubs;
 using GDPRScanner.Shared.Enums;
-using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.SignalR;
 
 namespace GDPRScanner.Api.Notifications;

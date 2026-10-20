@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Shared.Enums;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;

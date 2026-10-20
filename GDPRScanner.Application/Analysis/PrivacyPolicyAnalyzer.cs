@@ -1,9 +1,9 @@
-﻿using System.Text.RegularExpressions;
-using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Domain.Entities;
-using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using System.Text.RegularExpressions;
 
-namespace GDPRScanner.Application.Services.Analysis;
+namespace GDPRScanner.Application.Analysis;
 
 /// <summary>
 /// Analyses readable privacy-policy text for supported information categories.
@@ -70,7 +70,7 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
     /// Analyses all currently supported privacy-policy categories.
     /// </summary>
     public IReadOnlyCollection<PrivacyPolicyAnalysisObservation> Analyze(
-        PrivacyPolicy policy)
+        GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
 
@@ -96,7 +96,7 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
     /// Analyses one category and preserves matching text as evidence.
     /// </summary>
     private static PrivacyPolicyAnalysisObservation AnalyzeCategory(
-        PrivacyPolicy policy,
+        GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy policy,
         PrivacyPolicyAnalysisCategory category,
         Regex pattern)
     {

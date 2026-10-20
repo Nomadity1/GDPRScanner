@@ -1,8 +1,14 @@
+<<<<<<<< HEAD:GDPRScanner.Infrastructure/Storage/InMemoryAcceptResultStore.cs
 ﻿using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
+========
+using GDPRScanner.Application.Models.Consent;
+using GDPRScanner.Application.Abstractions.Consent;
+using System;
+>>>>>>>> main:GDPRScanner.Infrastructure/Storage/Consent/InMemoryConsentComparisonStore.cs
 using System.Collections.Concurrent;
 
-namespace GDPRScanner.Infrastructure.Storage
+namespace GDPRScanner.Infrastructure.Storage.Consent
 {
     // Component to temporarily store and retrieve the raw results of an accept consent scenario in memory
     public sealed class InMemoryAcceptResultStore : IAcceptResultStore

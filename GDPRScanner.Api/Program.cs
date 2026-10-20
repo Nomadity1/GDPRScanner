@@ -1,14 +1,32 @@
+using GDPRScanner.Infrastructure.Storage.Consent;
+using GDPRScanner.Infrastructure.Storage.Cookies;
+using GDPRScanner.Infrastructure.Storage.Network;
+using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Storage.Findings;
+using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Scanning;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Network;
+using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.Scanning;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Abstractions.Analysis;
+using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Api.Hubs;
 using GDPRScanner.Api.Notifications;
-using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Application.Rules;
-using GDPRScanner.Application.Services;
+using GDPRScanner.Application.Rules.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Queues;
-using GDPRScanner.Infrastructure.Scanning;
-using GDPRScanner.Infrastructure.Storage;
 using GDPRScanner.Infrastructure.Workers;
 using System.Text.Json.Serialization;
-using GDPRScanner.Application.Services.Analysis;
+using GDPRScanner.Application.Analysis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -93,20 +111,13 @@ builder.Services.AddScoped<
     AcceptConsentRunner>();
 // In-memory storage for Accept scenario results
 builder.Services.AddSingleton<
-    IAcceptResultStore,
-    InMemoryAcceptResultStore>();
-// Consent comparison
-builder.Services.AddSingleton<
-    IConsentComparisonResultStore,
-    InMemoryConsentComparisonResultStore>();
-builder.Services.AddScoped<ConsentComparisonService>();
-// --------------------------------------------------------------
+    IConsentComparisonStore,
+    InMemoryConsentComparisonStore>();// --------------------------------------------------------------
 // GENERIC FINDING MEMORY STORAGE
 // Retrieve saved Reject status, observations and comparison without repeating the click.
 builder.Services.AddScoped<RejectResultService>();
-builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------
-// TBD  
+// GENERIC FINDING MEMORY STORAGE
 // --------------------------------------------------------------
 // Register the in-memory finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();

@@ -6,21 +6,16 @@ using System.Text;
 
 namespace GDPRScanner.Application.Abstractions
 {
-
-    // Abstraction for storing and retrieving the results of consent comparison scenarios
-    public interface IConsentComparisonStore
+    // Abstraction for storing and retrieving the raw results of an accept consent scenario
+    public interface IAcceptResultStore
     {
         Task SaveAsync(
             Guid scanId,
             AcceptScenarioResult result,
             CancellationToken cancellationToken = default);
 
-        Task<AcceptScenarioResult?> GetAcceptResultAsync(
+        Task<AcceptScenarioResult?> GetAsync(
             Guid scanId,
             CancellationToken cancellationToken = default);
-
-        ConsentComparisonResponse? Get(Guid scanId);
-
-        void Save(ConsentComparisonResponse result);
     }
 }

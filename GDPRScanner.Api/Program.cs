@@ -93,8 +93,13 @@ builder.Services.AddScoped<
     AcceptConsentRunner>();
 // In-memory storage for Accept scenario results
 builder.Services.AddSingleton<
-    IConsentComparisonStore,
-    InMemoryConsentComparisonStore>();
+    IAcceptResultStore,
+    InMemoryAcceptResultStore>();
+// Consent comparison
+builder.Services.AddSingleton<
+    IConsentComparisonResultStore,
+    InMemoryConsentComparisonResultStore>();
+builder.Services.AddScoped<ConsentComparisonService>();
 // --------------------------------------------------------------
 // GENERIC FINDING MEMORY STORAGE
 // Retrieve saved Reject status, observations and comparison without repeating the click.

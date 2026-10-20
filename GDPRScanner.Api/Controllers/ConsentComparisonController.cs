@@ -2,33 +2,57 @@
 using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers
+namespace GDPRScanner.Api.Controllers;
+
+[ApiController]
+[Route("api/scans/{scanId:guid}/consent-comparison")]
+public sealed class ConsentComparisonController : ControllerBase
 {
-    [ApiController]
-    [Route("api/scans/{scanId:guid}/consent-comparison")]
-    public sealed class ConsentComparisonController : ControllerBase
+    private readonly IConsentComparisonResultStore _store;
+
+    public ConsentComparisonController(
+        IConsentComparisonResultStore store)
     {
-        private readonly IConsentComparisonStore _store;
+        _store = store;
+    }
 
-        public ConsentComparisonController(IConsentComparisonStore store)
+    [HttpGet]
+    public async Task<ActionResult<ConsentComparisonResponse>>
+        GetConsentComparisonAsync(
+            Guid scanId,
+            CancellationToken cancellationToken)
+    {
+        var result = await _store.GetAsync(
+            scanId,
+            cancellationToken);
+
+        if (result is null)
         {
-            _store = store;
-        }
-
-        [HttpGet]
-        public ActionResult<ConsentComparisonResponse> Get(Guid scanId)
-        {
-            var result = _store.Get(scanId);
-
-            if (result is null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = "Consent comparison is not available."
-                });
-            }
-
-            return Ok(result);
+                message = "Consent comparison is not available yet."
+            });
         }
+
+        var response = new ConsentComparisonResponse
+        {
+            ScanId = scanId,
+
+            AcceptClicked = result.AcceptClicked,
+            AcceptErrorMessage = result.AcceptErrorMessage,
+
+            BeforeConsentCookieCount = result.BeforeConsentCookieCount,
+            RejectedCookieCount = result.RejectedCookieCount,
+            AcceptedCookieCount = result.AcceptedCookieCount,
+
+            CookiesAddedAfterAccept = result.CookiesAddedAfterAccept,
+            CookiesRemovedAfterAccept = result.CookiesRemovedAfterAccept,
+            CookiesUnchangedAfterAccept = result.CookiesUnchangedAfterAccept,
+
+            RequestsAddedAfterAccept = result.RequestsAddedAfterAccept,
+            RequestsRemovedAfterAccept = result.RequestsRemovedAfterAccept
+        };
+
+        return Ok(response);
     }
 }

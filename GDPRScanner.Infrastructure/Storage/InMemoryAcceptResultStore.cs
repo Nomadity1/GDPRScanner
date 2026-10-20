@@ -1,15 +1,11 @@
 ﻿using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Text;
 
 namespace GDPRScanner.Infrastructure.Storage
 {
-    // Component to store and retrieve the results of consent comparison scenarios in memory
-    public sealed class InMemoryConsentComparisonStore
-        : IConsentComparisonStore
+    // Component to temporarily store and retrieve the raw results of an accept consent scenario in memory
+    public sealed class InMemoryAcceptResultStore : IAcceptResultStore
     {
         private readonly ConcurrentDictionary<Guid, AcceptScenarioResult>
             _results = new();
@@ -26,7 +22,7 @@ namespace GDPRScanner.Infrastructure.Storage
             return Task.CompletedTask;
         }
 
-        public Task<AcceptScenarioResult?> GetAcceptResultAsync(
+        public Task<AcceptScenarioResult?> GetAsync(
             Guid scanId,
             CancellationToken cancellationToken = default)
         {

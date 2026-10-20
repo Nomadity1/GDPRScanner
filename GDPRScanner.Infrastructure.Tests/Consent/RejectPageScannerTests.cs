@@ -1,3 +1,4 @@
+using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Scanning.Consent;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Consent;
@@ -6,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;
 using Moq;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Consent;
 
 public class RejectPageScannerTests
 {

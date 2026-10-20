@@ -1,3 +1,4 @@
+using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
@@ -6,7 +7,7 @@ using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Services.Analysis;
 using Microsoft.Playwright;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
 /// <summary>
 /// Verifies real PDF retrieval over a controlled local server, including policy landing pages,

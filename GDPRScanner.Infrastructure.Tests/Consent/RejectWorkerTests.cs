@@ -26,7 +26,7 @@ using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Consent;
 
 /// <summary>
 /// Verifies that the worker compares only the original BeforeConsent observations,

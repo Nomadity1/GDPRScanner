@@ -1,9 +1,10 @@
+using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using Xunit;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
 public class InMemoryPrivacyPolicyStoreTests
 {
@@ -30,7 +31,7 @@ public class InMemoryPrivacyPolicyStoreTests
         var scanId = Guid.NewGuid();
         var observationId = Guid.NewGuid();
 
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = observationId,
             FinalUrl = "https://example.com/privacy",
@@ -69,7 +70,7 @@ public class InMemoryPrivacyPolicyStoreTests
         store.Save(new PrivacyPolicyResult
         {
         Observation = CreateFoundObservation(observationId, scanId),
-        Content = new PrivacyPolicy
+        Content = new PolicyDocument
         {
             ObservationId = observationId,
             FinalUrl = "https://example.com/privacy",
@@ -81,7 +82,7 @@ public class InMemoryPrivacyPolicyStoreTests
         store.Save(new PrivacyPolicyResult
         {
         Observation = CreateFoundObservation(observationId, scanId),
-        Content = new PrivacyPolicy
+        Content = new PolicyDocument
         {
             ObservationId = observationId,
             FinalUrl = "https://example.com/privacy",

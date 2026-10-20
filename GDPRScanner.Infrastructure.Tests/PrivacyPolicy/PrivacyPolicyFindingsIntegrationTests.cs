@@ -8,7 +8,7 @@ using GDPRScanner.Application.Rules.PrivacyPolicy;
 using GDPRScanner.Domain.Entities;
 using Xunit;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
 public sealed class PrivacyPolicyFindingsIntegrationTests
 {

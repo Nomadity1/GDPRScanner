@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.TestSupport;
 
 // Serves deterministic HTML over loopback. No test requires a public website.
 internal sealed class PolicyTestServer : IAsyncDisposable

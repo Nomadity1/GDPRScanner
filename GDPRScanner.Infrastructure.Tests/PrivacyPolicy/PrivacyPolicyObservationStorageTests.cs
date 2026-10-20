@@ -1,8 +1,9 @@
+using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
 public class PrivacyPolicyObservationStorageTests
 {
@@ -66,7 +67,7 @@ public class PrivacyPolicyObservationStorageTests
         Assert.Throws<ArgumentException>(() => store.Save(new PrivacyPolicyResult
         {
             Observation = observation,
-            Content = new PrivacyPolicy { ObservationId = Guid.NewGuid() }
+            Content = new PolicyDocument { ObservationId = Guid.NewGuid() }
         }));
         Assert.Null(store.Get(observation.ScanId));
     }

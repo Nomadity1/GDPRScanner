@@ -2,7 +2,7 @@ using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Consent;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Consent;
 
 public class InMemoryConsentObservationStoreTests
 {

@@ -4,7 +4,7 @@ using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Models.Consent;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Consent;
 
 /// <summary>
 /// Verifies scan isolation, scenario outcomes, cancellation and stable stored evidence.

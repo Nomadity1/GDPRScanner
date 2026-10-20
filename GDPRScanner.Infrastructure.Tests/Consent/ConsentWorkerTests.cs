@@ -26,7 +26,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using GDPRScanner.Domain.Entities.Findings;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Consent;
 
 public class ConsentWorkerTests
 {

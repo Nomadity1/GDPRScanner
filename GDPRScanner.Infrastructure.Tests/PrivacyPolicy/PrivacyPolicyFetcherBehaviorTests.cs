@@ -2,7 +2,7 @@ using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using Microsoft.Playwright;
 using Moq;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
 // Exercise retrieval outcomes without launching Chromium or contacting websites.
 public class PrivacyPolicyFetcherBehaviorTests

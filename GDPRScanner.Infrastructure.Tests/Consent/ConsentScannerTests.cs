@@ -1,8 +1,9 @@
+using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Scanning.Consent;
 using GDPRScanner.Domain.Enums.Consent;
 using Microsoft.Extensions.Logging;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Consent;
 
 public class ConsentScannerTests
 {

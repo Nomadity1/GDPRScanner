@@ -21,7 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using GDPRScanner.Application.Services.Analysis;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Scanning;
 
 public class ScanWorkerTests
 {

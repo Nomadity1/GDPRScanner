@@ -1,7 +1,7 @@
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using Xunit;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
 public class PrivacyPolicyFetcherTests
 {

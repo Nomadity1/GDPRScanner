@@ -1,3 +1,4 @@
+using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
 using GDPRScanner.Infrastructure.Storage.Network;
@@ -23,7 +24,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using GDPRScanner.Application.Services.Analysis;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
 // These tests launch real Chromium against controlled local HTTP pages.
 // Install the Playwright Chromium binary before running this test class.

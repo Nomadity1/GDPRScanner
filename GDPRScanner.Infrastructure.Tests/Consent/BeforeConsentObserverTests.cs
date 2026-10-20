@@ -3,7 +3,7 @@ using GDPRScanner.Domain.Enums.Consent;
 using Microsoft.Playwright;
 using Xunit;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Infrastructure.Tests.Consent;
 
 public sealed class BeforeConsentObserverTests
 {

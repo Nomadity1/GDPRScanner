@@ -58,6 +58,8 @@ builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
 builder.Services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
 // Share Reject evidence with later result requests; compare within each worker scope.
 builder.Services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+builder.Services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+builder.Services.AddSingleton<IConsentComparisonResultStore, InMemoryConsentComparisonResultStore>();
 builder.Services.AddScoped<RejectComparisonService>();
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();

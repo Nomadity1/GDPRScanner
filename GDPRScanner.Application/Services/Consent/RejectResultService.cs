@@ -1,7 +1,7 @@
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Abstractions.Consent;
 
-namespace GDPRScanner.Application.Services;
+namespace GDPRScanner.Application.Services.Consent;
 
 /// <summary>
 /// Retrieves saved Reject results without opening a browser or repeating the interaction.

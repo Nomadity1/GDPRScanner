@@ -2,7 +2,7 @@ using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
 
-namespace GDPRScanner.Application.Services;
+namespace GDPRScanner.Application.Services.PrivacyPolicy;
 
 public class PrivacyPolicyResultService(
     IScanStateStore scans, IPrivacyPolicyStore policies)

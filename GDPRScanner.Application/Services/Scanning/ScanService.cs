@@ -3,7 +3,7 @@ using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
 
-namespace GDPRScanner.Application.Services
+namespace GDPRScanner.Application.Services.Scanning
 {
     // ScanService orchestrates the scans through four main tasks:
     // 1. Receive and validate URL 

@@ -70,7 +70,7 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
     /// Analyses all currently supported privacy-policy categories.
     /// </summary>
     public IReadOnlyCollection<PrivacyPolicyAnalysisObservation> Analyze(
-        PrivacyPolicy policy)
+        GDPRScanner.Domain.Entities.PrivacyPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
 
@@ -96,7 +96,7 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
     /// Analyses one category and preserves matching text as evidence.
     /// </summary>
     private static PrivacyPolicyAnalysisObservation AnalyzeCategory(
-        PrivacyPolicy policy,
+        GDPRScanner.Domain.Entities.PrivacyPolicy policy,
         PrivacyPolicyAnalysisCategory category,
         Regex pattern)
     {

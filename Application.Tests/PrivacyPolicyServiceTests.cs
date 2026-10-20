@@ -1,6 +1,6 @@
+using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
-using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using Moq;

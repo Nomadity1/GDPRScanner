@@ -1,5 +1,5 @@
+using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Application.Services;
 using GDPRScanner.Shared.DTOs;
 using GDPRScanner.Shared.Responses;
 using Microsoft.AspNetCore.Mvc;

@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Services;
+using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Services.Analysis;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;

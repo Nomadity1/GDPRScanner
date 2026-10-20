@@ -1,6 +1,6 @@
 using GDPRScanner.Application.Models.Consent;
 
-namespace GDPRScanner.Application.Services;
+namespace GDPRScanner.Application.Services.Consent;
 
 public sealed class ConsentComparisonService
 {

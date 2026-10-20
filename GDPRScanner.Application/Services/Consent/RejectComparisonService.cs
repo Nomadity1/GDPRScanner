@@ -2,7 +2,7 @@ using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Application.Services;
+namespace GDPRScanner.Application.Services.Consent;
 
 /// <summary>
 /// Compares cookies and request identities before consent and during the Reject scenario.

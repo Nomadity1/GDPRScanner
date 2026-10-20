@@ -1,5 +1,5 @@
+using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Models.Consent;
-using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using Xunit;

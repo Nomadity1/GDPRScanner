@@ -1,7 +1,7 @@
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Services;
+namespace GDPRScanner.Application.Services.PrivacyPolicy;
 
 public sealed class PrivacyPolicyRulesEngine
 {

@@ -5,7 +5,7 @@ using GDPRScanner.Domain.Enums;
 using GDPRScanner.Shared.Enums;
 using GDPRScanner.Application.Services.Analysis;
 
-namespace GDPRScanner.Application.Services;
+namespace GDPRScanner.Application.Services.PrivacyPolicy;
 
 // Coordinates privacy-policy detection and content retrieval.
 public class PrivacyPolicyService

@@ -7,126 +7,30 @@ namespace GDPRScanner.Application.Services.Consent;
 // Network identity: full request URL + resource type
 // Differences describe the observations collected during the scenarios
 // They do not prove that a request was blocked
-public sealed class ConsentComparisonService
+public sealed class ConsentComparisonResult
 {
-    public ConsentComparisonResult Compare(
-        IReadOnlyCollection<CookieObservation> beforeCookies,
-        IReadOnlyCollection<NetworkRequestObservation> beforeRequests,
-        RejectScanResult? rejectResult,
-        AcceptScenarioResult acceptResult)
-    {
-        ArgumentNullException.ThrowIfNull(beforeCookies);
-        ArgumentNullException.ThrowIfNull(beforeRequests);
-        ArgumentNullException.ThrowIfNull(acceptResult);
+    public IReadOnlyCollection<string> CookiesAddedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var rejectedCookies = rejectResult?.Cookies
-            ?? Array.Empty<CookieObservation>();
+    public IReadOnlyCollection<string> CookiesRemovedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var acceptedCookies = acceptResult.Cookies;
-        var acceptedRequests = acceptResult.NetworkRequests;
+    public IReadOnlyCollection<string> CookiesUnchangedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        // Reject data can only be used as a completed measurement
-        var rejectCompleted =
-            rejectResult?.Status == RejectScenarioStatus.Completed;
+    public IReadOnlyCollection<string> RequestsAddedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var rejectedRequests = rejectCompleted
-            ? rejectResult!.NetworkRequests
-            : Array.Empty<NetworkRequestObservation>();
+    public IReadOnlyCollection<string> RequestsRemovedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var beforeCookieKeys = beforeCookies
-            .Select(CookieKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public int BeforeConsentCookieCount { get; init; }
 
-        var rejectedCookieKeys = rejectedCookies
-            .Select(CookieKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public int RejectedCookieCount { get; init; }
 
-        var acceptedCookieKeys = acceptedCookies
-            .Select(CookieKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public int AcceptedCookieCount { get; init; }
 
-        var beforeRequestKeys = beforeRequests
-            .Select(RequestKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public bool AcceptClicked { get; init; }
 
-        var rejectedRequestKeys = rejectedRequests
-            .Select(RequestKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var acceptedRequestKeys = acceptedRequests
-            .Select(RequestKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        return new ConsentComparisonResult
-        {
-            BeforeConsentCookieCount = beforeCookies.Count,
-            RejectedCookieCount = rejectedCookies.Count,
-            AcceptedCookieCount = acceptedCookies.Count,
-
-            AcceptClicked = acceptResult.AcceptClicked,
-            AcceptErrorMessage = acceptResult.ErrorMessage,
-
-            // Compare the final Accept cookie snapshot with Before consent
-            CookiesAddedAfterAccept = acceptedCookieKeys
-                .Except(beforeCookieKeys)
-                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-                .ToArray(),
-
-            CookiesRemovedAfterAccept = beforeCookieKeys
-                .Except(acceptedCookieKeys)
-                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-                .ToArray(),
-
-            CookiesUnchangedAfterAccept = acceptedCookieKeys
-                .Intersect(beforeCookieKeys)
-                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-                .ToArray(),
-
-            // Only compare requests with Reject when Reject completed
-            // Otherwise, do not report misleading request differences
-            RequestsAddedAfterAccept = rejectCompleted
-                ? acceptedRequestKeys
-                    .Except(rejectedRequestKeys)
-                    .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-                    .ToArray()
-                : Array.Empty<string>(),
-
-            RequestsRemovedAfterAccept = rejectCompleted
-                ? rejectedRequestKeys
-                    .Except(acceptedRequestKeys)
-                    .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-                    .ToArray()
-                : Array.Empty<string>()
-        };
-    }
-
-    private static string CookieKey(CookieObservation cookie)
-    {
-        var normalizedDomain =
-            (cookie.Domain ?? string.Empty)
-            .TrimStart('.')
-            .ToLowerInvariant();
-
-        return $"{cookie.Name}|{normalizedDomain}|{cookie.Path}";
-    }
-
-    private static string CookieKey(AcceptedCookieSnapshot cookie)
-    {
-        var normalizedDomain =
-            (cookie.Domain ?? string.Empty)
-            .TrimStart('.')
-            .ToLowerInvariant();
-
-        return $"{cookie.Name}|{normalizedDomain}|{cookie.Path}";
-    }
-
-    private static string RequestKey(NetworkRequestObservation request)
-    {
-        return $"{request.RequestUrl}|{request.ResourceType}";
-    }
-
-    private static string RequestKey(AcceptedNetworkSnapshot request)
-    {
-        return $"{request.Url}|{request.ResourceType}";
-    }
+    public string? AcceptErrorMessage { get; init; }
 }

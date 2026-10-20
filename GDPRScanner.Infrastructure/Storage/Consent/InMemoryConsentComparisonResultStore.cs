@@ -1,8 +1,8 @@
 ﻿using System.Collections.Concurrent;
-using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Models.Consent;
 
-namespace GDPRScanner.Infrastructure.Storage;
+namespace GDPRScanner.Infrastructure.Storage.Consent;
 
 // Stores comparison results temporarily in memory.
 // Results are lost when the application process restarts.

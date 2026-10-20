@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Application.Models;
+﻿using GDPRScanner.Application.Models.Consent;
 
-namespace GDPRScanner.Application.Abstractions;
+namespace GDPRScanner.Application.Abstractions.Consent;
 
 // Stores and retrieves the completed comparison for a scan
 // This is separate from the raw Accept scenario result

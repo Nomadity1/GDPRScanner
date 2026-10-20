@@ -1,12 +1,4 @@
-<<<<<<<< HEAD:GDPRScanner.Application/Abstractions/IAcceptResultStore.cs
-﻿using GDPRScanner.Application.Models;
-using GDPRScanner.Shared.Responses;
-========
 using GDPRScanner.Application.Models.Consent;
->>>>>>>> main:GDPRScanner.Application/Abstractions/Consent/IConsentComparisonStore.cs
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace GDPRScanner.Application.Abstractions.Consent
 {

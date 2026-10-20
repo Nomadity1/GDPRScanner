@@ -1,6 +1,6 @@
 ﻿
-using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Models.Consent;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GDPRScanner.Api.Controllers;

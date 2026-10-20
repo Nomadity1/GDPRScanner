@@ -1,5 +1,8 @@
-using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Application.Models;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Application.Models.PrivacyPolicy;
+using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Application.Abstractions.Scanning;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;
 
@@ -37,8 +40,8 @@ public class ControlledWebsiteScanner : IWebsiteScanner
         return new WebsiteScanResult
         {
             ScanId = scanId,
-            PrivacyPolicyObservation = new GDPRScanner.Domain.Entities.PrivacyPolicyObservation(
-                GDPRScanner.Domain.Enums.PolicyDetectionStatus.NotDetected, true)
+            PrivacyPolicyObservation = new GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicyObservation(
+                GDPRScanner.Domain.Enums.PrivacyPolicies.PolicyDetectionStatus.NotDetected, true)
             { ScanId = scanId, SourcePageUrl = url },
             SourcePageUrl = url,
             PolicyLinkCandidates =

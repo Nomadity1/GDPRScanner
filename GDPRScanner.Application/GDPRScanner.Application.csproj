@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -7,8 +7,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="Classification\**" />
+    <Compile Remove="Evidence\**" />
     <Compile Remove="PrivacyPolicy\**" />
+    <EmbeddedResource Remove="Classification\**" />
+    <EmbeddedResource Remove="Evidence\**" />
     <EmbeddedResource Remove="PrivacyPolicy\**" />
+    <None Remove="Classification\**" />
+    <None Remove="Evidence\**" />
     <None Remove="PrivacyPolicy\**" />
   </ItemGroup>
 
@@ -18,8 +24,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Classification\" />
-    <Folder Include="Evidence\" />
+    <Folder Include="Abstractions\Consent\" />
+    <Folder Include="Abstractions\PrivacyPolicy\" />
   </ItemGroup>
 
 </Project>

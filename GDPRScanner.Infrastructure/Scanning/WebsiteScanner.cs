@@ -1,6 +1,14 @@
-using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Application.Models;
-using GDPRScanner.Domain.Entities;
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Consent;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Application.Models.PrivacyPolicy;
+using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;

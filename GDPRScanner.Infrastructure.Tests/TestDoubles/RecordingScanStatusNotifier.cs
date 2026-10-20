@@ -1,5 +1,5 @@
-﻿using System.Threading.Channels;
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.Scanning;
+using System.Threading.Channels;
 using GDPRScanner.Shared.Enums;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;

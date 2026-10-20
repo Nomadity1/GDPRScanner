@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Services;
+using GDPRScanner.Application.Services.Scanning;
 using Microsoft.AspNetCore.SignalR;
 
 namespace GDPRScanner.Api.Hubs;

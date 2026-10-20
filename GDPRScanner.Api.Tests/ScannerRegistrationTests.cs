@@ -1,5 +1,13 @@
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Scanning;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,7 +35,7 @@ public class ScannerRegistrationTests
         Assert.Same(rejectStore,
             resultScope.ServiceProvider.GetRequiredService<IRejectResultStore>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<
-            GDPRScanner.Application.Services.RejectComparisonService>());
+            GDPRScanner.Application.Services.Consent.RejectComparisonService>());
         // Both contracts must resolve the same scoped detector used by WebsiteScanner.
         var consentScanner = scope.ServiceProvider.GetRequiredService<IConsentScanner>();
         Assert.IsType<ConsentScanner>(consentScanner);
@@ -35,6 +43,6 @@ public class ScannerRegistrationTests
         Assert.IsType<PrivacyPolicyFetcher>(
             scope.ServiceProvider.GetRequiredService<IPrivacyPolicyFetcher>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<
-            GDPRScanner.Application.Services.PrivacyPolicyService>());
+            GDPRScanner.Application.Services.PrivacyPolicy.PrivacyPolicyService>());
     }
 }

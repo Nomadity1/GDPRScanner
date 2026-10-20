@@ -1,5 +1,5 @@
-﻿using GDPRScanner.Application.Abstractions;
-using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Application.Abstractions.Scanning;
 using System.Threading.Channels;
 
 namespace GDPRScanner.Infrastructure.Queues

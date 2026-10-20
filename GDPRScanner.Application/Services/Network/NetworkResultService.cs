@@ -1,7 +1,7 @@
-using GDPRScanner.Application.Abstractions.Observations;
+using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Services.Observations;
+namespace GDPRScanner.Application.Services.Network;
 
 public sealed class NetworkResultService(
     INetworkObservationStore store)

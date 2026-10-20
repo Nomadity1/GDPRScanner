@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Abstractions.Observations;
+using GDPRScanner.Application.Abstractions.Cookies;
 using System.Collections.Concurrent;
 using GDPRScanner.Domain.Entities;
 

@@ -1,6 +1,6 @@
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Abstractions.Observations;
+namespace GDPRScanner.Application.Abstractions.Cookies;
 
 public interface ICookieObservationStore
 {

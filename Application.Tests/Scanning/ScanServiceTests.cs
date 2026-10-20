@@ -6,7 +6,7 @@ using GDPRScanner.Shared.Enums;
 using Moq;
 using Xunit;
 
-namespace GDPRScanner.Application.Tests;
+namespace GDPRScanner.Application.Tests.Scanning;
 
 public class ScanServiceTests
 {

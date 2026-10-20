@@ -3,7 +3,7 @@ using GDPRScanner.Application.Rules.PrivacyPolicy;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Infrastructure.Tests;
+namespace GDPRScanner.Application.Tests.PrivacyPolicy;
 
 public sealed class PrivacyPolicyRulesEngineTests
 {

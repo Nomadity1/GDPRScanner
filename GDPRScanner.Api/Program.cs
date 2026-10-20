@@ -1,10 +1,12 @@
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Network;
+using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Services.Observations;
 using GDPRScanner.Application.Services.Scanning;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Consent;
-using GDPRScanner.Application.Abstractions.Observations;
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Api.Hubs;

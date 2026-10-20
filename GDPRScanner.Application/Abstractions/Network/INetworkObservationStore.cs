@@ -1,6 +1,6 @@
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Abstractions.Observations;
+namespace GDPRScanner.Application.Abstractions.Network;
 
 public interface INetworkObservationStore
 {

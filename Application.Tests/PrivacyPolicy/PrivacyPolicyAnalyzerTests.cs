@@ -1,8 +1,9 @@
-﻿using GDPRScanner.Application.Services.Analysis;
+using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicy;
+using GDPRScanner.Application.Services.Analysis;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Application.Tests;
+namespace GDPRScanner.Application.Tests.PrivacyPolicy;
 
 public sealed class PrivacyPolicyAnalyzerTests
 {
@@ -11,7 +12,7 @@ public sealed class PrivacyPolicyAnalyzerTests
     [Fact]
     public void Analyze_FindsSwedishUpdatedDate()
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = "Integritetspolicyn senast uppdaterad 2026-10-12."
@@ -39,7 +40,7 @@ public sealed class PrivacyPolicyAnalyzerTests
     [Fact]
     public void Analyze_DoesNotTreatEnglishVersionLinkAsPolicyVersion()
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = "English version can be found below."
@@ -58,7 +59,7 @@ public sealed class PrivacyPolicyAnalyzerTests
     [Fact]
     public void Analyze_FindsSwedishDateWithVerbFormAndMonthName()
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = "Dataskyddspolicyn uppdaterades senast 1 april 2020."
@@ -76,7 +77,7 @@ public sealed class PrivacyPolicyAnalyzerTests
     [Fact]
     public void Analyze_ReturnsNotFoundWhenDateOrVersionIsMissing()
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = "Den här policyn beskriver hur personuppgifter behandlas."
@@ -97,7 +98,7 @@ public sealed class PrivacyPolicyAnalyzerTests
     [Fact]
     public void Analyze_ReturnsManualReviewWhenPolicyTextIsEmpty()
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = string.Empty
@@ -116,7 +117,7 @@ public sealed class PrivacyPolicyAnalyzerTests
     [Fact]
     public void Analyze_FindsDataSubjectRights()
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = "Du har rätt till tillgång och rättelse av dina uppgifter."
@@ -148,7 +149,7 @@ public sealed class PrivacyPolicyAnalyzerTests
         PrivacyPolicyAnalysisCategory category,
         string phrase)
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = $"Information om {phrase} finns i policyn."
@@ -165,7 +166,7 @@ public sealed class PrivacyPolicyAnalyzerTests
     [Fact]
     public void Analyze_FindsSwedishRetentionPeriod()
     {
-        var policy = new PrivacyPolicy
+        var policy = new PolicyDocument
         {
             ObservationId = Guid.NewGuid(),
             Text = "Lagringsperiod. Uppgifterna sparas i vår databas så länge som du väljer att ta del av våra nyhetsbrev."

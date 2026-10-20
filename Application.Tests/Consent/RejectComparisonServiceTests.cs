@@ -4,7 +4,7 @@ using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using Xunit;
 
-namespace GDPRScanner.Application.Tests;
+namespace GDPRScanner.Application.Tests.Consent;
 
 /// <summary>
 /// Verifies that BeforeConsent and Reject observations are compared correctly,

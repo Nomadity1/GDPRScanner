@@ -1,3 +1,4 @@
+using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicy;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
@@ -6,7 +7,7 @@ using GDPRScanner.Domain.Enums;
 using Moq;
 using GDPRScanner.Application.Services.Analysis;
 
-namespace GDPRScanner.Application.Tests;
+namespace GDPRScanner.Application.Tests.PrivacyPolicy;
 
 // Tests orchestration without opening a browser or accessing the network.
 public class PrivacyPolicyServiceTests
@@ -46,7 +47,7 @@ public class PrivacyPolicyServiceTests
     public async Task ProcessAsync_ReusesScannerObservationWithoutLocatingAgain()
     {
         var observation = Observation(PolicyDetectionStatus.Found);
-        var policy = new PrivacyPolicy { ObservationId = observation.Id, Text = "Policy text" };
+        var policy = new PolicyDocument { ObservationId = observation.Id, Text = "Policy text" };
         _fetcher.Setup(x => x.FetchAsync(observation.Id, PolicyUrl, It.IsAny<CancellationToken>()))
             .ReturnsAsync(policy);
         var service = new PrivacyPolicyService(_locator.Object, _fetcher.Object, new PrivacyPolicyAnalyzer());
@@ -70,7 +71,7 @@ public class PrivacyPolicyServiceTests
     public async Task ProcessAsync_WhenFetchingSucceeds_AttachesContentAndMarksSucceeded()
     {
         var observation = Observation(PolicyDetectionStatus.Found);
-        var policy = new PrivacyPolicy { ObservationId = observation.Id, FinalUrl = PolicyUrl, Text = "Policy text" };
+        var policy = new PolicyDocument { ObservationId = observation.Id, FinalUrl = PolicyUrl, Text = "Policy text" };
         using var cancellation = new CancellationTokenSource();
         _fetcher.Setup(x => x.FetchAsync(observation.Id, PolicyUrl, cancellation.Token))
             .ReturnsAsync(policy);
@@ -93,7 +94,7 @@ public class PrivacyPolicyServiceTests
         var observation = Observation(status);
         observation.ErrorMessage = status == PolicyDetectionStatus.CouldNotCheck ? "Page could not be checked." : null;
         var expectedError = observation.ErrorMessage;
-        _context.PolicyContent = new PrivacyPolicy { Text = "Old content" };
+        _context.PolicyContent = new PolicyDocument { Text = "Old content" };
         var service = CreateService(observation);
 
         await service.ProcessAsync(_context, SourceUrl, _candidates);
@@ -150,7 +151,7 @@ public class PrivacyPolicyServiceTests
             .Returns(() =>
             {
                 cancellation.Cancel();
-                return Task.FromCanceled<PrivacyPolicy>(cancellation.Token);
+                return Task.FromCanceled<PolicyDocument>(cancellation.Token);
             });
         var service = CreateService(observation);
 

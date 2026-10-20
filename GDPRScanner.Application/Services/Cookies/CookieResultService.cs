@@ -1,7 +1,7 @@
-using GDPRScanner.Application.Abstractions.Observations;
+using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Services.Observations;
+namespace GDPRScanner.Application.Services.Cookies;
 
 public sealed class CookieResultService(
     ICookieObservationStore store)

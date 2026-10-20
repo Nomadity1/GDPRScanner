@@ -1,5 +1,5 @@
-﻿using System.Collections.Concurrent;
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using System.Collections.Concurrent;
 using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Infrastructure.Storage;

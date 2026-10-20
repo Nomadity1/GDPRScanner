@@ -1,7 +1,7 @@
-﻿using System;
+using GDPRScanner.Application.Abstractions.Scanning;
+using System;
 using System.Collections.Generic;
 using System.Text;
-using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Infrastructure.Storage

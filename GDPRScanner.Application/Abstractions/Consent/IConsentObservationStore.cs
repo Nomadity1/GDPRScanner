@@ -1,6 +1,6 @@
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Abstractions;
+namespace GDPRScanner.Application.Abstractions.Consent;
 
 // Stores one consent-detection observation per scan for later result retrieval.
 public interface IConsentObservationStore

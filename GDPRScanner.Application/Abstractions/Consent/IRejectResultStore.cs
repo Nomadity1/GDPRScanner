@@ -1,6 +1,6 @@
 using GDPRScanner.Application.Models;
 
-namespace GDPRScanner.Application.Abstractions;
+namespace GDPRScanner.Application.Abstractions.Consent;
 
 /// <summary>
 /// Saves and retrieves the Reject scenario and comparison by scan ID.

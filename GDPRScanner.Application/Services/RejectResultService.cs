@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Models;
 
 namespace GDPRScanner.Application.Services;

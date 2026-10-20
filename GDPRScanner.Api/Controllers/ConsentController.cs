@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Shared.DTOs;
 using GDPRScanner.Shared.Responses;

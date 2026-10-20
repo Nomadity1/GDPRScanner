@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Abstractions;
+namespace GDPRScanner.Application.Abstractions.PrivacyPolicy;
 
 // Stores policy observations and optional content for each scan.
 public interface IPrivacyPolicyStore

@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 

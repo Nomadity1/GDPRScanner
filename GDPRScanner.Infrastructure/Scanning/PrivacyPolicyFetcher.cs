@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;

@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Abstractions;
+namespace GDPRScanner.Application.Abstractions.PrivacyPolicy;
 
 // <summary>
 // Analyses readable privacy-policy text and returns observations
@@ -9,5 +9,5 @@ namespace GDPRScanner.Application.Abstractions;
 public interface IPrivacyPolicyAnalyzer
 {
     IReadOnlyCollection<PrivacyPolicyAnalysisObservation> Analyze(
-        PrivacyPolicy policy);
+        GDPRScanner.Domain.Entities.PrivacyPolicy policy);
 }

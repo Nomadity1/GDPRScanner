@@ -1,7 +1,7 @@
-﻿
+
 using GDPRScanner.Application.Models;
 
-namespace GDPRScanner.Application.Abstractions
+namespace GDPRScanner.Application.Abstractions.Scanning
 {
     public interface IScanQueue
     {

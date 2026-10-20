@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Abstractions
+namespace GDPRScanner.Application.Abstractions.Scanning
 {
     public interface IScanStateStore
     {

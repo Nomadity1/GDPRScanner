@@ -1,9 +1,9 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace GDPRScanner.Application.Abstractions
+namespace GDPRScanner.Application.Abstractions.Analysis
 {
     // Interface for analysis rules that evaluate scan analysis context and return findings
     public interface IAnalysisRule

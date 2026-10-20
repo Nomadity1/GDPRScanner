@@ -1,9 +1,9 @@
-﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace GDPRScanner.Application.Abstractions
+namespace GDPRScanner.Application.Abstractions.Consent
 {
 
     // Abstraction for storing and retrieving the results of consent comparison scenarios

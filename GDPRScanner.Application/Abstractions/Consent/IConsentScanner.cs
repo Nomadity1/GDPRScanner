@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models;
 
-namespace GDPRScanner.Application.Abstractions;
+namespace GDPRScanner.Application.Abstractions.Consent;
 
 // Defines how the application requests consent detection.
 public interface IConsentScanner

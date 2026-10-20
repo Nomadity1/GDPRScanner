@@ -1,6 +1,10 @@
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Abstractions.Observations;
+using GDPRScanner.Application.Abstractions.Analysis;
+using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Api.Hubs;
 using GDPRScanner.Api.Notifications;
-using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Rules;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Infrastructure.Queues;
@@ -94,13 +98,11 @@ builder.Services.AddScoped<
 // In-memory storage for Accept scenario results
 builder.Services.AddSingleton<
     IConsentComparisonStore,
-    InMemoryConsentComparisonStore>();// --------------------------------------------------------------
-// GENERIC FINDING MEMORY STORAGE
+    InMemoryConsentComparisonStore>();
 // Retrieve saved Reject status, observations and comparison without repeating the click.
 builder.Services.AddScoped<RejectResultService>();
-builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------
-// TBD  
+// GENERIC FINDING MEMORY STORAGE
 // --------------------------------------------------------------
 // Register the in-memory finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();

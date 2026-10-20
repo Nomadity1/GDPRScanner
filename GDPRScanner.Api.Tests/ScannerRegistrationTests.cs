@@ -1,4 +1,6 @@
-using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Infrastructure.Scanning;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;

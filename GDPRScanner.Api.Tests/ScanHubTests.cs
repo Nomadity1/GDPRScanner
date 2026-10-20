@@ -1,7 +1,7 @@
+using GDPRScanner.Application.Abstractions.Scanning;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
-using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
 using Microsoft.AspNetCore.Mvc.Testing;

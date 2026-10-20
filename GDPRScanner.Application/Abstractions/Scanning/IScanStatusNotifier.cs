@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Shared.Enums;
+using GDPRScanner.Shared.Enums;
 
-namespace GDPRScanner.Application.Abstractions;
+namespace GDPRScanner.Application.Abstractions.Scanning;
 
 public interface IScanStatusNotifier
 {

@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Domain.Entities;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;

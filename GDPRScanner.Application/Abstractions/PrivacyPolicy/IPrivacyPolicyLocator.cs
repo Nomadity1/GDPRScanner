@@ -1,7 +1,7 @@
-﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Abstractions
+namespace GDPRScanner.Application.Abstractions.PrivacyPolicy
 {
     public interface IPrivacyPolicyLocator
     {

@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Domain.Entities;
 using GDPRScanner.Shared.Enums;
-using GDPRScanner.Application.Abstractions;
 using GDPRScanner.Application.Models;
 
 namespace GDPRScanner.Application.Services

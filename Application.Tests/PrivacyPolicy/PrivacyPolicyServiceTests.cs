@@ -6,7 +6,7 @@ using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using Moq;
-using GDPRScanner.Application.Services.Analysis;
+using GDPRScanner.Application.Analysis;
 
 namespace GDPRScanner.Application.Tests.PrivacyPolicy;
 

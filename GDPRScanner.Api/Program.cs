@@ -26,7 +26,7 @@ using GDPRScanner.Application.Rules.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Workers;
 using System.Text.Json.Serialization;
-using GDPRScanner.Application.Services.Analysis;
+using GDPRScanner.Application.Analysis;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -19,7 +19,7 @@ using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
-using GDPRScanner.Application.Services.Analysis;
+using GDPRScanner.Application.Analysis;
 
 namespace GDPRScanner.Infrastructure.Tests.Scanning;
 

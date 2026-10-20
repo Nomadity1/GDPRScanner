@@ -4,7 +4,7 @@ using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Services.Analysis;
+using GDPRScanner.Application.Analysis;
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;

@@ -22,7 +22,7 @@ using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
-using GDPRScanner.Application.Services.Analysis;
+using GDPRScanner.Application.Analysis;
 
 namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 

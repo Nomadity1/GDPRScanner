@@ -17,7 +17,7 @@ using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Application.Services.Analysis;
+using GDPRScanner.Application.Analysis;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
 using GDPRScanner.Infrastructure.Workers;

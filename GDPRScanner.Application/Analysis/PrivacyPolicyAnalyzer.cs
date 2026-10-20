@@ -3,7 +3,7 @@ using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using System.Text.RegularExpressions;
 
-namespace GDPRScanner.Application.Services.Analysis;
+namespace GDPRScanner.Application.Analysis;
 
 /// <summary>
 /// Analyses readable privacy-policy text for supported information categories.

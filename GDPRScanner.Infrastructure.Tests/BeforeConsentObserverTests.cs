@@ -1,4 +1,4 @@
-using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Infrastructure.Scanning;
 using Microsoft.Playwright;
 using Xunit;

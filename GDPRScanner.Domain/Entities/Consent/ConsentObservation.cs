@@ -1,4 +1,4 @@
-using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Enums.Consent;
 
 namespace GDPRScanner.Domain.Entities.Consent;
 

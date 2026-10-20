@@ -1,6 +1,6 @@
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Infrastructure.Storage;
-using GDPRScanner.Domain.Enums;
 using Xunit;
 
 namespace GDPRScanner.Infrastructure.Tests;

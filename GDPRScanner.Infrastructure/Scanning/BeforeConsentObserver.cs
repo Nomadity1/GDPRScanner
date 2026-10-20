@@ -1,6 +1,6 @@
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
-using GDPRScanner.Domain.Enums;
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning;

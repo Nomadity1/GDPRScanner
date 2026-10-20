@@ -1,7 +1,7 @@
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
-using GDPRScanner.Domain.Enums;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;
 

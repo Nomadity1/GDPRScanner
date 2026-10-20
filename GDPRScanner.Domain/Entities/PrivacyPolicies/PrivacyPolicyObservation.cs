@@ -1,4 +1,4 @@
-using GDPRScanner.Domain.Enums;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
 
 namespace GDPRScanner.Domain.Entities.PrivacyPolicies
 {

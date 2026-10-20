@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Domain.Enums;
+namespace GDPRScanner.Domain.Enums.Consent;
 
 // Describes the outcome of attempting the Reject scenario.
 public enum RejectScenarioStatus

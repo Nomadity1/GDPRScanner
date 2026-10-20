@@ -1,3 +1,4 @@
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Shared.DTOs;

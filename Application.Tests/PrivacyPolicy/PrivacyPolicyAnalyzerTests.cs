@@ -1,7 +1,7 @@
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 using GDPRScanner.Application.Services.Analysis;
-using GDPRScanner.Domain.Enums;
 
 namespace GDPRScanner.Application.Tests.PrivacyPolicy;
 

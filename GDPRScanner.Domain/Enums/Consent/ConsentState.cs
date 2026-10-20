@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Domain.Enums;
+namespace GDPRScanner.Domain.Enums.Consent;
 
 public enum ConsentState
 {

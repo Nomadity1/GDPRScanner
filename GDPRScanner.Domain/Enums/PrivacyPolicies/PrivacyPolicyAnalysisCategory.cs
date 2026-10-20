@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Domain.Enums;
+namespace GDPRScanner.Domain.Enums.PrivacyPolicies;
 
 /// <summary>
 /// Categories that can be identified in a privacy policy.

@@ -1,5 +1,5 @@
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Consent;
-using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Storage;
 
 namespace GDPRScanner.Infrastructure.Tests;

@@ -1,8 +1,8 @@
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
-using GDPRScanner.Domain.Enums;
 using GDPRScanner.Shared.Enums;
 using GDPRScanner.Domain.Entities.Findings;
 

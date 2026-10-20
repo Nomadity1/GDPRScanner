@@ -1,3 +1,5 @@
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
+using GDPRScanner.Domain.Enums.Findings;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
@@ -6,7 +8,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GDPRScanner.Domain.Entities.Findings;
-using GDPRScanner.Domain.Enums;
 using GDPRScanner.Shared.Enums;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;

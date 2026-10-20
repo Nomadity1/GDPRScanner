@@ -1,7 +1,7 @@
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using System.Text.RegularExpressions;
-using GDPRScanner.Domain.Enums;
 
 namespace GDPRScanner.Application.Services.Analysis;
 

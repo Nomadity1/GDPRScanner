@@ -1,6 +1,6 @@
+using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
-using GDPRScanner.Infrastructure.Scanning;
 using Moq;
 
 namespace GDPRScanner.Infrastructure.Tests.Scanning;

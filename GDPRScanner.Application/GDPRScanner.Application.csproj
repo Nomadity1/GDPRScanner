@@ -7,8 +7,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="Classification\**" />
+    <Compile Remove="Evidence\**" />
     <Compile Remove="PrivacyPolicy\**" />
+    <EmbeddedResource Remove="Classification\**" />
+    <EmbeddedResource Remove="Evidence\**" />
     <EmbeddedResource Remove="PrivacyPolicy\**" />
+    <None Remove="Classification\**" />
+    <None Remove="Evidence\**" />
     <None Remove="PrivacyPolicy\**" />
   </ItemGroup>
 
@@ -20,8 +26,6 @@
   <ItemGroup>
     <Folder Include="Abstractions\Consent\" />
     <Folder Include="Abstractions\PrivacyPolicy\" />
-    <Folder Include="Classification\" />
-    <Folder Include="Evidence\" />
   </ItemGroup>
 
 </Project>

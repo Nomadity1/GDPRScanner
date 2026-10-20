@@ -1,10 +1,11 @@
+using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Models.Consent;
 using Microsoft.Playwright;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
 // Runs Reject on the existing page.
 // The caller owns the page and is responsible for closing it.

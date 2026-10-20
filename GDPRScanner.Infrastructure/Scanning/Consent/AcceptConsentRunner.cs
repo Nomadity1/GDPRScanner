@@ -3,7 +3,7 @@ using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
 public sealed class AcceptConsentRunner : IAcceptConsentRunner
 {

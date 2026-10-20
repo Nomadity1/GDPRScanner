@@ -2,7 +2,7 @@ using GDPRScanner.Application.Abstractions.Analysis;
 using System.Collections.Concurrent;
 using GDPRScanner.Domain.Entities.Findings;
 
-namespace GDPRScanner.Infrastructure.Storage;
+namespace GDPRScanner.Infrastructure.Storage.Findings;
 
 public sealed class InMemoryFindingStore : IFindingStore
 {

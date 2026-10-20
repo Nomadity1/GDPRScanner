@@ -1,3 +1,6 @@
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;

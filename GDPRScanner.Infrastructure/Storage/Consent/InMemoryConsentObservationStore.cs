@@ -2,7 +2,7 @@ using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Application.Abstractions.Consent;
 using System.Collections.Concurrent;
 
-namespace GDPRScanner.Infrastructure.Storage;
+namespace GDPRScanner.Infrastructure.Storage.Consent;
 
 // Shared by worker and result requests. Data lasts only while the process is running.
 public sealed class InMemoryConsentObservationStore : IConsentObservationStore

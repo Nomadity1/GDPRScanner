@@ -1,14 +1,15 @@
+using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 
 /// <summary>
 /// Retrieves visible HTML or extracts text from a text-based policy PDF.
 /// Follows one explicit policy-PDF link from a landing page and validates every redirect.
-/// Returns the same PrivacyPolicy model so the analyzer does not need format-specific logic.
+/// Returns the same PolicyDocument model so the analyzer does not need format-specific logic.
 /// Image-only PDFs require OCR and are reported as unreadable rather than analyzed as empty text.
 /// </summary>
 public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
@@ -33,7 +34,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         _timeoutMs = timeoutMs;
     }
 
-    public async Task<PrivacyPolicy> FetchAsync(
+    public async Task<PolicyDocument> FetchAsync(
         Guid observationId,
         string policyUrl,
         CancellationToken cancellationToken = default)
@@ -95,7 +96,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         }
     }
 
-    private async Task<PrivacyPolicy> ReadPolicyAsync(
+    private async Task<PolicyDocument> ReadPolicyAsync(
         IBrowserContext context,
         Guid observationId,
         string policyUrl,
@@ -186,7 +187,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         cancellationToken.ThrowIfCancellationRequested();
 
         // Return the retrieved policy metadata and visible content.
-        return new PrivacyPolicy
+        return new PolicyDocument
         {
             ObservationId = observationId,
             FinalUrl = finalUrl,

@@ -1,7 +1,7 @@
 using GDPRScanner.Application.Models.Consent;
 using Microsoft.Playwright;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Abstractions.Consent;
 
 // Browser-specific contract kept in Infrastructure so Application does not depend on Playwright.
 public interface IConsentPageScanner

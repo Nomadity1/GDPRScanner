@@ -1,8 +1,11 @@
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Consent;
-using GDPRScanner.Infrastructure.Scanning;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;
 using Moq;

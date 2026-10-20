@@ -3,7 +3,7 @@ using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Abstractions.Consent;
 using System.Collections.Concurrent;
 
-namespace GDPRScanner.Infrastructure.Storage;
+namespace GDPRScanner.Infrastructure.Storage.Consent;
 
 /// <summary>
 /// Shares Reject results between the worker and later result requests in the same process.

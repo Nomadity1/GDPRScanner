@@ -1,4 +1,4 @@
-using GDPRScanner.Infrastructure.Scanning;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using Xunit;
 
 namespace GDPRScanner.Infrastructure.Tests;

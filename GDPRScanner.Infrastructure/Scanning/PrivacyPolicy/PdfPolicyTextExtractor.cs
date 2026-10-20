@@ -1,9 +1,10 @@
+using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using System.Text;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 
 /// <summary>
 /// Extracts readable text and metadata from a bounded text-based PDF without executing document content.
@@ -12,7 +13,7 @@ namespace GDPRScanner.Infrastructure.Scanning;
 /// </summary>
 internal static class PdfPolicyTextExtractor
 {
-    internal static PrivacyPolicy Extract(
+    internal static PolicyDocument Extract(
         byte[] bytes, Guid observationId, string finalUrl, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -36,7 +37,7 @@ internal static class PdfPolicyTextExtractor
                 throw new HttpRequestException("The policy PDF contains no readable text. Image-only PDFs require OCR.");
 
             cancellationToken.ThrowIfCancellationRequested();
-            return new PrivacyPolicy
+            return new PolicyDocument
             {
                 ObservationId = observationId,
                 FinalUrl = finalUrl,

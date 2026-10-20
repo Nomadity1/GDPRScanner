@@ -5,7 +5,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Text;
 
-namespace GDPRScanner.Infrastructure.Storage
+namespace GDPRScanner.Infrastructure.Storage.Consent
 {
     // Component to store and retrieve the results of consent comparison scenarios in memory
     public sealed class InMemoryConsentComparisonStore

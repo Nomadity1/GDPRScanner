@@ -2,7 +2,7 @@ using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using System.Collections.Concurrent;
 
-namespace GDPRScanner.Infrastructure.Storage;
+namespace GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 
 // Stores retrieved policy content in memory until the application stops.
 public class InMemoryPrivacyPolicyStore : IPrivacyPolicyStore

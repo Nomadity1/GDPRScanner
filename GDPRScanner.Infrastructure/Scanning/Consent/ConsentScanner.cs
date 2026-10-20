@@ -1,3 +1,4 @@
+using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Application.Models.Consent;
@@ -8,7 +9,7 @@ using Microsoft.Playwright;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
 public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
 {

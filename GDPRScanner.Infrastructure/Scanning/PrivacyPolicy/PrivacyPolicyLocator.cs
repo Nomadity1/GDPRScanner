@@ -1,9 +1,10 @@
+using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 
 // Class deciding whether the webpage content is of relevance
 public class PrivacyPolicyLocator : IPrivacyPolicyLocator

@@ -3,7 +3,7 @@ using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using Microsoft.Playwright;
 
-namespace GDPRScanner.Infrastructure.Scanning;
+namespace GDPRScanner.Infrastructure.Scanning.Consent;
 public sealed class BeforeConsentObserver
 {
     private readonly List<NetworkRequestObservation>

@@ -1,18 +1,18 @@
-using GDPRScanner.Domain.Entities.Network;
-using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Application.Abstractions.Cookies;
 using System.Collections.Concurrent;
 
-namespace GDPRScanner.Infrastructure.Storage;
+namespace GDPRScanner.Infrastructure.Storage.Cookies;
 
-public sealed class InMemoryNetworkObservationStore
-    : INetworkObservationStore
+public sealed class InMemoryCookieObservationStore
+    : ICookieObservationStore
 {
-    private readonly ConcurrentDictionary<Guid, NetworkRequestObservation[]>
+    private readonly ConcurrentDictionary<Guid, CookieObservation[]>
         _observations = new();
 
     public Task SaveAsync(
         Guid scanId,
-        IReadOnlyCollection<NetworkRequestObservation> observations,
+        IReadOnlyCollection<CookieObservation> observations,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -23,16 +23,16 @@ public sealed class InMemoryNetworkObservationStore
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyCollection<NetworkRequestObservation>> GetAsync(
+    public Task<IReadOnlyCollection<CookieObservation>> GetAsync(
         Guid scanId,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        IReadOnlyCollection<NetworkRequestObservation> result =
+        IReadOnlyCollection<CookieObservation> result =
             _observations.TryGetValue(scanId, out var observations)
                 ? observations
-                : Array.Empty<NetworkRequestObservation>();
+                : Array.Empty<CookieObservation>();
 
         return Task.FromResult(result);
     }

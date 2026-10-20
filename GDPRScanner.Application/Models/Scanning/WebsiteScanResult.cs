@@ -1,7 +1,8 @@
-﻿using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models.Consent;
+using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Models;
+namespace GDPRScanner.Application.Models.Scanning;
 
 // Represents the data returned by a website scan.
 // The result currently contains privacy-policy link candidates.

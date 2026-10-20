@@ -1,7 +1,7 @@
-﻿
+
 using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Application.Models
+namespace GDPRScanner.Application.Models.Consent
 {
     // Class component that collects the results of a consent acceptance scenario 
     // The component reuses the snapshots of cookies and network requests to record the state of the webpage after consent acceptance

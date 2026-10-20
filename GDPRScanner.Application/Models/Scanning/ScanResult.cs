@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Shared.Enums;
+using GDPRScanner.Shared.Enums;
 
-namespace GDPRScanner.Application.Models
+namespace GDPRScanner.Application.Models.Scanning
 {
     // Represents the result of a website scan
     public class ScanResult

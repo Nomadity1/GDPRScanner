@@ -1,5 +1,6 @@
+using GDPRScanner.Application.Models.PrivacyPolicy;
+using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Application.Models;
 
 namespace GDPRScanner.Infrastructure.Tests.TestDoubles;
 

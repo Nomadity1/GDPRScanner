@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models.Consent;
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning;

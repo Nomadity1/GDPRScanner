@@ -1,5 +1,5 @@
+using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Abstractions.Consent;
-using GDPRScanner.Application.Models;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

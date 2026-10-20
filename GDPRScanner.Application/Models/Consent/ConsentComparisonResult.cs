@@ -1,4 +1,4 @@
-﻿namespace GDPRScanner.Application.Models;
+namespace GDPRScanner.Application.Models.Consent;
 
 public sealed class ConsentComparisonResult
 {

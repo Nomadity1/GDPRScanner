@@ -1,6 +1,7 @@
+using GDPRScanner.Application.Models.PrivacyPolicy;
+using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Extensions.Logging.Abstractions;

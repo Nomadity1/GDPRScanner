@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace GDPRScanner.Application.Models
+namespace GDPRScanner.Application.Models.PrivacyPolicy
 {
     // Class of a model to represent a candidate link for a privacy policy
     // Class can later be moved to it own file 

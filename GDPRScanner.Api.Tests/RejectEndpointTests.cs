@@ -1,9 +1,9 @@
+using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using GDPRScanner.Application.Models;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;

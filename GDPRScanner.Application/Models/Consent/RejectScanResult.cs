@@ -1,7 +1,7 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Application.Models;
+namespace GDPRScanner.Application.Models.Consent;
 
 // Contains the outcome of the Reject attempt and its observations.
 public sealed class RejectScanResult

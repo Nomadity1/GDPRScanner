@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Storage;

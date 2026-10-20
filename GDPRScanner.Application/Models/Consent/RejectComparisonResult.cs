@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Models;
+namespace GDPRScanner.Application.Models.Consent;
 
 // Compares a completed Reject measurement with BeforeConsent.
 public sealed class RejectComparisonResult

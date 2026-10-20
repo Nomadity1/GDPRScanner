@@ -1,6 +1,6 @@
-﻿using GDPRScanner.Domain.Entities;
+using GDPRScanner.Domain.Entities;
 
-namespace GDPRScanner.Application.Models;
+namespace GDPRScanner.Application.Models.Consent;
 
 //This is a package that contains the result of a consent scan.
 //It is used to store the observation made during the scan, as well as the selectors for the accept and reject controls on the page.

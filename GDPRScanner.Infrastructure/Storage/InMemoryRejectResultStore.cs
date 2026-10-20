@@ -1,6 +1,6 @@
+using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Abstractions.Consent;
 using System.Collections.Concurrent;
-using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Enums;
 
 namespace GDPRScanner.Infrastructure.Storage;

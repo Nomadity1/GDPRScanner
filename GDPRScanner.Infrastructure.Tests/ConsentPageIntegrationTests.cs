@@ -1,4 +1,3 @@
-using GDPRScanner.Application.Models;
 using GDPRScanner.Domain.Enums;
 using GDPRScanner.Infrastructure.Scanning;
 using Microsoft.Extensions.Logging.Abstractions;

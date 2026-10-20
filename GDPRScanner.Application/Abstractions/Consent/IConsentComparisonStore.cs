@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Models;
+using GDPRScanner.Application.Models.Consent;
 using System;
 using System.Collections.Generic;
 using System.Text;

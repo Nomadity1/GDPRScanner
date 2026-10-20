@@ -1,4 +1,4 @@
-namespace GDPRScanner.Application.Models;
+namespace GDPRScanner.Application.Models.Consent;
 
 /// <summary>
 /// Keeps one scan's Reject outcome, captured observations and optional comparison together.

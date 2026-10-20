@@ -9,7 +9,7 @@ using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers;
+namespace GDPRScanner.Api.Controllers.Consent;
 
 /// <summary>
 /// Returns stored Reject evidence and BeforeConsent comparisons for a known scan.

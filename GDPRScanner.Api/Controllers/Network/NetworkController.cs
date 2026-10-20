@@ -5,7 +5,7 @@ using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers;
+namespace GDPRScanner.Api.Controllers.Network;
 
 [ApiController]
 [Route("api/scans/{scanId:guid}/network")]

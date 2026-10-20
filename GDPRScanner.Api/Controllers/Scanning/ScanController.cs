@@ -3,7 +3,7 @@ using GDPRScanner.Application.Services.Scanning;
 using GDPRScanner.Shared.Requests;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers;
+namespace GDPRScanner.Api.Controllers.Scanning;
 
 [ApiController]
 [Route("api/scans")]

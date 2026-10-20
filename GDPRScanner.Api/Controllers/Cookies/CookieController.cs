@@ -5,7 +5,7 @@ using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers;
+namespace GDPRScanner.Api.Controllers.Cookies;
 
 [ApiController]
 [Route("api/scans/{scanId:guid}/cookies")]

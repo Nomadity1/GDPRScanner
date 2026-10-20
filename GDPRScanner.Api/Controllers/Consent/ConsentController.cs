@@ -4,7 +4,7 @@ using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers;
+namespace GDPRScanner.Api.Controllers.Consent;
 
 [ApiController]
 [Route("api/scans")]

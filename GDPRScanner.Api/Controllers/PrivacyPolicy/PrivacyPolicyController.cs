@@ -5,7 +5,7 @@ using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers;
+namespace GDPRScanner.Api.Controllers.PrivacyPolicy;
 
 [ApiController]
 [Route("api/scans")]

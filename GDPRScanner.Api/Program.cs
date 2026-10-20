@@ -5,7 +5,7 @@ using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Api.Hubs;
 using GDPRScanner.Api.Notifications;
-using GDPRScanner.Application.Rules;
+using GDPRScanner.Application.Rules.PrivacyPolicy;
 using GDPRScanner.Application.Services;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Scanning;

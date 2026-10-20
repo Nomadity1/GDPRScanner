@@ -2,7 +2,7 @@ using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Domain.Entities;
 using GDPRScanner.Domain.Enums;
 
-namespace GDPRScanner.Application.Rules;
+namespace GDPRScanner.Application.Rules.PrivacyPolicy;
 
 // Rule to checks if a privacy policy link was found during the scan.
 // Link found => Observation: a potential privacy policy link was detected

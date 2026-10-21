@@ -66,3 +66,30 @@ test("shows the scenario's error explanation", () => {
   render(<RejectResult reject={{ status: "InteractionFailed", errorMessage: "The Reject control is disabled." }} />);
   expect(screen.getByRole("alert")).toHaveTextContent("The Reject control is disabled.");
 });
+
+
+test.each([
+  ["DirectControl", "Direct Reject control"],
+  ["SettingsFlow", "Cookie settings"],
+])("shows how the rejection was performed: %s", (rejectionMethod, label) => {
+  render(<RejectResult reject={{ status: "Completed", rejectionMethod, comparison: emptyComparison }} />);
+  expect(screen.getByText(`Rejection method: ${label}`)).toBeInTheDocument();
+  if (rejectionMethod === "SettingsFlow") {
+    expect(screen.getByText(/Optional categories were verified as disabled/)).toBeInTheDocument();
+  }
+});
+
+test("explains unsupported settings without displaying a comparison", () => {
+  render(<RejectResult reject={{ status: "SettingsUnsupported", rejectionMethod: "None",
+    errorMessage: "The Cookiebot categories are incomplete. No selection was saved.", comparison: emptyComparison }} />);
+  expect(screen.getByText("Settings flow unsupported")).toBeInTheDocument();
+  expect(screen.getByText("The Cookiebot categories are incomplete. No selection was saved.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Reject comparison" })).not.toBeInTheDocument();
+});
+
+test("preserves the rejection method when measurement fails", () => {
+  render(<RejectResult reject={{ status: "ObservationFailed", rejectionMethod: "SettingsFlow" }} />);
+  expect(screen.getByText("Rejection method: Cookie settings")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Reject comparison" })).not.toBeInTheDocument();
+});

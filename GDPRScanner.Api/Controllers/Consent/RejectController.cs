@@ -43,6 +43,7 @@ public sealed class RejectController(RejectResultService results, IScanStateStor
             Reject = result is null ? null : new RejectScenarioDto
             {
                 Status = result.Scenario.Status.ToString(),
+                RejectionMethod = result.Scenario.RejectionMethod.ToString(),
                 ErrorMessage = result.Scenario.ErrorMessage,
                 Cookies = result.Scenario.Cookies.Select(MapCookie).ToArray(),
                 NetworkRequests = result.Scenario.NetworkRequests.Select(MapRequest).ToArray(),

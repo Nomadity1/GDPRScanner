@@ -168,7 +168,7 @@ public class ConsentPageIntegrationTests
         // Missing Reject is a scenario outcome, not an exception.
         Assert.NotNull(result.RejectResult);
         Assert.Equal(
-            RejectScenarioStatus.ControlMissing,
+            RejectScenarioStatus.SettingsUnsupported,
             result.RejectResult.Status);
 
         Assert.Empty(result.RejectResult.Cookies);

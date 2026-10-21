@@ -14,7 +14,7 @@ public class InMemoryRejectResultStoreTests
     private static RejectAnalysisResult Result(Guid id, RejectScenarioStatus status) => new()
     {
         ScanId = id,
-        Scenario = new RejectScanResult { Status = status, ErrorMessage = status.ToString() },
+        Scenario = new RejectScanResult { Status = status, RejectionMethod = RejectionMethod.SettingsFlow, ErrorMessage = status.ToString() },
         Comparison = status == RejectScenarioStatus.Completed ? new RejectComparisonResult() : null
     };
 
@@ -37,6 +37,7 @@ public class InMemoryRejectResultStoreTests
         Assert.NotNull(saved);
         Assert.Equal(original.ScanId, saved.ScanId);
         Assert.Equal(status, saved.Scenario.Status);
+        Assert.Equal(RejectionMethod.SettingsFlow, saved.Scenario.RejectionMethod);
         Assert.Equal(original.Scenario.ErrorMessage, saved.Scenario.ErrorMessage);
         Assert.Equal(status == RejectScenarioStatus.Completed, saved.Comparison is not null);
     }

@@ -73,12 +73,15 @@ public class RejectPageScannerTests
     [InlineData(false, "#reject")]
     [InlineData(true, null)]
     [InlineData(true, "   ")]
-    public async Task ScanAsync_MissingReject_ReturnsControlMissing(
+    public async Task ScanAsync_MissingDirectReject_ProbesSupportedSettings(
         bool controlDetected,
         string? selector)
     {
-        // A strict mock fails if the scanner interacts with the page.
+        // A missing direct control allows only a probe for the supported settings dialog.
         var page = new Mock<IPage>(MockBehavior.Strict);
+        var banner = new Mock<ILocator>(MockBehavior.Strict);
+        banner.Setup(x => x.CountAsync()).ReturnsAsync(0);
+        page.Setup(x => x.Locator("#CybotCookiebotDialog", It.IsAny<PageLocatorOptions>())).Returns(banner.Object);
 
         var consentResult = new ConsentScanResult
         {
@@ -97,13 +100,15 @@ public class RejectPageScannerTests
             consentResult);
 
         Assert.Equal(
-            RejectScenarioStatus.ControlMissing,
+            RejectScenarioStatus.SettingsUnsupported,
             result.Status);
 
         Assert.Empty(result.Cookies);
         Assert.Empty(result.NetworkRequests);
         Assert.False(string.IsNullOrWhiteSpace(result.ErrorMessage));
 
+        banner.Verify(x => x.CountAsync(), Times.Once);
+        page.Verify(x => x.Locator("#CybotCookiebotDialog", It.IsAny<PageLocatorOptions>()), Times.Once);
         page.VerifyNoOtherCalls();
     }
 
@@ -412,6 +417,7 @@ public class RejectPageScannerTests
         Assert.Equal(
             RejectScenarioStatus.ObservationFailed,
             result.Status);
+        Assert.Equal(RejectionMethod.DirectControl, result.RejectionMethod);
 
         Assert.Empty(result.Cookies);
         Assert.Empty(result.NetworkRequests);

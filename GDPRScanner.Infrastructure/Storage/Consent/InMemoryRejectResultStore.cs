@@ -31,6 +31,7 @@ public sealed class InMemoryRejectResultStore : IRejectResultStore
             Scenario = new RejectScanResult
             {
                 Status = result.Scenario.Status,
+                RejectionMethod = result.Scenario.RejectionMethod,
                 ErrorMessage = result.Scenario.ErrorMessage,
                 Cookies = result.Scenario.Cookies.ToList().AsReadOnly(),
                 NetworkRequests = result.Scenario.NetworkRequests.ToList().AsReadOnly()

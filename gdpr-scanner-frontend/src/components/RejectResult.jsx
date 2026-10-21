@@ -8,12 +8,14 @@ export default function RejectResult({ reject }) {
   const labels = {
     NotAttempted: "Not attempted",
     ControlMissing: "Direct Reject unavailable",
+    SettingsUnsupported: "Settings flow unsupported",
     InteractionFailed: "Interaction failed",
     ObservationFailed: "Observation failed",
     Completed: "Measurement completed",
   };
   const messages = {
     NotAttempted: "The Reject scenario was not attempted.",
+    SettingsUnsupported: "No direct Reject control was found, and the cookie settings flow is not supported.",
     ControlMissing: "No usable direct Reject control was identified. Rejecting through cookie settings may require additional steps.",
     InteractionFailed: "The Reject control could not be interacted with.",
     ObservationFailed: "The observations after Reject could not be collected.",
@@ -34,9 +36,15 @@ export default function RejectResult({ reject }) {
           {(reject.status === "ControlMissing" ? messages.ControlMissing : reject.errorMessage?.trim()) || messages[reject.status] || "The Reject result has an unrecognized status."}
         </p>
       )}
+      {reject?.status === "SettingsUnsupported" && <p className="reject-note">Supported settings flows currently cover Cookiebot dialogs with identifiable optional categories.</p>}
+      {reject?.rejectionMethod && reject.rejectionMethod !== "None" && (
+        <p>Rejection method: {{ DirectControl: "Direct Reject control", SettingsFlow: "Cookie settings" }[reject.rejectionMethod] ?? "Unknown method"}</p>
+      )}
       {completed && (
         <>
-          <p>Reject was clicked and the observation window completed.</p>
+          <p>{reject.rejectionMethod === "SettingsFlow"
+            ? "Optional categories were verified as disabled, the selection was saved and the observation window completed."
+            : "Reject was clicked and the observation window completed."}</p>
           <dl className="reject-totals">
             <div><dt>Cookies after Reject</dt><dd>{reject.cookies?.length ?? 0}</dd></div>
             <div><dt>Requests during Reject</dt><dd>{reject.networkRequests?.length ?? 0}</dd></div>

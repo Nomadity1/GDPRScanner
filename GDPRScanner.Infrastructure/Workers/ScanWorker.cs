@@ -123,13 +123,32 @@ public class ScanWorker : BackgroundService
                     var rejectStore = scope.ServiceProvider.GetRequiredService<IRejectResultStore>();
                     var rejectComparison = scope.ServiceProvider.GetRequiredService<RejectComparisonService>();
 
+                    // Accept scenario
+                    var acceptRunner = scope.ServiceProvider
+                        .GetRequiredService<IAcceptConsentRunner>();
+
+                    var acceptResultStore = scope.ServiceProvider
+                        .GetRequiredService<IAcceptResultStore>();
+
                     // Finish this scan before taking another job.
                     var scanResult = await scanner.ScanAsync(
                         job.ScanId,
                         job.Url,
                         timeoutCts.Token);
 
-                    var targetUri = new Uri(job.Url);
+                    // Run accept scenario
+                    var acceptResult = await acceptRunner.RunAsync(
+                        job.ScanId,
+                        job.Url,
+                        timeoutCts.Token);
+
+                    // Save results from accept scenario
+                    await acceptResultStore.SaveAsync(
+                        job.ScanId,
+                        acceptResult,
+                        timeoutCts.Token);
+
+                    var targetUri = new Uri(job.Url); 
 
                     var context = new ScanAnalysisContext
                     {

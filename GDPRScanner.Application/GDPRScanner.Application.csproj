@@ -24,7 +24,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Abstractions\Consent\" />
     <Folder Include="Abstractions\PrivacyPolicy\" />
   </ItemGroup>
 

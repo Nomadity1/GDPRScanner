@@ -1,82 +1,36 @@
-using GDPRScanner.Application.Models.Consent;
+using GDPRScanner.Application.Models;
 
 namespace GDPRScanner.Application.Services.Consent;
 
-public sealed class ConsentComparisonService
+// Compares Before consent, Reject and Accept observations
+// Cookie identity: name + normalized domain + path
+// Network identity: full request URL + resource type
+// Differences describe the observations collected during the scenarios
+// They do not prove that a request was blocked
+public sealed class ConsentComparisonResult
 {
-    public ConsentComparisonResult Compare(
-        IReadOnlyCollection<AcceptedCookieSnapshot> beforeConsent,
-        IReadOnlyCollection<AcceptedCookieSnapshot> rejected,
-        IReadOnlyCollection<AcceptedCookieSnapshot> accepted,
-        IReadOnlyCollection<AcceptedNetworkSnapshot> beforeRequests,
-        IReadOnlyCollection<AcceptedNetworkSnapshot> rejectedRequests,
-        IReadOnlyCollection<AcceptedNetworkSnapshot> acceptedRequests,
-        bool acceptClicked,
-        string? acceptErrorMessage = null)
-    {
-        var beforeCookieKeys = beforeConsent
-            .Select(CookieKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyCollection<string> CookiesAddedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var rejectedCookieKeys = rejected
-            .Select(CookieKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyCollection<string> CookiesRemovedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var acceptedCookieKeys = accepted
-            .Select(CookieKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyCollection<string> CookiesUnchangedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var beforeRequestKeys = beforeRequests
-            .Select(RequestKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyCollection<string> RequestsAddedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var rejectedRequestKeys = rejectedRequests
-            .Select(RequestKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyCollection<string> RequestsRemovedAfterAccept { get; init; }
+        = Array.Empty<string>();
 
-        var acceptedRequestKeys = acceptedRequests
-            .Select(RequestKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public int BeforeConsentCookieCount { get; init; }
 
-        return new ConsentComparisonResult
-        {
-            BeforeConsentCookieCount = beforeConsent.Count,
-            RejectedCookieCount = rejected.Count,
-            AcceptedCookieCount = accepted.Count,
+    public int RejectedCookieCount { get; init; }
 
-            CookiesAddedAfterAccept = acceptedCookieKeys
-                .Except(beforeCookieKeys)
-                .OrderBy(x => x)
-                .ToArray(),
+    public int AcceptedCookieCount { get; init; }
 
-            CookiesRemovedAfterAccept = beforeCookieKeys
-                .Except(acceptedCookieKeys)
-                .OrderBy(x => x)
-                .ToArray(),
+    public bool AcceptClicked { get; init; }
 
-            CookiesUnchangedAfterAccept = acceptedCookieKeys
-                .Intersect(beforeCookieKeys)
-                .OrderBy(x => x)
-                .ToArray(),
-
-            RequestsAddedAfterAccept = acceptedRequestKeys
-                .Except(rejectedRequestKeys)
-                .OrderBy(x => x)
-                .ToArray(),
-
-            RequestsRemovedAfterAccept = rejectedRequestKeys
-                .Except(acceptedRequestKeys)
-                .OrderBy(x => x)
-                .ToArray(),
-
-            AcceptClicked = acceptClicked,
-            AcceptErrorMessage = acceptErrorMessage
-        };
-    }
-
-    private static string CookieKey(AcceptedCookieSnapshot cookie) =>
-        $"{cookie.Name}|{cookie.Domain}|{cookie.Path}";
-
-    private static string RequestKey(AcceptedNetworkSnapshot request) =>
-        $"{request.Method}|{request.Url}|{request.ResourceType}";
+    public string? AcceptErrorMessage { get; init; }
 }

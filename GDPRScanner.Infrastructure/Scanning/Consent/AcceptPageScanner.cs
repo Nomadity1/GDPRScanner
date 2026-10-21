@@ -5,17 +5,17 @@ using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
-public sealed class AcceptConsentRunner : IAcceptConsentRunner
+public sealed class AcceptPageScanner : IAcceptPageScanner
 {
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
 
-    public AcceptConsentRunner()
+    public AcceptPageScanner()
         : this(UrlSafetyValidator.IsAllowedAsync, 30_000)
     {
     }
 
-    internal AcceptConsentRunner(
+    internal AcceptPageScanner(
         Func<string, Task<bool>> isAllowed,
         float timeoutMs = 30_000)
     {

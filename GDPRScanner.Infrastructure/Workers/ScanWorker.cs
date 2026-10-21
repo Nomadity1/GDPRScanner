@@ -125,7 +125,7 @@ public class ScanWorker : BackgroundService
 
                     // Accept scenario
                     var acceptRunner = scope.ServiceProvider
-                        .GetRequiredService<IAcceptConsentRunner>();
+                        .GetRequiredService<IAcceptPageScanner>();
 
                     var acceptResultStore = scope.ServiceProvider
                         .GetRequiredService<IAcceptResultStore>();

@@ -109,8 +109,8 @@ builder.Services.AddScoped<NetworkResultService>();
 builder.Services.AddScoped<ConsentResultService>();
 // Accept consent scenario
 builder.Services.AddScoped<
-    IAcceptConsentRunner,
-    AcceptConsentRunner>();
+    IAcceptPageScanner,
+    AcceptPageScanner>();
 builder.Services.AddSingleton<
     IAcceptResultStore, 
     InMemoryAcceptResultStore>();

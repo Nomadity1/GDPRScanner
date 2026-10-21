@@ -4,7 +4,7 @@
 .reject-heading h2 { margin: 0; }
 .reject-badge { padding: 5px 12px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #eef0f5; color: #46536a; }
 .reject-badge[data-status="Completed"] { background: #CDF3DF; color: #126B41; border: 1px solid #126B41; }
-.reject-badge[data-status="ControlMissing"] { background: #FFEFC7; color: #9F4C00; }
+.reject-badge[data-status="ControlMissing"], .reject-badge[data-status="SettingsUnsupported"] { background: #FFEFC7; color: #9F4C00; }
 .reject-badge[data-status="InteractionFailed"], .reject-badge[data-status="ObservationFailed"] { background: #f3ecfb; color: #694092; }
 .reject-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
 .reject-totals > div { background: #f4f6fc; padding: 14px 18px; border-radius: 10px; border: 1px solid var(--border); }

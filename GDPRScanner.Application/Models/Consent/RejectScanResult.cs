@@ -9,6 +9,10 @@ public sealed class RejectScanResult
 {
     public required RejectScenarioStatus Status { get; init; }
 
+    // Identifies the rejection action that was successfully performed.
+    public RejectionMethod RejectionMethod { get; init; }
+        = RejectionMethod.None;
+
     // Cookies present in the browser context after Reject.
     public IReadOnlyCollection<CookieObservation> Cookies { get; init; }
         = Array.Empty<CookieObservation>();

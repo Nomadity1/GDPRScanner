@@ -129,3 +129,20 @@ policy-PDF links produce a retrieval failure rather than successful empty text.
 Supported documents are limited to 20 MB, 200 pages and 2 million extracted characters.
 Controlled PDF fixtures cover Swedish text on multiple pages, image-only documents,
 redirects, blocked destinations and the existing analysis flow.
+
+
+##### Reject through cookie settings
+
+The Reject scenario prefers a detected direct Reject control. Without one, it can
+prepare a Cookiebot dialog using the known Necessary, Preferences, Statistics and
+Marketing checkbox IDs. Necessary must remain checked and disabled. Optional
+categories are switched off only when currently checked, then re-verified before
+clicking a uniquely identified Reject or Save selection control inside the dialog.
+Unknown categories, ambiguous controls and unverified selections are not saved.
+Other consent providers and custom switches are currently unsupported.
+
+The result includes rejectionMethod (None, DirectControl or SettingsFlow).
+SettingsUnsupported describes a detected banner whose settings cannot be handled;
+InteractionFailed describes a failed supported interaction. Only completed
+measurements are compared with BeforeConsent. An unsuccessful measurement can
+still preserve the method of a rejection action already performed.

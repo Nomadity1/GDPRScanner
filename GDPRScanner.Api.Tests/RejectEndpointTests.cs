@@ -156,6 +156,33 @@ public class RejectEndpointTests
         foreach (var group in comparison.EnumerateObject()) Assert.Empty(group.Value.EnumerateArray());
     }
 
+
+    [Theory]
+    [InlineData(RejectionMethod.DirectControl, RejectScenarioStatus.Completed)]
+    [InlineData(RejectionMethod.SettingsFlow, RejectScenarioStatus.Completed)]
+    [InlineData(RejectionMethod.SettingsFlow, RejectScenarioStatus.ObservationFailed)]
+    [InlineData(RejectionMethod.None, RejectScenarioStatus.SettingsUnsupported)]
+    public async Task Get_PreservesRejectionMethodAndOutcome(RejectionMethod method, RejectScenarioStatus status)
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = Client(factory);
+        var id = SeedScan(factory, ScanStatus.Completed);
+        await factory.Services.GetRequiredService<IRejectResultStore>().SaveAsync(new RejectAnalysisResult
+        {
+            ScanId = id,
+            Scenario = new RejectScanResult { Status = status, RejectionMethod = method },
+            Comparison = status == RejectScenarioStatus.Completed ? new RejectComparisonResult() : null
+        });
+        using var response = await client.GetAsync($"/api/scans/{id}/reject");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var reject = body.GetProperty("reject");
+        Assert.Equal(method.ToString(), reject.GetProperty("rejectionMethod").GetString());
+        Assert.Equal(status.ToString(), reject.GetProperty("status").GetString());
+        Assert.Equal(status == RejectScenarioStatus.Completed ? JsonValueKind.Object : JsonValueKind.Null,
+            reject.GetProperty("comparison").ValueKind);
+    }
+
     private static CookieObservation Cookie(string name, ConsentState state) =>
         new(name, "example.com", "/", true, true, "Lax", new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc), state);
     private static NetworkRequestObservation Request(string name, ConsentState state) =>

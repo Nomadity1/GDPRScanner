@@ -4,8 +4,9 @@ namespace GDPRScanner.Domain.Enums.Consent;
 public enum RejectScenarioStatus
 {
     NotAttempted,
-    ControlMissing,
-    InteractionFailed,
-    ObservationFailed,
-    Completed
+    ControlMissing, // No banner or direct Reject-control was found.
+    InteractionFailed, // The Reject interaction was attempted but failed to complete.
+    ObservationFailed, // The Reject interaction completed but the observation of its effects failed.
+    Completed, // The Reject interaction completed and the observation of its effects succeeded.
+    SettingsUnsupported // The Reject interaction completed but the settings flow was not supported by the banner.
 }

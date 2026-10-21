@@ -7,8 +7,12 @@ using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
-// Runs Reject on the existing page.
-// The caller owns the page and is responsible for closing it.
+/// <summary>
+/// Prefers a detected direct Reject control and otherwise tries a supported Cookiebot settings flow.
+/// Settings are confirmed only after all optional categories are verified as off; necessary cookies are untouched.
+/// Measures cookies and requests using the existing page and preserves the rejection method even if measurement fails.
+/// Unsupported settings and browser errors become scenario outcomes; cancellation still stops the scan.
+/// </summary>
 public sealed class RejectPageScanner : IRejectPageScanner
 {
     // Handle browser errors from the checks performed before the click.
@@ -55,71 +59,82 @@ public sealed class RejectPageScanner : IRejectPageScanner
         ConsentScanResult consentResult,
         CancellationToken cancellationToken)
     {
-        // Detection must provide both a control and a selector.
+        ILocator rejectControl;
+        var method = RejectionMethod.DirectControl;
         if (!consentResult.Observation.RejectControlDetected ||
             string.IsNullOrWhiteSpace(consentResult.RejectSelector))
         {
-            return new RejectScanResult
-            {
-                Status = RejectScenarioStatus.ControlMissing,
-                ErrorMessage = "No Reject control was detected."
-            };
+            if (consentResult.Observation.DetectionStatus != ConsentDetectionStatus.Detected)
+                return new RejectScanResult { Status = RejectScenarioStatus.ControlMissing,
+                    ErrorMessage = "No consent banner or direct Reject control was detected." };
+
+            var preparation = await CookiebotRejectSettings.PrepareAsync(page, cancellationToken);
+            if (preparation.Control is null)
+                return new RejectScanResult
+                {
+                    Status = preparation.Supported ? RejectScenarioStatus.InteractionFailed : RejectScenarioStatus.SettingsUnsupported,
+                    ErrorMessage = preparation.Error
+                };
+            rejectControl = preparation.Control;
+            method = RejectionMethod.SettingsFlow;
         }
-
-        // The DOM may have changed since consent detection.
-        var rejectControl = page.Locator(
-            consentResult.RejectSelector);
-
-        var matchCount = await rejectControl.CountAsync()
-            .WaitAsync(cancellationToken);
-
-        // Do not guess which element to click.
-        if (matchCount != 1)
+        else
         {
-            return new RejectScanResult
-            {
-                Status = RejectScenarioStatus.InteractionFailed,
-                ErrorMessage =
-                    "The detected Reject control could not be uniquely located."
-            };
-        }
+            // A stale selector must never turn a Reject attempt into an Accept click.
+            rejectControl = page.Locator(consentResult.RejectSelector);
 
-        // A previously detected control may now be hidden.
-        if (!await rejectControl.IsVisibleAsync()
-            .WaitAsync(cancellationToken))
-        {
-            return new RejectScanResult
-            {
-                Status = RejectScenarioStatus.InteractionFailed,
-                ErrorMessage =
-                    "The detected Reject control is no longer visible."
-            };
-        }
+            var matchCount = await rejectControl.CountAsync()
+                .WaitAsync(cancellationToken);
 
-        // Check the button's meaning again before interacting.
-        // A stale selector must not cause us to click Accept or another control.
-        if (!await ConsentScanner.IsRejectControlAsync(
-            page,
-            rejectControl,
-            cancellationToken))
-        {
-            return new RejectScanResult
+            // Do not guess which element to click.
+            if (matchCount != 1)
             {
-                Status = RejectScenarioStatus.InteractionFailed,
-                ErrorMessage =
-                    "The detected control no longer matches a recognized Reject button."
-            };
-        }
+                return new RejectScanResult
+                {
+                    Status = RejectScenarioStatus.InteractionFailed,
+                    ErrorMessage =
+                        "The detected Reject control could not be uniquely located."
+                };
+            }
 
-        // A visible button may still be disabled.
-        if (!await rejectControl.IsEnabledAsync()
-            .WaitAsync(cancellationToken))
-        {
-            return new RejectScanResult
+            // A previously detected control may now be hidden.
+            if (!await rejectControl.IsVisibleAsync()
+                .WaitAsync(cancellationToken))
             {
-                Status = RejectScenarioStatus.InteractionFailed,
-                ErrorMessage = "The detected Reject control is disabled."
-            };
+                return new RejectScanResult
+                {
+                    Status = RejectScenarioStatus.InteractionFailed,
+                    ErrorMessage =
+                        "The detected Reject control is no longer visible."
+                };
+            }
+
+            // Check the button's meaning again before interacting.
+            // A stale selector must not cause us to click Accept or another control.
+            if (!await ConsentScanner.IsRejectControlAsync(
+                page,
+                rejectControl,
+                cancellationToken))
+            {
+                return new RejectScanResult
+                {
+                    Status = RejectScenarioStatus.InteractionFailed,
+                    ErrorMessage =
+                        "The detected control no longer matches a recognized Reject button."
+                };
+            }
+
+            // A visible button may still be disabled.
+            if (!await rejectControl.IsEnabledAsync()
+                .WaitAsync(cancellationToken))
+            {
+                return new RejectScanResult
+                {
+                    Status = RejectScenarioStatus.InteractionFailed,
+                    ErrorMessage = "The detected Reject control is disabled."
+                };
+            }
+
         }
 
         var networkObservations =
@@ -152,6 +167,12 @@ public sealed class RejectPageScanner : IRejectPageScanner
         {
             try
             {
+                // Re-read live category state immediately before committing a settings choice.
+                if (method == RejectionMethod.SettingsFlow &&
+                    !await CookiebotRejectSettings.VerifyAsync(page, cancellationToken))
+                    return new RejectScanResult { Status = RejectScenarioStatus.InteractionFailed,
+                        ErrorMessage = "Optional categories changed before confirmation. No selection was saved." };
+
                 // Playwright checks whether the button can receive the click.
                 // Do not force a click through overlays or other obstacles.
                 await rejectControl.ClickAsync(
@@ -161,7 +182,8 @@ public sealed class RejectPageScanner : IRejectPageScanner
                     })
                     .WaitAsync(cancellationToken);
             }
-            catch (PlaywrightException)
+            catch (Exception exception)
+                when (exception is PlaywrightException or System.TimeoutException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -208,6 +230,7 @@ public sealed class RejectPageScanner : IRejectPageScanner
                 return new RejectScanResult
                 {
                     Status = RejectScenarioStatus.Completed,
+                    RejectionMethod = method,
                     Cookies = cookieObservations,
                     NetworkRequests = networkObservations.ToArray()
                 };
@@ -220,6 +243,7 @@ public sealed class RejectPageScanner : IRejectPageScanner
                 return new RejectScanResult
                 {
                     Status = RejectScenarioStatus.ObservationFailed,
+                    RejectionMethod = method,
                     ErrorMessage =
                         "The observations after Reject could not be collected."
                 };

@@ -114,6 +114,7 @@ builder.Services.AddScoped<
 builder.Services.AddSingleton<
     IAcceptResultStore, 
     InMemoryAcceptResultStore>();
+builder.Services.AddScoped<AcceptComparisonService>();
 // In-memory storage for Accept scenario results
 builder.Services.AddSingleton<
     IConsentComparisonResultStore,

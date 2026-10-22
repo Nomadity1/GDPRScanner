@@ -20,7 +20,7 @@ public sealed class AcceptPageScanner : IAcceptPageScanner
         @"godkänn( alla( cookies| kakor)?)?|" +
         @"tillåt alla( cookies| kakor)?" +
         @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase);
 
     public async Task<AcceptScanResult> ScanAsync(
         IPage page,

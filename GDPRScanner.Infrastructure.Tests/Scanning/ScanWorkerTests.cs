@@ -9,6 +9,7 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Consent;
@@ -56,6 +57,9 @@ public class ScanWorkerTests
         services.AddSingleton<
             IScanStatusNotifier,
             NoOpScanStatusNotifier>();
+
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
 
         services.AddSingleton<ScanWorker>();
 
@@ -134,6 +138,8 @@ public class ScanWorkerTests
         services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();
@@ -165,7 +171,10 @@ public class ScanWorkerTests
             Assert.Equal(ScanStatus.Running, runningState.Status);
 
             // Act: allow the scanner to finish successfully.
-            scanner.Complete();
+            scanner.Complete(new AcceptScanResult
+            {
+                Status = GDPRScanner.Domain.Enums.Consent.AcceptScenarioStatus.Completed
+            });
 
             // Wait for the worker to save the completed status.
             using var waitTimeout =
@@ -182,6 +191,14 @@ public class ScanWorkerTests
             Assert.NotNull(completedState);
             Assert.Equal(ScanStatus.Completed, completedState.Status);
             Assert.Null(completedState.ErrorMessage);
+
+            // Verify that the Accept result was stored.
+            var acceptStore = provider.GetRequiredService<IAcceptResultStore>();
+            var savedAccept = await acceptStore.GetAsync(scanId);
+            Assert.NotNull(savedAccept);
+            Assert.Equal(scanId, savedAccept.ScanId);
+            Assert.Equal(GDPRScanner.Domain.Enums.Consent.AcceptScenarioStatus.Completed, savedAccept.Scenario.Status);
+            Assert.NotNull(savedAccept.Comparison);
         }
         finally
         {
@@ -220,6 +237,8 @@ public class ScanWorkerTests
         services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();
@@ -308,6 +327,8 @@ public class ScanWorkerTests
         services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier>(notifier);
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();
@@ -398,6 +419,8 @@ public class ScanWorkerTests
         services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier>(notifier);
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();

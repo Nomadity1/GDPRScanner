@@ -34,6 +34,16 @@ namespace GDPRScanner.Infrastructure.Tests.Consent;
 /// </summary>
 public class RejectWorkerTests
 {
+    private readonly ServiceProvider _serviceProvider;
+
+    public RejectWorkerTests()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
+        _serviceProvider = services.BuildServiceProvider();
+    }
+
     [Theory]
     [InlineData(RejectScenarioStatus.Completed)]
     [InlineData(RejectScenarioStatus.ControlMissing)]
@@ -91,6 +101,8 @@ public class RejectWorkerTests
         services.AddSingleton<IWebsiteScanner>(scanner.Object);
         services.AddSingleton<IRejectResultStore>(store);
         services.AddScoped<RejectComparisonService>();
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
         services.AddSingleton<IPrivacyPolicyFetcher, TestPrivacyPolicyFetcher>();

@@ -47,7 +47,7 @@ public class ConsentPageIntegrationTests
     }
 
     [Fact]
-    public async Task WebsiteScanner_UsesOneNavigation_AndReturnsAllObservations()
+    public async Task WebsiteScanner_UsesBaselineAndScenarioNavigations_AndReturnsAllObservations()
     {
         await using var server = new PolicyTestServer();
         server.HtmlPages["/combined"] = """
@@ -65,12 +65,15 @@ public class ConsentPageIntegrationTests
 
         var result = await scanner.ScanAsync(scanId, server.Origin + "/combined", timeout.Token);
 
-        Assert.Equal(1, server.ReceivedPaths.Count(path => path == "/combined"));
+        // One baseline visit plus separate Reject and Accept scenario visits.
+        Assert.Equal(3, server.ReceivedPaths.Count(path => path == "/combined"));
         Assert.NotNull(result.ConsentObservation);
         Assert.Equal(scanId, result.ConsentObservation.ScanId);
         Assert.Equal(ConsentDetectionStatus.Detected, result.ConsentObservation.DetectionStatus);
         Assert.True(result.ConsentObservation.AcceptControlDetected);
         Assert.True(result.ConsentObservation.RejectControlDetected);
+        Assert.NotNull(result.AcceptResult);
+        Assert.Equal(AcceptScenarioStatus.Completed, result.AcceptResult!.Status);
         Assert.Equal(PolicyDetectionStatus.Found, result.PrivacyPolicyObservation!.DetectionStatus);
         Assert.NotEmpty(result.CookieObservations);
         Assert.All(result.CookieObservations, observation =>

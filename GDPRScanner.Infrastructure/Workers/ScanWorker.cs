@@ -136,6 +136,25 @@ public class ScanWorker : BackgroundService
                         job.Url,
                         timeoutCts.Token);
 
+                    // Save every attempted Accept outcome, including failed or missing-control scenarios
+                    // Only completed measurements receive a comparison
+                    if (scanResult.AcceptResult is { } acceptScenario)
+                    {
+                        var comparison = acceptComparison.Compare(
+                            scanResult.CookieObservations,
+                            scanResult.NetworkRequestObservations,
+                            acceptScenario);
+
+                        await acceptResultStore.SaveAsync(
+                            new AcceptAnalysisResult
+                            {
+                                ScanId = job.ScanId,
+                                Scenario = acceptScenario,
+                                Comparison = comparison
+                            },
+                            timeoutCts.Token);
+                    }
+
                     var targetUri = new Uri(job.Url); 
 
                     var context = new ScanAnalysisContext

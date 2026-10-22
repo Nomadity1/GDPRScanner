@@ -15,7 +15,7 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Services.Scanning;
+using GDPRScanner.Application.Services.Scanning; 
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Analysis;
@@ -54,23 +54,34 @@ if (!builder.Environment.IsDevelopment())
 // --------------------------------------------------------------
 // Register shared in-memory storage for scan states.
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
-// Worker and result requests share the same consent observations for this process.
-builder.Services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
-// Share Reject evidence with later result requests; compare within each worker scope.
-builder.Services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
-builder.Services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
-builder.Services.AddSingleton<IConsentComparisonResultStore, InMemoryConsentComparisonResultStore>();
-builder.Services.AddScoped<RejectComparisonService>();
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
 // Resolve a scanner inside the worker's separate scope for each scan job.
 // Share one consent detector within the scan's dependency-injection scope.
 // The page-based interface stays in Infrastructure because it uses Playwright.
+builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
+// --------------------------------------------------------------
+// CONSENT BEHAVIOURS/SCENARIOS
+// --------------------------------------------------------------
 builder.Services.AddScoped<ConsentScanner>();
 builder.Services.AddScoped<IConsentScanner>(services => services.GetRequiredService<ConsentScanner>());
 builder.Services.AddScoped<IConsentPageScanner>(services => services.GetRequiredService<ConsentScanner>());
+// Worker and result requests share the same consent observations for this process.
+builder.Services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+builder.Services.AddSingleton<IConsentComparisonResultStore, InMemoryConsentComparisonResultStore>();
+// Read consent evidence from the shared store without running another scan.
+builder.Services.AddScoped<ConsentResultService>();
+// Retrieve saved Reject status, observations and comparison without repeating the click.
+builder.Services.AddScoped<RejectResultService>();
+builder.Services.AddScoped<RejectComparisonService>();
+builder.Services.AddScoped<AcceptResultService>(); 
+builder.Services.AddScoped<AcceptComparisonService>();
+// Share Reject evidence with later result requests; compare within each worker scope.
+builder.Services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+builder.Services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
 builder.Services.AddScoped<IRejectPageScanner, RejectPageScanner>();
-builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
+builder.Services.AddScoped<IAcceptPageScanner, AcceptPageScanner>();
+
 // --------------------------------------------------------------
 // PRIVACY POLICY DETECTION AND RETRIEVAL
 // --------------------------------------------------------------
@@ -102,27 +113,6 @@ builder.Services.AddSingleton<
 // Register cookie and network result services
 builder.Services.AddScoped<CookieResultService>();
 builder.Services.AddScoped<NetworkResultService>();
-// --------------------------------------------------------------
-// CONSENT BEHAVIOURS/SCENARIOS
-// --------------------------------------------------------------
-// Read consent evidence from the shared store without running another scan.
-builder.Services.AddScoped<ConsentResultService>();
-// Accept consent scenario
-builder.Services.AddScoped<
-    IAcceptPageScanner,
-    AcceptPageScanner>();
-builder.Services.AddSingleton<
-    IAcceptResultStore, 
-    InMemoryAcceptResultStore>();
-builder.Services.AddScoped<AcceptComparisonService>();
-// In-memory storage for Accept scenario results
-builder.Services.AddSingleton<
-    IConsentComparisonResultStore,
-    InMemoryConsentComparisonResultStore>();
-// --------------------------------------------------------------
-// GENERIC FINDING MEMORY STORAGE
-// Retrieve saved Reject status, observations and comparison without repeating the click.
-builder.Services.AddScoped<RejectResultService>();
 // --------------------------------------------------------------
 // GENERIC FINDING MEMORY STORAGE
 // --------------------------------------------------------------
@@ -197,6 +187,32 @@ if (app.Environment.IsDevelopment())
             "GDPR Scanner API");
     });
 }
+// ADDED LINE 191 - 210 FOR FAILING DIAGNOSTICS 
+// Log request-abort context to help correlate canceled API calls with clients.
+app.Use(async (context, next) =>
+{
+    var method = context.Request.Method;
+    var path = context.Request.Path.Value;
+    var traceId = context.TraceIdentifier;
+    var connectionId = context.Connection.Id;
+    var remoteIp = context.Connection.RemoteIpAddress?.ToString();
+    var origin = context.Request.Headers["Origin"].ToString();
+    var userAgent = context.Request.Headers["User-Agent"].ToString();
+
+    using var abortRegistration = context.RequestAborted.Register(() =>
+        app.Logger.LogInformation(
+            "HTTP request aborted. Method={Method} Path={Path} TraceId={TraceId} " +
+            "ConnectionId={ConnectionId} RemoteIp={RemoteIp} Origin={Origin} UserAgent={UserAgent}",
+            method,
+            path,
+            traceId,
+            connectionId,
+            remoteIp,
+            origin,
+            userAgent));
+
+    await next(context);
+});
 
 app.UseHttpsRedirection();
 

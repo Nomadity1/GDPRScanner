@@ -1,5 +1,6 @@
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Abstractions.Scanning;
@@ -20,6 +21,8 @@ public class ControlledWebsiteScanner : IWebsiteScanner
     // Keeps the scan waiting until the test allows it to finish.
     private readonly TaskCompletionSource<bool> _completion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private AcceptScanResult? _acceptResult;
 
     // The test can await this task to know that scanning has started.
     public Task Started => _started.Task;
@@ -44,13 +47,15 @@ public class ControlledWebsiteScanner : IWebsiteScanner
                 GDPRScanner.Domain.Enums.PrivacyPolicies.PolicyDetectionStatus.NotDetected, true)
             { ScanId = scanId, SourcePageUrl = url },
             SourcePageUrl = url,
+            AcceptResult = _acceptResult,
             PolicyLinkCandidates =
                 Array.Empty<PrivacyPolicyLinkCandidate>()
         };
     }
 
-    public void Complete()
+    public void Complete(AcceptScanResult? acceptResult = null)
     {
+        _acceptResult = acceptResult;
         // Allow the scan to finish successfully.
         _completion.TrySetResult(true);
     }

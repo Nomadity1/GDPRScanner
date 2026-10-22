@@ -32,7 +32,7 @@ public sealed class AcceptController(AcceptResultService results, IScanStateStor
 
         var result = await results.GetAsync(id, cancellationToken);
         var comparison = result?.Comparison;
-        return Ok(new RejectResultResponse
+        return Ok(new AcceptResultResponse
         {
             ScanId = scan.Id,
             ScannedUrl = scan.Url,

@@ -1,218 +1,251 @@
+
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Models.Consent;
-using GDPRScanner.Application.Abstractions.Consent;
-using GDPRScanner.Infrastructure.Security;
 using Microsoft.Playwright;
+using System.Text.RegularExpressions;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
 public sealed class AcceptPageScanner : IAcceptPageScanner
 {
-    private readonly Func<string, Task<bool>> _isAllowed;
-    private readonly float _timeoutMs;
+    private static readonly Regex AcceptTextPattern = new(
+        @"^\s*(" +
+        @"accept( all( cookies)?)?|" +
+        @"allow all( cookies)?|" +
+        @"agree|i agree|" +
+        @"acceptera( alla( cookies| kakor)?)?|" +
+        @"godkänn( alla( cookies| kakor)?)?|" +
+        @"tillåt alla( cookies| kakor)?" +
+        @")\s*[.!]?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    public AcceptPageScanner()
-        : this(UrlSafetyValidator.IsAllowedAsync, 30_000)
-    {
-    }
-
-    internal AcceptPageScanner(
-        Func<string, Task<bool>> isAllowed,
-        float timeoutMs = 30_000)
-    {
-        _isAllowed = isAllowed;
-        _timeoutMs = timeoutMs;
-    }
-
-    public async Task<AcceptScenarioResult> RunAsync(
-        Guid scanId, 
-        string url,
+    public async Task<AcceptScanResult> ScanAsync(
+        IPage page,
+        ConsentScanResult consentResult,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(consentResult);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var targetUri) ||
-            (targetUri.Scheme != Uri.UriSchemeHttp &&
-             targetUri.Scheme != Uri.UriSchemeHttps))
+        try
         {
-            throw new ArgumentException(
-                "Only HTTP and HTTPS URLs are allowed.",
-                nameof(url));
+            return await ScanCoreAsync(
+                page,
+                consentResult,
+                cancellationToken);
         }
-
-        if (!await _isAllowed(url).WaitAsync(cancellationToken))
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
         {
-            throw new InvalidOperationException(
-                "The target URL is not allowed.");
+            throw;
         }
-
-        using var playwright = await Playwright.CreateAsync();
-
-        await using var browser =
-            await playwright.Chromium.LaunchAsync(
-                new BrowserTypeLaunchOptions
-                {
-                    Headless = true
-                });
-
-        // A new context is essential: no cookies or local browser state
-        // from the BeforeConsent or Reject scenarios may be reused.
-        await using var context =
-            await browser.NewContextAsync(
-                new BrowserNewContextOptions
-                {
-                    ServiceWorkers = ServiceWorkerPolicy.Block
-                });
-
-        context.SetDefaultTimeout(_timeoutMs);
-
-        var guard = new BrowserRequestGuard(
-            _isAllowed,
-            _timeoutMs);
-
-        await context.RouteAsync("**/*", guard.HandleAsync);
-
-        var page = await context.NewPageAsync();
-        var requests = new List<AcceptedNetworkSnapshot>();
-
-        // Subscribe before navigation so initial and subsequent requests
-        // can be collected in this isolated context.
-        page.RequestFinished += async (_, request) =>
+        catch (Exception exception)
+            when (exception is PlaywrightException or TimeoutException)
         {
-            try
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return new AcceptScanResult
             {
-                var response = await request.ResponseAsync();
-
-                if (response is null ||
-                    !Uri.TryCreate(
-                        request.Url,
-                        UriKind.Absolute,
-                        out var requestUri))
-                {
-                    return;
-                }
-
-                var isThirdParty = !string.Equals(
-                    requestUri.Host,
-                    targetUri.Host,
-                    StringComparison.OrdinalIgnoreCase);
-
-                requests.Add(new AcceptedNetworkSnapshot(
-                    request.Url,
-                    request.Method,
-                    request.ResourceType,
-                    response.Status,
-                    isThirdParty));
-            }
-            catch
-            {
-                // A failed request is not a successful completed request.
-                // Failed requests can be added separately if required.
-            }
-        };
-
-        var response = await page.GotoAsync(
-            url,
-            new PageGotoOptions
-            {
-                WaitUntil = WaitUntilState.DOMContentLoaded,
-                Timeout = _timeoutMs
-            });
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (response is null || !response.Ok)
-        {
-            throw new HttpRequestException(
-                "The page could not be loaded for the Accept scenario.");
-        }
-
-        var finalUrl = guard.FinalDocumentUrl ?? page.Url;
-
-        if (!await _isAllowed(finalUrl).WaitAsync(cancellationToken))
-        {
-            throw new InvalidOperationException(
-                "The final URL is not allowed.");
-        }
-
-        // Let consent-banner scripts finish initialising.
-        await page.WaitForTimeoutAsync(500);
-
-        var acceptButton = page.GetByRole(
-            AriaRole.Button,
-            new PageGetByRoleOptions
-            {
-                NameRegex = new System.Text.RegularExpressions.Regex(
-                    @"^\s*(accept all|accept|allow all|agree|acceptera alla|acceptera|godkänn alla|godkänn)\s*$",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase)
-            }).First;
-
-        if (await acceptButton.CountAsync() == 0 ||
-            !await acceptButton.IsVisibleAsync() ||
-            !await acceptButton.IsEnabledAsync())
-        {
-            return new AcceptScenarioResult
-            {
-                AcceptClicked = false,
+                Status = AcceptScenarioStatus.InteractionFailed,
                 ErrorMessage =
-                    "No visible, enabled Accept button was found.",
-                Cookies = await CaptureCookiesAsync(context, cancellationToken),
-                NetworkRequests = requests.ToArray()
+                    "The Accept control could not be checked or interacted with."
+            };
+        }
+    }
+
+    private static async Task<AcceptScanResult> ScanCoreAsync(
+        IPage page,
+        ConsentScanResult consentResult,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (consentResult.Observation.DetectionStatus
+                != ConsentDetectionStatus.Detected)
+        {
+            return new AcceptScanResult
+            {
+                Status = AcceptScenarioStatus.ControlMissing,
+                ErrorMessage =
+                    "No consent banner was detected for the Accept scenario."
             };
         }
 
-        var buttonText = await acceptButton.InnerTextAsync();
-
-        await acceptButton.ClickAsync(
-            new LocatorClickOptions
+        if (!consentResult.Observation.AcceptControlDetected ||
+            string.IsNullOrWhiteSpace(consentResult.AcceptSelector))
+        {
+            return new AcceptScanResult
             {
-                Timeout = _timeoutMs
+                Status = AcceptScenarioStatus.ControlMissing,
+                ErrorMessage =
+                    "No direct Accept control was detected."
+            };
+        }
+
+        var acceptControl = page.Locator(consentResult.AcceptSelector);
+
+        var matchCount = await acceptControl.CountAsync()
+            .WaitAsync(cancellationToken);
+
+        if (matchCount != 1)
+        {
+            return new AcceptScanResult
+            {
+                Status = AcceptScenarioStatus.InteractionFailed,
+                ErrorMessage =
+                    "The detected Accept control could not be uniquely located."
+            };
+        }
+
+        if (!await acceptControl.IsVisibleAsync()
+            .WaitAsync(cancellationToken))
+        {
+            return new AcceptScanResult
+            {
+                Status = AcceptScenarioStatus.InteractionFailed,
+                ErrorMessage =
+                    "The detected Accept control is no longer visible."
+            };
+        }
+
+        // Recheck the meaning of the selector before clicking.
+        var recognizedAcceptButtons = page.GetByRole(
+            AriaRole.Button,
+            new PageGetByRoleOptions
+            {
+                NameRegex = AcceptTextPattern
             });
 
-        cancellationToken.ThrowIfCancellationRequested();
+        var recognizedCount = await acceptControl
+            .And(recognizedAcceptButtons)
+            .CountAsync()
+            .WaitAsync(cancellationToken);
 
-        // Allow consent handlers, redirects and subsequent requests to run.
-        await page.WaitForTimeoutAsync(1_500);
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var cookies = await CaptureCookiesAsync(
-            context,
-            cancellationToken);
-
-        return new AcceptScenarioResult
+        if (recognizedCount != 1)
         {
-            AcceptClicked = true,
-            AcceptButtonText = buttonText.Trim(),
-            Cookies = cookies,
-            NetworkRequests = requests.ToArray()
-        };
-    }
+            return new AcceptScanResult
+            {
+                Status = AcceptScenarioStatus.InteractionFailed,
+                ErrorMessage =
+                    "The detected control no longer matches a recognized Accept button."
+            };
+        }
 
-    private static async Task<IReadOnlyCollection<AcceptedCookieSnapshot>>
-        CaptureCookiesAsync(
-            IBrowserContext context,
-            CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (!await acceptControl.IsEnabledAsync()
+            .WaitAsync(cancellationToken))
+        {
+            return new AcceptScanResult
+            {
+                Status = AcceptScenarioStatus.InteractionFailed,
+                ErrorMessage = "The detected Accept control is disabled."
+            };
+        }
 
-        var cookies = await context.CookiesAsync();
+        var networkObservations =
+            new List<NetworkRequestObservation>();
 
-        cancellationToken.ThrowIfCancellationRequested();
+        void OnRequest(object? sender, IRequest request)
+        {
+            if (!Uri.TryCreate(
+                request.Url,
+                UriKind.Absolute,
+                out var uri))
+            {
+                return;
+            }
 
-        return cookies.Select(cookie =>
-            new AcceptedCookieSnapshot(
-                cookie.Name,
-                cookie.Domain,
-                cookie.Path,
-                cookie.Expires < 0
-                    ? null
-                    : DateTimeOffset
-                        .FromUnixTimeSeconds((long)cookie.Expires)
-                        .UtcDateTime
-                        .ToString("O"),
-                cookie.Secure,
-                cookie.HttpOnly,
-                cookie.SameSite.ToString()))
-            .ToArray();
+            networkObservations.Add(
+                new NetworkRequestObservation(
+                    request.Url,
+                    uri.Host,
+                    request.ResourceType,
+                    ConsentState.Accepted));
+        }
+
+        // Start before clicking to capture requests triggered by the choice.
+        page.Request += OnRequest;
+
+        try
+        {
+            try
+            {
+                await acceptControl.ClickAsync(
+                    new LocatorClickOptions
+                    {
+                        Timeout = 5_000
+                    })
+                    .WaitAsync(cancellationToken);
+            }
+            catch (Exception exception)
+                when (exception is PlaywrightException or TimeoutException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                return new AcceptScanResult
+                {
+                    Status = AcceptScenarioStatus.InteractionFailed,
+                    ErrorMessage = "The Accept control could not be clicked."
+                };
+            }
+
+            try
+            {
+                // Bounded observation window, not a guarantee that all
+                // asynchronous website activity has finished.
+                await Task.Delay(
+                    TimeSpan.FromSeconds(2),
+                    cancellationToken);
+
+                var cookies = await page.Context.CookiesAsync()
+                    .WaitAsync(cancellationToken);
+
+                var cookieObservations = cookies.Select(cookie =>
+                    new CookieObservation(
+                        cookie.Name,
+                        cookie.Domain,
+                        cookie.Path,
+                        cookie.Secure,
+                        cookie.HttpOnly,
+                        cookie.SameSite.ToString(),
+                        cookie.Expires > 0
+                            ? DateTimeOffset
+                                .FromUnixTimeSeconds((long)cookie.Expires)
+                                .UtcDateTime
+                            : null,
+                        ConsentState.Accepted))
+                    .ToArray();
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                return new AcceptScanResult
+                {
+                    Status = AcceptScenarioStatus.Completed,
+                    AcceptanceMethod = AcceptanceMethod.DirectControl,
+                    Cookies = cookieObservations,
+                    NetworkRequests = networkObservations.ToArray()
+                };
+            }
+            catch (Exception exception)
+                when (exception is PlaywrightException or TimeoutException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                return new AcceptScanResult
+                {
+                    Status = AcceptScenarioStatus.ObservationFailed,
+                    AcceptanceMethod = AcceptanceMethod.DirectControl,
+                    ErrorMessage =
+                        "The observations after Accept could not be collected."
+                };
+            }
+        }
+        finally
+        {
+            page.Request -= OnRequest;
+        }
     }
 }

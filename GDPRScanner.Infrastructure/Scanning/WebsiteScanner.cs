@@ -23,7 +23,7 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
     private readonly IRejectPageScanner _rejectScanner;
-
+    private readonly IAcceptPageScanner _acceptPageScanner; 
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -31,16 +31,18 @@ public class WebsiteScanner : IWebsiteScanner
     {
     }
 
-    // Production receives both scanners through dependency injection.
+    // Production receives all scanners through dependency injection
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator,
         IConsentPageScanner consentScanner,
-        IRejectPageScanner rejectScanner)
+        IRejectPageScanner rejectScanner,
+        IAcceptPageScanner acceptPageScanner)
         : this(
             privacyPolicyLocator,
             UrlSafetyValidator.IsAllowedAsync,
             consentScanner: consentScanner,
-            rejectScanner: rejectScanner)
+            rejectScanner: rejectScanner,
+            acceptPageScanner: acceptPageScanner)
     {
     }
 
@@ -50,7 +52,8 @@ public class WebsiteScanner : IWebsiteScanner
         Func<string, Task<bool>> isAllowed,
         float timeoutMs = 30_000,
         IConsentPageScanner? consentScanner = null,
-        IRejectPageScanner? rejectScanner = null)
+        IRejectPageScanner? rejectScanner = null,
+        IAcceptPageScanner? acceptPageScanner = null)
     {
         _privacyPolicyLocator = privacyPolicyLocator;
         // Existing tests can keep their local URL validator and use the real detector.
@@ -61,6 +64,7 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Existing tests can use the real Reject scanner without extra setup.
         _rejectScanner = rejectScanner ?? new RejectPageScanner();
+        _acceptPageScanner = acceptPageScanner ?? new AcceptPageScanner();
     }
 
     // SCAN TASK
@@ -121,6 +125,10 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Create a new page within the browser context
         var page = await context.NewPageAsync();
+
+        // ***********************************************************************
+        // BEFORE CONSENT
+        // ***********************************************************************
 
         // Initialise the observer to capture network requests and cookies before consent banners appear
         var beforeConsentObserver = new BeforeConsentObserver();
@@ -195,8 +203,18 @@ public class WebsiteScanner : IWebsiteScanner
 
         // BeforeConsent measurement, consent detection and policy-link collection
         // are complete before any consent interaction takes place.
+        
+        // ***********************************************************************
+        // REJECT AND ACCEPT SCENARIOS 
+        // ***********************************************************************
+
         // Reuse the detected Reject control on the same open page and context.
         var rejectResult = await _rejectScanner.ScanAsync(
+            page,
+            consentResult, 
+            cancellationToken);
+
+        var acceptResult = await _acceptPageScanner.ScanAsync(
             page,
             consentResult,
             cancellationToken);
@@ -215,8 +233,8 @@ public class WebsiteScanner : IWebsiteScanner
             CookieObservations = cookieObservations,
             NetworkRequestObservations = networkObservations,
             ConsentObservation = consentResult.Observation,
-            RejectResult = rejectResult
+            RejectResult = rejectResult,
+            AcceptResult = acceptResult
         };
-
     }
 }

@@ -45,5 +45,6 @@ public sealed class WebsiteScanResult
     // The outcome and observations from the Reject scenario.
     // null means the scenario has not been run.
     public RejectScanResult? RejectResult { get; init; }
-
+    // Accept scenario observations - null means the scenario has not been run
+    public AcceptScanResult? AcceptResult { get; init; }
 }

@@ -12,6 +12,7 @@ using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -124,28 +125,15 @@ public class ScanWorker : BackgroundService
                     var rejectComparison = scope.ServiceProvider.GetRequiredService<RejectComparisonService>();
 
                     // Accept scenario
-                    var acceptRunner = scope.ServiceProvider
-                        .GetRequiredService<IAcceptPageScanner>();
-
                     var acceptResultStore = scope.ServiceProvider
                         .GetRequiredService<IAcceptResultStore>();
+                    var acceptComparison = scope.ServiceProvider
+                        .GetRequiredService<AcceptComparisonService>();
 
                     // Finish this scan before taking another job.
                     var scanResult = await scanner.ScanAsync(
                         job.ScanId,
                         job.Url,
-                        timeoutCts.Token);
-
-                    // Run accept scenario
-                    var acceptResult = await acceptRunner.RunAsync(
-                        job.ScanId,
-                        job.Url,
-                        timeoutCts.Token);
-
-                    // Save results from accept scenario
-                    await acceptResultStore.SaveAsync(
-                        job.ScanId,
-                        acceptResult,
                         timeoutCts.Token);
 
                     var targetUri = new Uri(job.Url); 
@@ -183,6 +171,19 @@ public class ScanWorker : BackgroundService
                             context.AddCookieObservations(rejectResult.Cookies);
                             context.AddNetworkRequestObservations(
                                 rejectResult.NetworkRequests);
+                        }
+                    }
+
+                    if (scanResult.AcceptResult is { } acceptResult)
+                    {
+                        context.AcceptStatus = acceptResult.Status;
+                        context.AcceptErrorMessage = acceptResult.ErrorMessage;
+                        // Only completed measurements can be compared as after-Accept evidence.
+                        if (acceptResult.Status == AcceptScenarioStatus.Completed)
+                        {
+                            context.AddCookieObservations(acceptResult.Cookies);
+                            context.AddNetworkRequestObservations(
+                                acceptResult.NetworkRequests);
                         }
                     }
                     // Continue with Privacy Policy processing 

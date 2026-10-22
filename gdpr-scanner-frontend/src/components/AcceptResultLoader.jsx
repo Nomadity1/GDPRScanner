@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { getAcceptResult } from "../api/scanApi";
 import AcceptResult from "./AcceptResult";
 
+const RETRY_INTERVAL_MS = 2000;
+const MAX_WAIT_MS = 90000;
+
 export default function AcceptResultLoader({ scanId }) {
   const [snapshot, setSnapshot] = useState(null);
 
@@ -10,58 +13,76 @@ export default function AcceptResultLoader({ scanId }) {
 
     const controller = new AbortController();
     let active = true;
+    let retryTimer;
+    const startedAt = Date.now();
 
     async function load() {
       try {
         const result = await getAcceptResult(scanId, controller.signal);
 
-        if (active) {
-          setSnapshot({ scanId, result, error: null });
-        }
-      } catch (error) {
-        if (!active || controller.signal.aborted) return;
+        if (!active) return;
 
+          // The endpoint may return HTTP 200 before Accept is saved.
+        if (result.accept) {
+          setSnapshot({
+            scanId,
+            result,
+            error: null,
+            timedOut: false,
+          });
+          return;
+        }
+
+        scheduleRetry();
+
+      } 
+    }
+        function scheduleRetry(error = null) {
+      if (Date.now() - startedAt >= MAX_WAIT_MS) {
         setSnapshot({
           scanId,
           result: null,
-          error:
-            error instanceof Error
-              ? error.message
-              : "Could not load the Accept result.",
+          error: error?.message ?? null,
+          timedOut: true,
         });
+        return;
       }
-    }
 
-    void load();
+      retryTimer = setTimeout(load, RETRY_INTERVAL_MS);
+    }
+void load();
 
     return () => {
       active = false;
       controller.abort();
+      clearTimeout(retryTimer);
     };
   }, [scanId]);
 
   if (!scanId) return null;
 
-  const current = snapshot?.scanId === scanId ? snapshot : null;
+  // Never display the previous scan's result for a new scan ID.
+  const current =
+    snapshot?.scanId === scanId ? snapshot : null;
 
-  if (!current || current.error) {
+  if (!current) {
     return (
       <section className="accept-card" aria-label="Accept result">
         <h2>After Accept</h2>
-        <p role={current?.error ? "alert" : "status"}>
-          {current?.error || "Loading Accept result..."}
-        </p>
+        <p role="status">Waiting for the Accept result...</p>
       </section>
     );
   }
 
-  // The endpoint can return HTTP 200 while the Accept result is null.
-  if (!current.result.accept) {
+  if (current.timedOut) {
     return (
       <section className="accept-card" aria-label="Accept result">
         <h2>After Accept</h2>
-        <p role="status">
-          The Accept scenario result is not available for this scan.
+        <p role="alert">
+          The Accept result was not available within 90 seconds.
+          {current.error
+            ? ` Last error: ${current.error}`
+            : " Check the scan status and server logs."}
         </p>
       </section>
     );

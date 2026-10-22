@@ -12,7 +12,7 @@ import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
 import RejectResultLoader from "../components/RejectResultLoader";
 import ConsentResultLoader from "../components/ConsentResultLoader";
 import ObservationResultsLoader from "../components/ObservationResultsLoader";
-
+import AcceptResultLoader from "../components/AcceptResultLoader";
 
 export default function ScanPage() {
   const [url, setUrl] = useState("");
@@ -90,7 +90,10 @@ export default function ScanPage() {
             <ScanStatus scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
               {/* Consent evidence follows the scan order: detection, BeforeConsent, then Reject. */}
-              <section className="result-group" aria-label="Cookie consent results">
+              <section
+                className="result-group"
+                aria-label="Cookie consent results"
+              >
                 <header className="result-group-heading">
                   <h2>Cookie consent results</h2>
                 </header>
@@ -101,6 +104,7 @@ export default function ScanPage() {
                   <ObservationResultsLoader scanId={scanId} kind="network" />
                 </div>
                 <RejectResultLoader scanId={scanId} />
+                <AcceptResultLoader scanId={scanId} />
               </section>
             </ScanStatus>
           )}

@@ -22,7 +22,7 @@ export default function AcceptResultLoader({ scanId }) {
 
         if (!active) return;
 
-          // The endpoint may return HTTP 200 before Accept is saved.
+        // The endpoint may return HTTP 200 before Accept is saved.
         if (result.accept) {
           setSnapshot({
             scanId,
@@ -34,10 +34,15 @@ export default function AcceptResultLoader({ scanId }) {
         }
 
         scheduleRetry();
+      } catch (error) {
+        if (!active || error.name === "AbortError") return;
 
-      } 
+        // A temporary 404 may mean the result is not saved yet.
+        // Other errors are retried too, until the time limit.
+        scheduleRetry(error);
+      }
     }
-        function scheduleRetry(error = null) {
+    function scheduleRetry(error = null) {
       if (Date.now() - startedAt >= MAX_WAIT_MS) {
         setSnapshot({
           scanId,
@@ -50,7 +55,7 @@ export default function AcceptResultLoader({ scanId }) {
 
       retryTimer = setTimeout(load, RETRY_INTERVAL_MS);
     }
-void load();
+    void load();
 
     return () => {
       active = false;
@@ -62,8 +67,7 @@ void load();
   if (!scanId) return null;
 
   // Never display the previous scan's result for a new scan ID.
-  const current =
-    snapshot?.scanId === scanId ? snapshot : null;
+  const current = snapshot?.scanId === scanId ? snapshot : null;
 
   if (!current) {
     return (

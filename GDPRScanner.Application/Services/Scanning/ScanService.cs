@@ -120,6 +120,10 @@ namespace GDPRScanner.Application.Services.Scanning
                 ScanId = state.Id,
                 Url = state.Url,
                 Status = state.Status,
+                Phase = state.Phase,
+                StartedAtUtc = state.StartedAtUtc,
+                CompletedAtUtc = state.CompletedAtUtc,
+                Revision = state.Revision,
                 ErrorMessage = state.ErrorMessage ?? string.Empty
             };
         }

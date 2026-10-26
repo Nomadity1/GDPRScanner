@@ -1,6 +1,7 @@
 // Provides stage timing and shared browser lifetime/cleanup handling.
 using GDPRScanner.Infrastructure.Diagnostics;
 using Microsoft.Extensions.Logging;
+using GDPRScanner.Shared.Enums;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Models.Consent;
@@ -25,6 +26,7 @@ public class WebsiteScanner : IWebsiteScanner
 {
     // Write stage and navigation diagnostics so a slow scan can be traced in Azure logs.
     private readonly ILogger<WebsiteScanner> _logger;
+    private readonly IScanProgressReporter? _progress;
     private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
     private readonly IConsentPageScanner _consentScanner;
     private readonly Func<string, Task<bool>> _isAllowed;
@@ -44,13 +46,13 @@ public class WebsiteScanner : IWebsiteScanner
         IConsentPageScanner consentScanner,
         IRejectPageScanner rejectScanner,
         IAcceptPageScanner acceptPageScanner,
-        ILogger<WebsiteScanner>? logger = null)
+        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
         : this(
             privacyPolicyLocator,
             UrlSafetyValidator.IsAllowedAsync,
             consentScanner: consentScanner,
             rejectScanner: rejectScanner,
-            acceptPageScanner: acceptPageScanner, logger: logger)
+            acceptPageScanner: acceptPageScanner, logger: logger, progress: progress)
     {
     }
 
@@ -62,10 +64,11 @@ public class WebsiteScanner : IWebsiteScanner
         IConsentPageScanner? consentScanner = null,
         IRejectPageScanner? rejectScanner = null,
         IAcceptPageScanner? acceptPageScanner = null,
-        ILogger<WebsiteScanner>? logger = null)
+        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
     {
         // Allow existing callers/tests without a logger; production supplies one through dependency injection.
         _logger = logger ?? NullLogger<WebsiteScanner>.Instance;
+        _progress = progress;
         _privacyPolicyLocator = privacyPolicyLocator;
         // Existing tests can keep their local URL validator and use the real detector.
         _consentScanner = consentScanner ?? new ConsentScanner(
@@ -97,7 +100,7 @@ public class WebsiteScanner : IWebsiteScanner
         return await PlaywrightSession.RunAsync(
             Playwright.CreateAsync,
             browser => CollectAsync(scanId, browser, url, cancellationToken),
-            _logger, scanId, cancellationToken);
+            _logger, scanId, cancellationToken, progress: _progress);
     }
 
     // COLLECT TASK
@@ -117,6 +120,7 @@ public class WebsiteScanner : IWebsiteScanner
         PrivacyPolicyObservation policyObservation;
         string finalUrl;
 
+        await ReportPhaseAsync(ScanPhase.Baseline, cancellationToken);
         // Measure baseline work, including leaving its isolated context, before starting other scenarios.
         using (new ScanStage(_logger, scanId, "Baseline and consent detection"))
         await using (var baselineContext =
@@ -167,6 +171,7 @@ public class WebsiteScanner : IWebsiteScanner
                 observer.Stop(page);
             }
 
+            await ReportPhaseAsync(ScanPhase.ConsentDetection, cancellationToken);
             // Detect the banner only after the baseline measurements are captured.
             var baselineConsent = await _consentScanner.ScanPageAsync(
                 scanId,
@@ -175,6 +180,7 @@ public class WebsiteScanner : IWebsiteScanner
 
             consentObservation = baselineConsent.Observation;
 
+            await ReportPhaseAsync(ScanPhase.PolicyLinkDetection, cancellationToken);
             candidates = await page.Locator("a[href]")
                 .EvaluateAllAsync<PrivacyPolicyLinkCandidate[]>(
                     """
@@ -225,6 +231,9 @@ public class WebsiteScanner : IWebsiteScanner
             AcceptResult = acceptResult
         };
     }
+
+    private Task ReportPhaseAsync(ScanPhase phase, CancellationToken token) =>
+        _progress?.ReportAsync(phase, token) ?? Task.CompletedTask;
 
     // HELPER METHODS
 
@@ -306,6 +315,7 @@ public class WebsiteScanner : IWebsiteScanner
         CancellationToken cancellationToken)
     {
         // Record how long Reject takes, including failures or cancellation.
+        await ReportPhaseAsync(ScanPhase.Reject, cancellationToken);
         using var stage = new ScanStage(_logger, scanId, "Reject scenario" );
         try
         {
@@ -349,6 +359,7 @@ public class WebsiteScanner : IWebsiteScanner
         CancellationToken cancellationToken)
     {
         // Record how long Accept takes, including failures or cancellation.
+        await ReportPhaseAsync(ScanPhase.Accept, cancellationToken);
         using var stage = new ScanStage(_logger, scanId, "Accept scenario" );
         try
         {

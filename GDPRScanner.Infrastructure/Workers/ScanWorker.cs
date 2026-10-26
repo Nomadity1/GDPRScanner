@@ -131,6 +131,9 @@ public class ScanWorker : BackgroundService
                     await using var scope =
                         _scopeFactory.CreateAsyncScope();
 
+                    var progress = scope.ServiceProvider.GetService<IScanProgressReporter>();
+                    progress?.Initialize(job.ScanId);
+
                     var scanner = scope.ServiceProvider
                         .GetRequiredService<IWebsiteScanner>();
 
@@ -248,6 +251,8 @@ public class ScanWorker : BackgroundService
                                 ?? throw new InvalidOperationException("Scanner returned no policy observation."),
                             timeoutCts.Token), timeoutCts.Token);
                     }
+
+                    await (progress?.ReportAsync(ScanPhase.SavingResults, timeoutCts.Token) ?? Task.CompletedTask);
 
                     // Call the rules engine to evaluate scan results
                     policyRulesEngine.Evaluate(context);

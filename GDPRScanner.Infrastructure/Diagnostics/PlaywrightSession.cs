@@ -2,6 +2,8 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Shared.Enums;
 
 namespace GDPRScanner.Infrastructure.Diagnostics;
 
@@ -13,7 +15,8 @@ internal static class PlaywrightSession
         Func<Task<IPlaywright>> create,
         Func<IBrowser, Task<T>> operation,
         ILogger logger, Guid scanId, CancellationToken token,
-        TimeSpan? cleanupBudget = null)
+        TimeSpan? cleanupBudget = null, IScanProgressReporter? progress = null,
+        ScanPhase startupPhase = ScanPhase.StartingBrowser)
     {
         IPlaywright? playwright = null;
         IBrowser? browser = null;
@@ -21,6 +24,7 @@ internal static class PlaywrightSession
         try
         {
             token.ThrowIfCancellationRequested();
+            await (progress?.ReportAsync(startupPhase, token) ?? Task.CompletedTask);
             using (new ScanStage(logger, scanId, "Chromium startup"))
             {
                 // Retain ownership if launch returns after cancellation.
@@ -38,6 +42,8 @@ internal static class PlaywrightSession
         }
         finally
         {
+            // Report cleanup even when the scan's own cancellation token has already been cancelled.
+            await (progress?.ReportAsync(ScanPhase.ClosingBrowser) ?? Task.CompletedTask);
             using var stage = new ScanStage(logger, scanId, "Browser cleanup");
             var timer = Stopwatch.StartNew();
             var budget = cleanupBudget ?? CleanupBudget;

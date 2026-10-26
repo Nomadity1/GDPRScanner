@@ -1,6 +1,8 @@
 // Reuse the same stage logging and browser cleanup rules as the main website scan.
 using GDPRScanner.Infrastructure.Diagnostics;
 using Microsoft.Extensions.Logging;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.Logging.Abstractions;
 using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
@@ -20,6 +22,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
 {
     // Record policy retrieval and cleanup diagnostics in the application logs.
     private readonly ILogger<PrivacyPolicyFetcher> _logger;
+    private readonly IScanProgressReporter? _progress;
     private readonly Func<Task<IPlaywright>> _createPlaywright;
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
@@ -30,8 +33,8 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
     }
 
     // Dependency injection supplies the production logger; the parameterless constructor remains available.
-    public PrivacyPolicyFetcher(ILogger<PrivacyPolicyFetcher> logger)
-        : this(Playwright.CreateAsync, UrlSafetyValidator.IsAllowedAsync, logger: logger)
+    public PrivacyPolicyFetcher(ILogger<PrivacyPolicyFetcher> logger, IScanProgressReporter? progress = null)
+        : this(Playwright.CreateAsync, UrlSafetyValidator.IsAllowedAsync, logger: logger, progress: progress)
     {
     }
 
@@ -40,10 +43,11 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         Func<Task<IPlaywright>> createPlaywright,
         Func<string, Task<bool>> isAllowed,
         float timeoutMs = 30_000,
-        ILogger<PrivacyPolicyFetcher>? logger = null)
+        ILogger<PrivacyPolicyFetcher>? logger = null, IScanProgressReporter? progress = null)
     {
         // Tests and older callers can omit logging without needing a real application host.
         _logger = logger ?? NullLogger<PrivacyPolicyFetcher>.Instance;
+        _progress = progress;
         _createPlaywright = createPlaywright;
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
@@ -80,7 +84,8 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
                     context.SetDefaultTimeout(_timeoutMs);
                     return await ReadPolicyAsync(context, observationId, policyUrl, cancellationToken);
                 },
-                _logger, observationId, cancellationToken);
+                _logger, observationId, cancellationToken, progress: _progress,
+                startupPhase: ScanPhase.StartingPolicyBrowser);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -105,6 +110,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         bool requirePdf = false)
     {
 
+        await (_progress?.ReportAsync(ScanPhase.RetrievingPolicy, cancellationToken) ?? Task.CompletedTask);
         // Inspect every browser request made by the policy page.
         // Policy requests share the scan cancellation token and include their observation ID in diagnostics.
         var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs, capturePolicyPdf: true, logger: _logger, cancellationToken: cancellationToken, scanId: observationId);

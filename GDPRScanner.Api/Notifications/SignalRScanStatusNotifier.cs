@@ -10,10 +10,12 @@ namespace GDPRScanner.Api.Notifications;
 public class SignalRScanStatusNotifier : IScanStatusNotifier
 {
     private readonly IHubContext<ScanHub> _hubContext;
+    private readonly IScanStateStore _states;
 
-    public SignalRScanStatusNotifier(IHubContext<ScanHub> hubContext)
+    public SignalRScanStatusNotifier(IHubContext<ScanHub> hubContext, IScanStateStore states)
     {
         _hubContext = hubContext;
+        _states = states;
     }
 
     public async Task NotifyStatusChangedAsync(
@@ -22,12 +24,18 @@ public class SignalRScanStatusNotifier : IScanStatusNotifier
         string? errorMessage,
         CancellationToken cancellationToken = default)
     {
+        // Read one current snapshot so delayed sends cannot pair an old status with a newer revision.
+        var state = _states.Get(scanId);
         // Use the same response structure as the status endpoint.
         var response = new ScanStatusResponse
         {
             ScanId = scanId,
-            Status = status,
-            ErrorMessage = errorMessage
+            Status = state?.Status ?? status,
+            ErrorMessage = state is null ? errorMessage : state.ErrorMessage,
+            Phase = state?.Phase,
+            StartedAtUtc = state?.StartedAtUtc,
+            CompletedAtUtc = state?.CompletedAtUtc,
+            Revision = state?.Revision ?? 0
         };
 
         // Send the update only to connections following this scan.

@@ -23,6 +23,10 @@ public sealed class ScanCancellationService(IScanStateStore states, IScanQueue q
             _running.Add(scanId, (source, null));
             cancellationToken = source.Token;
             state.Status = ScanStatus.Running;
+            state.StartedAtUtc = DateTime.UtcNow;
+            state.CompletedAtUtc = null;
+            state.Phase = ScanPhase.StartingBrowser;
+            state.Revision++;
             state.ErrorMessage = null;
             states.Update(state);
             return state;
@@ -39,6 +43,9 @@ public sealed class ScanCancellationService(IScanStateStore states, IScanQueue q
             {
                 queue.TryRemove(scanId);
                 state.Status = ScanStatus.Cancelled;
+                state.CompletedAtUtc = DateTime.UtcNow;
+                state.Phase = null;
+                state.Revision++;
                 state.ErrorMessage = null;
                 states.Update(state);
             }
@@ -46,6 +53,7 @@ public sealed class ScanCancellationService(IScanStateStore states, IScanQueue q
             {
                 // Only the worker can confirm Cancelled after the browser and its work have stopped.
                 state.Status = ScanStatus.Cancelling;
+                state.Revision++;
                 state.ErrorMessage = null;
                 states.Update(state);
                 // Run cancellation callbacks outside this lock so browser shutdown cannot block API/status transitions.
@@ -57,16 +65,42 @@ public sealed class ScanCancellationService(IScanStateStore states, IScanQueue q
         }
     }
 
+    // Use the same lock as cancellation so a progress update cannot revive a cancelled/finished scan.
+    public ScanState? UpdateProgress(Guid scanId, ScanPhase phase)
+    {
+        lock (_lock)
+        {
+            var current = states.Get(scanId);
+            if (current is null || current.Status is not (ScanStatus.Running or ScanStatus.Cancelling))
+                return null;
+            if (current.Status == ScanStatus.Cancelling && phase != ScanPhase.ClosingBrowser)
+                return null;
+            if (current.Phase != phase)
+            {
+                current.Phase = phase;
+                current.Revision++;
+                states.Update(current);
+            }
+            return current;
+        }
+    }
+
     public void Finish(ScanState state, bool cleanupFailed)
     {
         lock (_lock)
         {
             // A cancellation accepted before completion wins, unless cleanup itself was unsafe.
-            if (!cleanupFailed && states.Get(state.Id)?.Status == ScanStatus.Cancelling)
+            var current = states.Get(state.Id);
+            if (!cleanupFailed && current?.Status == ScanStatus.Cancelling)
             {
                 state.Status = ScanStatus.Cancelled;
                 state.ErrorMessage = null;
             }
+            // The worker owns an older snapshot; preserve the latest timing/revision when it finishes.
+            state.StartedAtUtc = current?.StartedAtUtc ?? state.StartedAtUtc;
+            state.CompletedAtUtc = DateTime.UtcNow;
+            state.Phase = null;
+            state.Revision = (current?.Revision ?? state.Revision) + 1;
             states.Update(state);
             if (_running.Remove(state.Id, out var running))
             {

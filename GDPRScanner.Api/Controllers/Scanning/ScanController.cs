@@ -69,6 +69,8 @@ public class ScanController : ControllerBase
         return Ok(new ScanStatusResponse
         {
             ScanId = id, Status = current.Status,
+            Phase = current.Phase, StartedAtUtc = current.StartedAtUtc,
+            CompletedAtUtc = current.CompletedAtUtc, Revision = current.Revision,
             ErrorMessage = string.IsNullOrEmpty(current.ErrorMessage) ? null : current.ErrorMessage
         });
     }
@@ -102,6 +104,10 @@ public class ScanController : ControllerBase
         {
             ScanId = result.ScanId,
             Status = result.Status,
+            Phase = result.Phase,
+            StartedAtUtc = result.StartedAtUtc,
+            CompletedAtUtc = result.CompletedAtUtc,
+            Revision = result.Revision,
 
             // Return null when there is no error message.
             ErrorMessage = string.IsNullOrWhiteSpace(result.ErrorMessage)

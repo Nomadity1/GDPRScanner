@@ -1,4 +1,6 @@
 using GDPRScanner.Application.Models.Consent;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Shared.Enums;
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
@@ -26,6 +28,10 @@ public class ScanScenarioCancellationTests
         var reject = new Mock<IRejectPageScanner>();
         var accept = new Mock<IAcceptPageScanner>();
         var detectionCount = 0;
+        var phases = new List<ScanPhase>();
+        var progress = new Mock<IScanProgressReporter>();
+        progress.Setup(x => x.ReportAsync(It.IsAny<ScanPhase>(), It.IsAny<CancellationToken>()))
+            .Returns((ScanPhase current, CancellationToken _) => { phases.Add(current); return Task.CompletedTask; });
         async Task Hold(IPage page, CancellationToken token)
         {
             entered.TrySetResult(page.Context.Browser!);
@@ -55,7 +61,7 @@ public class ScanScenarioCancellationTests
                 return new AcceptScanResult { Status = AcceptScenarioStatus.ControlMissing };
             });
         var scanner = new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync,
-            consentScanner: consent.Object, rejectScanner: reject.Object, acceptPageScanner: accept.Object);
+            consentScanner: consent.Object, rejectScanner: reject.Object, acceptPageScanner: accept.Object, progress: progress.Object);
         using var cts = new CancellationTokenSource();
         var scan = scanner.ScanAsync(Guid.NewGuid(), server.Origin, cts.Token);
         try
@@ -65,6 +71,12 @@ public class ScanScenarioCancellationTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scan.WaitAsync(TimeSpan.FromSeconds(12)));
             // Returning cancellation is not enough: the owned browser must also be closed.
             Assert.False(browser.IsConnected);
+            Assert.Equal(ScanPhase.StartingBrowser, phases.First());
+            Assert.Contains(ScanPhase.Baseline, phases);
+            Assert.Contains(ScanPhase.ConsentDetection, phases);
+            if (phase == "reject") Assert.Contains(ScanPhase.Reject, phases);
+            if (phase == "accept") Assert.Contains(ScanPhase.Accept, phases);
+            Assert.Equal(ScanPhase.ClosingBrowser, phases.Last());
         }
         finally
         {

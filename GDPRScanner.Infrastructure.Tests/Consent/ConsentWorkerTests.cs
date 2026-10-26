@@ -85,6 +85,8 @@ public class ConsentWorkerTests
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
         services.AddScoped<RejectComparisonService>();
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(states);
         services.AddSingleton<IWebsiteScanner>(scanner.Object);

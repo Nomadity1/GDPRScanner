@@ -1,41 +1,85 @@
 ﻿
 using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Models.Consent;
+using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Shared.DTOs.Consent;
+using GDPRScanner.Shared.DTOs.Cookies;
+using GDPRScanner.Shared.DTOs.Network;
+using GDPRScanner.Shared.Responses.Consent;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GDPRScanner.Api.Controllers;
 
 [ApiController]
-[Route("api/scans/{scanId:guid}/accept")]
-public sealed class AcceptController : ControllerBase
+[Route("api/scans")]
+public sealed class AcceptController(AcceptResultService results, IScanStateStore scans) : ControllerBase
 {
-    private readonly IAcceptResultStore _store;
-
-    public AcceptController(IAcceptResultStore store)
+    [HttpGet("{scanId:guid}/accept")]
+    [ProducesResponseType(typeof(RejectResultResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AcceptResultResponse>> GetResultAsync(
+        string scanId, CancellationToken cancellationToken)
     {
-        _store = store;
-    }
+        if (!Guid.TryParse(scanId, out var id))
+            return BadRequest(new { message = "Invalid scan ID." });
 
-    // Retrieves the saved result of the Accept consent scenario
-    // Does not start a new scan or click the Accept button again
-    
-    [HttpGet]
-    public async Task<ActionResult<AcceptScenarioResult>> GetAsync(
-        Guid scanId,
-        CancellationToken cancellationToken)
-    {
-        var result = await _store.GetAsync(
-            scanId,
-            cancellationToken);
+        var scan = scans.Get(id);
+        if (scan is null)
+            return NotFound(new { message = "Scan not found." });
 
-        if (result is null)
+        var result = await results.GetAsync(id, cancellationToken);
+        var comparison = result?.Comparison;
+        return Ok(new AcceptResultResponse
         {
-            return NotFound(new
+            ScanId = scan.Id,
+            ScannedUrl = scan.Url,
+            Status = scan.Status,
+            ErrorMessage = scan.ErrorMessage,
+            Accept = result is null ? null : new AcceptScenarioDto
             {
-                message = "Accept scenario result is not available yet."
-            });
-        }
-
-        return Ok(result);
+                Status = result.Scenario.Status.ToString(),
+                AcceptanceMethod = result.Scenario.AcceptanceMethod.ToString(),
+                ErrorMessage = result.Scenario.ErrorMessage,
+                Cookies = result.Scenario.Cookies.Select(MapCookie).ToArray(),
+                NetworkRequests = result.Scenario.NetworkRequests.Select(MapRequest).ToArray(),
+                // Preserve null instead of fabricating an empty comparison after failure.
+                Comparison = comparison is null ? null : new AcceptComparisonDto
+                {
+                    AddedCookies = comparison.AddedCookies.Select(MapCookie).ToArray(),
+                    RemovedCookies = comparison.RemovedCookies.Select(MapCookie).ToArray(),
+                    RemainingCookies = comparison.RemainingCookies.Select(MapCookie).ToArray(),
+                    AddedRequests = comparison.AddedRequests.Select(MapRequest).ToArray(),
+                    RemovedRequests = comparison.RemovedRequests.Select(MapRequest).ToArray(),
+                    RemainingRequests = comparison.RemainingRequests.Select(MapRequest).ToArray()
+                }
+            }
+        });
     }
+
+    // Reuse the existing public observation contracts in both raw data and comparisons.
+    private static CookieObservationDto MapCookie(CookieObservation cookie) => new()
+    {
+        Id = cookie.Id,
+        Name = cookie.Name,
+        Domain = cookie.Domain,
+        Path = cookie.Path,
+        Secure = cookie.Secure,
+        HttpOnly = cookie.HttpOnly,
+        SameSite = cookie.SameSite,
+        ExpiresAtUtc = cookie.ExpiresAtUtc,
+        ConsentState = cookie.ConsentState.ToString()
+    };
+
+    private static NetworkRequestObservationDto MapRequest(NetworkRequestObservation request) => new()
+    {
+        Id = request.Id,
+        RequestUrl = request.RequestUrl,
+        Domain = request.Domain,
+        ResourceType = request.ResourceType,
+        ConsentState = request.ConsentState.ToString()
+    };
 }

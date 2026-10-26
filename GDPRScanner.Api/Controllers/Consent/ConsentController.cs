@@ -13,10 +13,10 @@ public sealed class ConsentController(
     IScanStateStore scans) : ControllerBase
 {
     [HttpGet("{scanId}/consent")]
-    [ProducesResponseType(typeof(ConsentResultResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AcceptResultResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ConsentResultResponse>> Get(
+    public async Task<ActionResult<AcceptResultResponse>> Get(
         string scanId,
         CancellationToken cancellationToken)
     {
@@ -32,7 +32,7 @@ public sealed class ConsentController(
 
         // Known scans return 200 even when no consent observation has been saved.
         // The frontend can use Status to distinguish pending and completed scans.
-        return Ok(new ConsentResultResponse
+        return Ok(new AcceptResultResponse
         {
             ScanId = scan.Id,
             ScannedUrl = scan.Url,

@@ -1,3 +1,7 @@
+// Reuse the same stage logging and browser cleanup rules as the main website scan.
+using GDPRScanner.Infrastructure.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
@@ -14,6 +18,8 @@ namespace GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 /// </summary>
 public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
 {
+    // Record policy retrieval and cleanup diagnostics in the application logs.
+    private readonly ILogger<PrivacyPolicyFetcher> _logger;
     private readonly Func<Task<IPlaywright>> _createPlaywright;
     private readonly Func<string, Task<bool>> _isAllowed;
     private readonly float _timeoutMs;
@@ -23,12 +29,21 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
     {
     }
 
+    // Dependency injection supplies the production logger; the parameterless constructor remains available.
+    public PrivacyPolicyFetcher(ILogger<PrivacyPolicyFetcher> logger)
+        : this(Playwright.CreateAsync, UrlSafetyValidator.IsAllowedAsync, logger: logger)
+    {
+    }
+
     // Tests can supply controlled browser responses without network access.
     internal PrivacyPolicyFetcher(
         Func<Task<IPlaywright>> createPlaywright,
         Func<string, Task<bool>> isAllowed,
-        float timeoutMs = 30_000)
+        float timeoutMs = 30_000,
+        ILogger<PrivacyPolicyFetcher>? logger = null)
     {
+        // Tests and older callers can omit logging without needing a real application host.
+        _logger = logger ?? NullLogger<PrivacyPolicyFetcher>.Instance;
         _createPlaywright = createPlaywright;
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
@@ -49,37 +64,23 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
                 "The policy URL is not allowed.");
         }
 
-        // Create a dedicated Playwright instance for this fetch operation.
-        using var playwright = await _createPlaywright();
-        cancellationToken.ThrowIfCancellationRequested();
-
+        // This method receives a policy observation ID, so the stage name makes that distinction explicit.
+        using var stage = new ScanStage(_logger, observationId, "Policy retrieval (observation ID)");
         try
         {
-
-            // Launch Chromium without displaying a browser window.
-            await using var browser =
-                await playwright.Chromium.LaunchAsync(
-                    new BrowserTypeLaunchOptions
-                    {
-                        Headless = true,
-                        Timeout = 30_000
-                    });
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // Use an isolated browser context for this policy request.
-            await using var context =
-                await browser.NewContextAsync(new BrowserNewContextOptions
+            // Own the policy browser in a session that also cleans up when retrieval is cancelled.
+            return await PlaywrightSession.RunAsync(
+                _createPlaywright,
+                async browser =>
                 {
-                    ServiceWorkers = ServiceWorkerPolicy.Block
-                });
-
-            // Bound navigation and extraction, including pages with no body element.
-            context.SetDefaultTimeout(_timeoutMs);
-
-            // On cancellation, stop awaiting page work and dispose the context/browser.
-            return await ReadPolicyAsync(context, observationId, policyUrl, cancellationToken)
-                .WaitAsync(cancellationToken);
+                    await using var context = await browser.NewContextAsync(new()
+                    {
+                        ServiceWorkers = ServiceWorkerPolicy.Block
+                    });
+                    context.SetDefaultTimeout(_timeoutMs);
+                    return await ReadPolicyAsync(context, observationId, policyUrl, cancellationToken);
+                },
+                _logger, observationId, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -105,11 +106,13 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
     {
 
         // Inspect every browser request made by the policy page.
-        var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs, capturePolicyPdf: true);
-        await context.RouteAsync("**/*", guard.HandleAsync);
+        // Policy requests share the scan cancellation token and include their observation ID in diagnostics.
+        var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs, capturePolicyPdf: true, logger: _logger, cancellationToken: cancellationToken, scanId: observationId);
+        // Stop waiting if the scan is cancelled; the owning session closes any pending browser work.
+        await context.RouteAsync("**/*", guard.HandleAsync).WaitAsync(cancellationToken);
 
         // Create a page inside the isolated browser context.
-        var page = await context.NewPageAsync();
+        var page = await context.NewPageAsync().WaitAsync(cancellationToken);
 
         // Navigate to the policy page with a finite timeout.
         var response = await page.GotoAsync(
@@ -118,7 +121,7 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
             {
                 WaitUntil = WaitUntilState.DOMContentLoaded,
                 Timeout = _timeoutMs
-            });
+            }).WaitAsync(cancellationToken);
 
         // Check cancellation before extracting page content.
         cancellationToken.ThrowIfCancellationRequested();

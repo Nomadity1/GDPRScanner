@@ -1,3 +1,7 @@
+// Provides Stopwatch for measuring how long scans and scan steps take.
+using System.Diagnostics;
+// Provides our scan timing and browser-cleanup helpers.
+using GDPRScanner.Infrastructure.Diagnostics;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Consent;
@@ -29,23 +33,49 @@ public class ScanWorker : BackgroundService
     private readonly ILogger<ScanWorker> _logger;
     private readonly IScanStatusNotifier _statusNotifier;
 
+    // Allows the worker to request application shutdown if scan cleanup fails.
+    // Nullable because some tests create the worker without an application host.
+    private readonly IHostApplicationLifetime? _applicationLifetime;
+
+    // Maximum time allowed for scan processing before cancellation is requested.
+    private readonly TimeSpan _scanBudget;
+
+    // Extra time allowed for scan work and cleanup to finish after cancellation.
+    // The worker must wait for this before deciding whether another job can start.
+    private readonly TimeSpan _cleanupGrace;
+
+    // Production uses a 60-second processing budget and allows 15 more seconds for cleanup.
     public ScanWorker(
         IScanQueue scanQueue,
         IScanStateStore scanStateStore,
         IServiceScopeFactory scopeFactory,
         ILogger<ScanWorker> logger,
-        IScanStatusNotifier statusNotifier)
+        IScanStatusNotifier statusNotifier,
+        IHostApplicationLifetime? applicationLifetime = null)
+        : this(scanQueue, scanStateStore, scopeFactory, logger, statusNotifier,
+            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(15), applicationLifetime)
+    {
+    }
+
+    // Tests can supply shorter budgets without changing the production limits.
+    internal ScanWorker(IScanQueue scanQueue, IScanStateStore scanStateStore,
+        IServiceScopeFactory scopeFactory, ILogger<ScanWorker> logger, IScanStatusNotifier statusNotifier,
+        TimeSpan scanBudget, TimeSpan cleanupGrace, IHostApplicationLifetime? applicationLifetime = null)
     {
         _scanQueue = scanQueue;
         _scanStateStore = scanStateStore;
         _scopeFactory = scopeFactory;
         _logger = logger;
         _statusNotifier = statusNotifier;
+        _applicationLifetime = applicationLifetime;
+        _scanBudget = scanBudget;
+        _cleanupGrace = cleanupGrace;
     }
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
+        _logger.LogInformation("Scan worker started.");
         try
         {
             // Keep processing jobs until the application stops.
@@ -67,6 +97,11 @@ public class ScanWorker : BackgroundService
                     continue;
                 }
 
+                // Measure the job duration for the final log entry; this timer does not cancel work.
+                var jobTimer = Stopwatch.StartNew();
+                // Remember unsafe cleanup so the worker can stop after saving the final status.
+                var cleanupFailed = false;
+                _logger.LogInformation("Scan {ScanId}: dequeued.", job.ScanId);
                 // Save the running status before publishing it.
                 state.Status = ScanStatus.Running;
                 state.ErrorMessage = null;
@@ -84,7 +119,8 @@ public class ScanWorker : BackgroundService
                     CancellationTokenSource.CreateLinkedTokenSource(
                         stoppingToken);
 
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(60));
+                // This is one shared processing limit, not a fresh limit for each scan stage.
+                timeoutCts.CancelAfter(_scanBudget);
 
                 try
                 {
@@ -131,10 +167,8 @@ public class ScanWorker : BackgroundService
                         .GetRequiredService<AcceptComparisonService>();
 
                     // Finish this scan before taking another job.
-                    var scanResult = await scanner.ScanAsync(
-                        job.ScanId,
-                        job.Url,
-                        timeoutCts.Token);
+                    var scanResult = await AwaitOperationAsync(scanner.ScanAsync(
+                        job.ScanId, job.Url, timeoutCts.Token), timeoutCts.Token);
 
                     // Save every attempted Accept outcome, including failed or missing-control scenarios
                     // Only completed measurements receive a comparison
@@ -206,11 +240,14 @@ public class ScanWorker : BackgroundService
                         }
                     }
                     // Continue with Privacy Policy processing 
-                    await privacyPolicyService.ProcessAsync(
-                        context,
-                        scanResult.PrivacyPolicyObservation
-                            ?? throw new InvalidOperationException("Scanner returned no policy observation."),
-                        timeoutCts.Token);
+                    using (new ScanStage(_logger, job.ScanId, "Policy analysis and retrieval"))
+                    {
+                        await AwaitOperationAsync(privacyPolicyService.ProcessAsync(
+                            context,
+                            scanResult.PrivacyPolicyObservation
+                                ?? throw new InvalidOperationException("Scanner returned no policy observation."),
+                            timeoutCts.Token), timeoutCts.Token);
+                    }
 
                     // Call the rules engine to evaluate scan results
                     policyRulesEngine.Evaluate(context);
@@ -270,6 +307,15 @@ public class ScanWorker : BackgroundService
 
                     state.Status = ScanStatus.Completed;
                 }
+                // Unfinished browser work is different from a normal scan failure: do not run another job.
+                catch (ScanCleanupException ex)
+                {
+                    cleanupFailed = true;
+                    state.Status = ScanStatus.Failed;
+                    state.ErrorMessage = "The scan was stopped because browser cleanup failed.";
+                    _logger.LogCritical(ex,
+                        "Scan {ScanId}: cleanup failed. Stopping the application; no further jobs will be started.", job.ScanId);
+                }
                 catch (OperationCanceledException)
                     when (stoppingToken.IsCancellationRequested)
                 {
@@ -281,6 +327,8 @@ public class ScanWorker : BackgroundService
                 catch (OperationCanceledException)
                     when (timeoutCts.IsCancellationRequested)
                 {
+                    _logger.LogWarning("Scan {ScanId}: exceeded {BudgetSeconds} second budget.",
+                        job.ScanId, _scanBudget.TotalSeconds);
                     // The scan exceeded its time limit.
                     state.Status = ScanStatus.Failed;
                     state.ErrorMessage =
@@ -301,6 +349,8 @@ public class ScanWorker : BackgroundService
                 }
                 finally
                 {
+                    _logger.LogInformation("Scan {ScanId}: finished with {Status} after {ElapsedMs} ms.",
+                        job.ScanId, state.Status, jobTimer.ElapsedMilliseconds);
                     // Save the final status before publishing it.
                     _scanStateStore.Update(state);
 
@@ -310,12 +360,49 @@ public class ScanWorker : BackgroundService
                         state.ErrorMessage,
                         stoppingToken);
                 }
+                // Request host shutdown instead of letting unfinished scans accumulate in the background.
+                if (cleanupFailed)
+                {
+                    _applicationLifetime?.StopApplication();
+                    return;
+                }
             }
         }
         catch (OperationCanceledException)
             when (stoppingToken.IsCancellationRequested)
         {
             // Normal shutdown while waiting for the next queued job.
+        }
+    }
+
+    // Apply the same cancellation and cleanup rules to operations that return a result.
+    private async Task<T> AwaitOperationAsync<T>(Task<T> operation, CancellationToken token)
+    {
+        await AwaitOperationAsync((Task)operation, token);
+        return await operation;
+    }
+
+    // WaitAsync stops our wait when cancelled; it does not forcibly stop the underlying task.
+    private async Task AwaitOperationAsync(Task operation, CancellationToken token)
+    {
+        try { await operation.WaitAsync(token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Cancellation requests closure inside the scanner; do not start another job
+            // until its task has actually finished, including browser/driver cleanup.
+            try { await operation.WaitAsync(_cleanupGrace); }
+            catch (TimeoutException) when (!operation.IsCompleted)
+            {
+                // Read any later exception so a task that outlives this wait cannot leave an unobserved fault.
+                _ = operation.ContinueWith(t => { _ = t.Exception; }, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                throw new ScanCleanupException("Scan work did not stop after cancellation and cleanup grace.");
+            }
+            catch (ScanCleanupException) { throw; }
+            catch when (operation.IsCompleted) { /* Cancellation can close pending browser calls. */ }
+            // After cleanup, preserve cancellation so this scan is reported as interrupted or timed out.
+            token.ThrowIfCancellationRequested();
         }
     }
 

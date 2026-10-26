@@ -1,10 +1,13 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Security;
 
 // Follow HTTP redirects explicitly: Playwright routing only intercepts the first hop.
+// Optional logging and cancellation connect request handling to the scan that owns this browser.
 internal sealed class BrowserRequestGuard(
-    Func<string, Task<bool>> isAllowed, float timeoutMs, bool capturePolicyPdf = false)
+    Func<string, Task<bool>> isAllowed, float timeoutMs, bool capturePolicyPdf = false,
+    ILogger? logger = null, CancellationToken cancellationToken = default, Guid? scanId = null)
 {
     public string? FinalDocumentUrl { get; private set; }
     public byte[]? PolicyPdfBytes { get; private set; }
@@ -18,15 +21,17 @@ internal sealed class BrowserRequestGuard(
         {
             for (var hop = 0; hop < 20; hop++)
             {
-                if (!await isAllowed(url))
+                // URL checks must respect cancellation too, including checks on redirected URLs.
+                if (!await isAllowed(url).WaitAsync(cancellationToken))
                 {
                     await route.AbortAsync("blockedbyclient");
                     return;
                 }
+                // Limit each fetch and stop waiting when the overall scan is cancelled.
                 var response = await route.FetchAsync(new RouteFetchOptions
                 {
                     Url = url, MaxRedirects = 0, Timeout = timeoutMs
-                });
+                }).WaitAsync(cancellationToken);
                 try
                 {
                     if (response.Status is 301 or 302 or 303 or 307 or 308 &&
@@ -100,8 +105,19 @@ internal sealed class BrowserRequestGuard(
             }
             await route.AbortAsync("failed");
         }
-        catch (PlaywrightException)
+        // Abort a cancelled request. Browser shutdown may already have removed the route.
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            try { await route.AbortAsync("aborted"); } catch (PlaywrightException) { }
+        }
+        // Log navigation failures with context instead of silently losing the reason for a failed page.
+        catch (PlaywrightException error)
+        {
+            // Only document failures are logged; omit query strings from the URL field.
+            if (route.Request.IsNavigationRequest)
+                logger?.LogWarning(error, "Scan {ScanId}: navigation request failed for {RequestUrl}.",
+                    scanId, Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                        ? uri.GetLeftPart(UriPartial.Path) : "invalid URL");
             try { await route.AbortAsync("failed"); } catch (PlaywrightException) { }
         }
     }

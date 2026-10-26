@@ -1,4 +1,4 @@
-﻿
+
 namespace GDPRScanner.Shared.Enums
 {
     // Categories for the status of a scan 
@@ -7,6 +7,9 @@ namespace GDPRScanner.Shared.Enums
         Queued,
         Running,
         Completed,
-        Failed
+        Failed,
+        // Append new values so existing numeric status values remain unchanged.
+        Cancelling,
+        Cancelled
     }
 }

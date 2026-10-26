@@ -28,10 +28,10 @@ namespace GDPRScanner.Infrastructure.Workers;
 public class ScanWorker : BackgroundService
 {
     private readonly IScanQueue _scanQueue;
-    private readonly IScanStateStore _scanStateStore;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ScanWorker> _logger;
     private readonly IScanStatusNotifier _statusNotifier;
+    private readonly ScanCancellationService _cancellation;
 
     // Allows the worker to request application shutdown if scan cleanup fails.
     // Nullable because some tests create the worker without an application host.
@@ -51,22 +51,24 @@ public class ScanWorker : BackgroundService
         IServiceScopeFactory scopeFactory,
         ILogger<ScanWorker> logger,
         IScanStatusNotifier statusNotifier,
-        IHostApplicationLifetime? applicationLifetime = null)
+        IHostApplicationLifetime? applicationLifetime = null,
+        ScanCancellationService? cancellation = null)
         : this(scanQueue, scanStateStore, scopeFactory, logger, statusNotifier,
-            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(15), applicationLifetime)
+            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(15), applicationLifetime, cancellation)
     {
     }
 
     // Tests can supply shorter budgets without changing the production limits.
     internal ScanWorker(IScanQueue scanQueue, IScanStateStore scanStateStore,
         IServiceScopeFactory scopeFactory, ILogger<ScanWorker> logger, IScanStatusNotifier statusNotifier,
-        TimeSpan scanBudget, TimeSpan cleanupGrace, IHostApplicationLifetime? applicationLifetime = null)
+        TimeSpan scanBudget, TimeSpan cleanupGrace, IHostApplicationLifetime? applicationLifetime = null,
+        ScanCancellationService? cancellation = null)
     {
         _scanQueue = scanQueue;
-        _scanStateStore = scanStateStore;
         _scopeFactory = scopeFactory;
         _logger = logger;
         _statusNotifier = statusNotifier;
+        _cancellation = cancellation ?? new ScanCancellationService(scanStateStore, scanQueue);
         _applicationLifetime = applicationLifetime;
         _scanBudget = scanBudget;
         _cleanupGrace = cleanupGrace;
@@ -85,12 +87,13 @@ public class ScanWorker : BackgroundService
                 var job = await _scanQueue.DequeueAsync(stoppingToken);
 
                 // Retrieve the state created by ScanService.
-                var state = _scanStateStore.Get(job.ScanId);
+                // Atomically claim the job; a cancelled queued job must never start.
+                var state = _cancellation.TryStart(job.ScanId, out var userCancellation);
 
                 if (state is null)
                 {
                     _logger.LogWarning(
-                        "Scan state was not found for {ScanId}.",
+                        "Scan {ScanId} is missing or no longer queued; skipping it.",
                         job.ScanId);
 
                     // Skip this job and continue with the next one.
@@ -102,10 +105,7 @@ public class ScanWorker : BackgroundService
                 // Remember unsafe cleanup so the worker can stop after saving the final status.
                 var cleanupFailed = false;
                 _logger.LogInformation("Scan {ScanId}: dequeued.", job.ScanId);
-                // Save the running status before publishing it.
-                state.Status = ScanStatus.Running;
-                state.ErrorMessage = null;
-                _scanStateStore.Update(state);
+                // TryStart saved Running before this notification.
 
                 await TryNotifyStatusChangedAsync(
                     state.Id,
@@ -117,7 +117,7 @@ public class ScanWorker : BackgroundService
                 // or the scan exceeds its time limit.
                 using var timeoutCts =
                     CancellationTokenSource.CreateLinkedTokenSource(
-                        stoppingToken);
+                        stoppingToken, userCancellation);
 
                 // This is one shared processing limit, not a fresh limit for each scan stage.
                 timeoutCts.CancelAfter(_scanBudget);
@@ -316,6 +316,13 @@ public class ScanWorker : BackgroundService
                     _logger.LogCritical(ex,
                         "Scan {ScanId}: cleanup failed. Stopping the application; no further jobs will be started.", job.ScanId);
                 }
+                catch (OperationCanceledException) when (userCancellation.IsCancellationRequested)
+                {
+                    // AwaitOperationAsync has waited for scan cleanup before confirming cancellation.
+                    state.Status = ScanStatus.Cancelled;
+                    state.ErrorMessage = null;
+                    _logger.LogInformation("Scan {ScanId}: cancelled by the user.", job.ScanId);
+                }
                 catch (OperationCanceledException)
                     when (stoppingToken.IsCancellationRequested)
                 {
@@ -349,10 +356,10 @@ public class ScanWorker : BackgroundService
                 }
                 finally
                 {
+                    // Resolve a cancellation racing with completion, then release this job's token source.
+                    _cancellation.Finish(state, cleanupFailed);
                     _logger.LogInformation("Scan {ScanId}: finished with {Status} after {ElapsedMs} ms.",
                         job.ScanId, state.Status, jobTimer.ElapsedMilliseconds);
-                    // Save the final status before publishing it.
-                    _scanStateStore.Update(state);
 
                     await TryNotifyStatusChangedAsync(
                         state.Id,

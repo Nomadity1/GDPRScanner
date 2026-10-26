@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { getPrivacyPolicyResult } from "./scanApi";
+import { cancelScan, getPrivacyPolicyResult } from "./scanApi";
 
 // Restore the real fetch after each test.
 afterEach(() => {
@@ -81,4 +81,18 @@ test("returns scan metadata when the policy result is not available yet", async 
 
   expect(result).toEqual(expectedResult);
   expect(result.policy).toBeNull();
+});
+
+test("cancels the backend job using POST and returns its current status", async () => {
+  const snapshot = { scanId: "test-scan", status: "Cancelling" };
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => snapshot });
+  vi.stubGlobal("fetch", fetchMock);
+  expect(await cancelScan("test-scan")).toEqual(snapshot);
+  expect(fetchMock).toHaveBeenCalledWith("https://localhost:7059/api/scans/test-scan/cancel", { method: "POST" });
+});
+
+test.each([404, 500])("reports cancellation HTTP error %s", async status => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status }));
+  await expect(cancelScan("test-scan")).rejects.toThrow(status === 404
+    ? "The scan could not be found." : "Could not cancel the scan. Please try again.");
 });

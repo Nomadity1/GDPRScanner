@@ -17,10 +17,13 @@ namespace GDPRScanner.Application.Services.Scanning
         // Injecting interfaces for website scanning and scan state storage
         private readonly IScanStateStore _scanStateStore; // Stores the state of scans
         private readonly IScanQueue _scanQueue; // Manages the queue of scans
-        public ScanService(IScanStateStore scanStateStore, IScanQueue scanQueue)
+        private readonly ScanCancellationService _cancellation;
+        public ScanService(IScanStateStore scanStateStore, IScanQueue scanQueue,
+            ScanCancellationService? cancellation = null)
         {
             _scanStateStore = scanStateStore;
             _scanQueue = scanQueue;
+            _cancellation = cancellation ?? new ScanCancellationService(scanStateStore, scanQueue);
         }
 
         // 1. Receive and validate URL
@@ -94,6 +97,9 @@ namespace GDPRScanner.Application.Services.Scanning
                 ErrorMessage = string.Empty
             };
         }
+
+        // Request cancellation of the scan itself, not just the caller's HTTP request.
+        public ScanState? CancelScan(Guid scanId) => _cancellation.RequestCancellation(scanId);
 
         // 2.  Retrieve the current status of an existing scan
         public ScanResult? GetScanStatus(Guid scanId)

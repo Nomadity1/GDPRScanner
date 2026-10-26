@@ -30,13 +30,17 @@ namespace GDPRScanner.Infrastructure.Tests.Scanning;
 public class ScanWorkerRecoveryTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    // Run both outcomes: cleanup completes, or it remains stuck past the allowed grace period.
-    public async Task Timeout_ContinuesOnlyAfterCleanup_OtherwiseStopsApplication(bool stuck)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    // Both timeout and user cancellation must wait for cleanup before another job starts.
+    public async Task Cancellation_ContinuesOnlyAfterCleanup_OtherwiseStopsApplication(bool stuck, bool userCancelled)
     {
         var queue = new InMemoryScanQueue();
         var states = new InMemoryScanStateStore();
+        var cancellation = new GDPRScanner.Application.Services.Scanning.ScanCancellationService(states, queue);
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lifetime = new Mock<IHostApplicationLifetime>();
         var scanner = new Mock<IWebsiteScanner>();
         var firstId = Guid.NewGuid();
@@ -49,6 +53,7 @@ public class ScanWorkerRecoveryTests
         scanner.Setup(x => x.ScanAsync(firstId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(async (Guid id, string url, CancellationToken token) =>
             {
+                firstStarted.TrySetResult();
                 try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
                 finally
                 {
@@ -85,7 +90,8 @@ public class ScanWorkerRecoveryTests
         await using var provider = services.BuildServiceProvider();
         using var worker = new ScanWorker(queue, states, provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<ScanWorker>.Instance, new NoOpScanStatusNotifier(),
-            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500), lifetime.Object);
+            userCancelled ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(100),
+            TimeSpan.FromMilliseconds(500), lifetime.Object, cancellation);
         foreach (var id in new[] { firstId, nextId })
         {
             states.Add(new ScanState { Id = id, Url = "https://example.com", Status = ScanStatus.Queued });
@@ -94,12 +100,16 @@ public class ScanWorkerRecoveryTests
         try
         {
             await worker.StartAsync(CancellationToken.None);
+            await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            if (userCancelled)
+                Assert.Equal(ScanStatus.Cancelling, cancellation.RequestCancellation(firstId)!.Status);
             await cleanupEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.False(nextStarted);
             Assert.Equal(ScanStatus.Queued, states.Get(nextId)!.Status);
             if (!stuck) releaseCleanup.TrySetResult();
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            while (states.Get(firstId)!.Status != ScanStatus.Failed ||
+            var finalStatus = userCancelled && !stuck ? ScanStatus.Cancelled : ScanStatus.Failed;
+            while (states.Get(firstId)!.Status != finalStatus ||
                 (!stuck && states.Get(nextId)!.Status != ScanStatus.Completed) ||
                 (stuck && !worker.ExecuteTask!.IsCompleted))
                 await Task.Delay(10, deadline.Token);
@@ -113,7 +123,8 @@ public class ScanWorkerRecoveryTests
             {
                 Assert.True(cleanupFinished);
                 Assert.True(nextStarted);
-                Assert.Equal("The scan exceeded the time limit.", states.Get(firstId)!.ErrorMessage);
+                if (userCancelled) Assert.Null(states.Get(firstId)!.ErrorMessage);
+                else Assert.Equal("The scan exceeded the time limit.", states.Get(firstId)!.ErrorMessage);
                 lifetime.Verify(x => x.StopApplication(), Times.Never);
             }
         }

@@ -23,6 +23,20 @@ export async function startScan(url) {
   return await response.json();
 }
 
+// Cancel the backend job. Aborting a fetch alone would leave the scan running.
+export async function cancelScan(scanId) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+  const response = await fetch(`${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/cancel`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw new Error(response.status === 404
+      ? "The scan could not be found."
+      : "Could not cancel the scan. Please try again.");
+  }
+  return await response.json();
+}
+
 // Fetch the current status for an existing scan.
 export async function getScanStatus(scanId) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;

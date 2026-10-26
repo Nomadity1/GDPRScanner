@@ -56,6 +56,8 @@ if (!builder.Environment.IsDevelopment())
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
+// The API and worker must use the same cancellation registry.
+builder.Services.AddSingleton<ScanCancellationService>();
 // Resolve a scanner inside the worker's separate scope for each scan job.
 // Share one consent detector within the scan's dependency-injection scope.
 // The page-based interface stays in Infrastructure because it uses Playwright.

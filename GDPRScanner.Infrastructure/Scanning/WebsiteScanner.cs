@@ -1,3 +1,7 @@
+// Provides stage timing and shared browser lifetime/cleanup handling.
+using GDPRScanner.Infrastructure.Diagnostics;
+using Microsoft.Extensions.Logging;
+using GDPRScanner.Shared.Enums;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Models.Consent;
@@ -20,6 +24,9 @@ namespace GDPRScanner.Infrastructure.Scanning;
 // Class collecting information from a scanned webpage
 public class WebsiteScanner : IWebsiteScanner
 {
+    // Write stage and navigation diagnostics so a slow scan can be traced in Azure logs.
+    private readonly ILogger<WebsiteScanner> _logger;
+    private readonly IScanProgressReporter? _progress;
     private readonly IPrivacyPolicyLocator _privacyPolicyLocator;
     private readonly IConsentPageScanner _consentScanner;
     private readonly Func<string, Task<bool>> _isAllowed;
@@ -38,13 +45,14 @@ public class WebsiteScanner : IWebsiteScanner
         IPrivacyPolicyLocator privacyPolicyLocator,
         IConsentPageScanner consentScanner,
         IRejectPageScanner rejectScanner,
-        IAcceptPageScanner acceptPageScanner)
+        IAcceptPageScanner acceptPageScanner,
+        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
         : this(
             privacyPolicyLocator,
             UrlSafetyValidator.IsAllowedAsync,
             consentScanner: consentScanner,
             rejectScanner: rejectScanner,
-            acceptPageScanner: acceptPageScanner)
+            acceptPageScanner: acceptPageScanner, logger: logger, progress: progress)
     {
     }
 
@@ -55,8 +63,12 @@ public class WebsiteScanner : IWebsiteScanner
         float timeoutMs = 30_000,
         IConsentPageScanner? consentScanner = null,
         IRejectPageScanner? rejectScanner = null,
-        IAcceptPageScanner? acceptPageScanner = null)
+        IAcceptPageScanner? acceptPageScanner = null,
+        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
     {
+        // Allow existing callers/tests without a logger; production supplies one through dependency injection.
+        _logger = logger ?? NullLogger<WebsiteScanner>.Instance;
+        _progress = progress;
         _privacyPolicyLocator = privacyPolicyLocator;
         // Existing tests can keep their local URL validator and use the real detector.
         _consentScanner = consentScanner ?? new ConsentScanner(
@@ -84,35 +96,11 @@ public class WebsiteScanner : IWebsiteScanner
                 "The target URL is not allowed.");
         }
 
-        // Create a Playwright instance to handle browser automation
-        using var playwright = await Playwright.CreateAsync();
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Launch a Chromium browser in headless mode
-        // headless mode = the browser runs without a graphical user interface
-        await using var browser =
-            await playwright.Chromium.LaunchAsync(
-                new BrowserTypeLaunchOptions
-                {
-                    Headless = true,
-                    Timeout = 30_000
-                });
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Create an isolated browser context with lifespan over one scan
-        await using var context =
-            await browser.NewContextAsync(new BrowserNewContextOptions
-            {
-                ServiceWorkers = ServiceWorkerPolicy.Block
-            });
-
-        context.SetDefaultTimeout(_timeoutMs);
-
-        // Cancellation stops waiting immediately; disposal closes the active page.
-        return await CollectAsync(scanId, browser, url,
-            cancellationToken).WaitAsync(cancellationToken); // --------------BROWSER replaced CONTEXT
+        // Give the shared session ownership of the browser so cancellation also triggers cleanup.
+        return await PlaywrightSession.RunAsync(
+            Playwright.CreateAsync,
+            browser => CollectAsync(scanId, browser, url, cancellationToken),
+            _logger, scanId, cancellationToken, progress: _progress);
     }
 
     // COLLECT TASK
@@ -120,13 +108,6 @@ public class WebsiteScanner : IWebsiteScanner
         Guid scanId, IBrowser browser,
         string url, CancellationToken cancellationToken) // --------------BROWSER replaced CONTEXT
     {
-
-        // Allow safe and block unsafe browser requests
-        var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs);
-        await browser.Contexts[0].RouteAsync("**/*", guard.HandleAsync); // --------------BROWSER replaced CONTEXT
-
-        //// Create a new page within the browser context
-        //var page = await browser.Contexts[0].NewPageAsync(); // --------------BROWSER replaced CONTEXT
 
         // ***********************************************************************
         // BEFORE CONSENT
@@ -139,8 +120,11 @@ public class WebsiteScanner : IWebsiteScanner
         PrivacyPolicyObservation policyObservation;
         string finalUrl;
 
+        await ReportPhaseAsync(ScanPhase.Baseline, cancellationToken);
+        // Measure baseline work, including leaving its isolated context, before starting other scenarios.
+        using (new ScanStage(_logger, scanId, "Baseline and consent detection"))
         await using (var baselineContext =
-            await CreateContextAsync(browser, cancellationToken))
+            await CreateContextAsync(browser, scanId, cancellationToken))
         {
             var page = await baselineContext.NewPageAsync()
                 .WaitAsync(cancellationToken);
@@ -187,6 +171,7 @@ public class WebsiteScanner : IWebsiteScanner
                 observer.Stop(page);
             }
 
+            await ReportPhaseAsync(ScanPhase.ConsentDetection, cancellationToken);
             // Detect the banner only after the baseline measurements are captured.
             var baselineConsent = await _consentScanner.ScanPageAsync(
                 scanId,
@@ -195,6 +180,7 @@ public class WebsiteScanner : IWebsiteScanner
 
             consentObservation = baselineConsent.Observation;
 
+            await ReportPhaseAsync(ScanPhase.PolicyLinkDetection, cancellationToken);
             candidates = await page.Locator("a[href]")
                 .EvaluateAllAsync<PrivacyPolicyLinkCandidate[]>(
                     """
@@ -212,80 +198,6 @@ public class WebsiteScanner : IWebsiteScanner
                 finalUrl,
                 candidates);
         }
-
-        //// Initialise the observer to capture network requests and cookies before consent banners appear
-        //var beforeConsentObserver = new BeforeConsentObserver();
-
-        //// Start collecting requests BEFORE the first navigation
-        //beforeConsentObserver.Start(page);
-
-        //IReadOnlyCollection<CookieObservation> cookieObservations =
-        //    Array.Empty<CookieObservation>();
-
-        //IReadOnlyCollection<NetworkRequestObservation> networkObservations =
-        //    Array.Empty<NetworkRequestObservation>();
-
-        //string finalUrl;
-
-        //try
-        //{
-        //    // Navigate once. BeforeConsent and consent detection must describe this same page load.
-        //    var response = await page.GotoAsync(
-        //        url,
-        //        new PageGotoOptions
-        //        {
-        //            WaitUntil = WaitUntilState.Load,
-        //            Timeout = _timeoutMs
-        //        });
-
-        //    cancellationToken.ThrowIfCancellationRequested();
-
-        //    if (response is null || !response.Ok)
-        //        throw new HttpRequestException("The scanned page could not be retrieved.");
-
-        //    finalUrl = guard.FinalDocumentUrl ?? page.Url;
-        //    if (!await _isAllowed(finalUrl).WaitAsync(cancellationToken))
-        //        throw new InvalidOperationException("The final URL is not allowed.");
-
-        //    // Finish the first measurement before consent detection or future interactions.
-        //    cookieObservations =
-        //        await beforeConsentObserver.CaptureCookiesAsync(
-        //            context,
-        //            cancellationToken);
-        //    networkObservations =
-        //        beforeConsentObserver.GetNetworkObservations();
-        //    // Pass both collections to WebsiteScanResult
-        //}
-        //finally
-        //{
-        //    beforeConsentObserver.Stop(page);
-        //}
-
-        //// Reuse the open page. The detector must not navigate or create a second session.
-        //// Its Failed result does not discard the policy, cookie or network observations.
-        //var consentResult = await _consentScanner.ScanPageAsync(
-        //    scanId, page, cancellationToken);
-
-        //// Capture links in one browser operation. Indexed locators can shift while
-        //// page scripts insert banners or navigation links, causing links to be skipped.
-        //var candidates = await page.Locator("a[href]")
-        //    .EvaluateAllAsync<PrivacyPolicyLinkCandidate[]>("""
-        //        elements => elements
-        //            .map(element => ({
-        //                Href: element.getAttribute('href') || '',
-        //                LinkText: (element.innerText || '').trim()
-        //            }))
-        //            .filter(candidate => candidate.Href.trim().length > 0)
-        //        """);
-
-        //var observation =
-        //    _privacyPolicyLocator.Locate(
-        //        scanId,
-        //        finalUrl,
-        //        candidates);
-
-        //// BeforeConsent measurement, consent detection and policy-link collection
-        //// are complete before any consent interaction takes place.
 
         // ***********************************************************************
         // REJECT AND ACCEPT SCENARIOS 
@@ -320,10 +232,14 @@ public class WebsiteScanner : IWebsiteScanner
         };
     }
 
+    private Task ReportPhaseAsync(ScanPhase phase, CancellationToken token) =>
+        _progress?.ReportAsync(phase, token) ?? Task.CompletedTask;
+
     // HELPER METHODS
 
     private async Task<IBrowserContext> CreateContextAsync(
         IBrowser browser,
+        Guid scanId,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -335,11 +251,13 @@ public class WebsiteScanner : IWebsiteScanner
             })
             .WaitAsync(cancellationToken);
 
+        // Individual Playwright calls have a timeout as well as the shared scan cancellation budget.
         context.SetDefaultTimeout(_timeoutMs);
 
         try
         {
-            var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs);
+            // Pass the scan token and ID into request handling so requests can stop and errors can be traced.
+            var guard = new BrowserRequestGuard(_isAllowed, _timeoutMs, logger: _logger, cancellationToken: cancellationToken, scanId: scanId);
 
             await context.RouteAsync("**/*", guard.HandleAsync)
                 .WaitAsync(cancellationToken);
@@ -348,6 +266,7 @@ public class WebsiteScanner : IWebsiteScanner
         }
         catch
         {
+            // If setup fails, close the context; the outer session also bounds browser cleanup.
             await context.CloseAsync();
             throw;
         }
@@ -395,10 +314,13 @@ public class WebsiteScanner : IWebsiteScanner
         string url,
         CancellationToken cancellationToken)
     {
+        // Record how long Reject takes, including failures or cancellation.
+        await ReportPhaseAsync(ScanPhase.Reject, cancellationToken);
+        using var stage = new ScanStage(_logger, scanId, "Reject scenario" );
         try
         {
             await using var context = await CreateContextAsync(
-                browser, cancellationToken);
+                browser, scanId, cancellationToken);
 
             var page = await OpenScenarioPageAsync(
                 context, url, cancellationToken);
@@ -436,10 +358,13 @@ public class WebsiteScanner : IWebsiteScanner
         string url,
         CancellationToken cancellationToken)
     {
+        // Record how long Accept takes, including failures or cancellation.
+        await ReportPhaseAsync(ScanPhase.Accept, cancellationToken);
+        using var stage = new ScanStage(_logger, scanId, "Accept scenario" );
         try
         {
             await using var context = await CreateContextAsync(
-                browser, cancellationToken);
+                browser, scanId, cancellationToken);
 
             var page = await OpenScenarioPageAsync(
                 context, url, cancellationToken);

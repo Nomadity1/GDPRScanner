@@ -14,14 +14,18 @@ namespace GDPRScanner.Domain.Entities.Scanning
         // Property setting and carrying the status of the scan (e.g., Pending, InProgress, Completed, Failed)
         public ScanStatus Status { get; set; }
 
+        // Current work and ordering number for snapshots arriving through HTTP or SignalR.
+        public ScanPhase? Phase { get; set; }
+        public long Revision { get; set; }
+
         // Property setting and carrying the timestamp when the scan was created
         public DateTime CreatedAtUtc { get; init; }
 
         // Property setting and carrying the timestamp when the scan was started
-        public DateTime? StartedAtUtc { get; init; } // Nullable DateTime to indicate that the scan may not have started yet
+        public DateTime? StartedAtUtc { get; set; } // Nullable DateTime to indicate that the scan may not have started yet
 
         // Property setting and carrying the timestamp when the scan was completed
-        public DateTime? CompletedAtUtc { get; init; } // Nullable DateTime to indicate that the scan may not have completed yet
+        public DateTime? CompletedAtUtc { get; set; } // Nullable DateTime to indicate that the scan may not have completed yet
 
         // Property setting and carrying the error message if the scan failed, otherwise it can be null
         public string? ErrorMessage { get; set; }

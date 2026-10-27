@@ -37,6 +37,7 @@ public class ScanHubTests
         await Subscribe(second, secondId);
         var notifier = factory.Services.GetRequiredService<IScanStatusNotifier>();
 
+        SetStatus(factory, firstId, ScanStatus.Running);
         await notifier.NotifyStatusChangedAsync(firstId, ScanStatus.Running, null);
         var update = await Receive(first);
         Assert.Equal("ScanStatusChanged", update.GetProperty("target").GetString());
@@ -49,6 +50,7 @@ public class ScanHubTests
 
         await Invoke(first, "UnsubscribeFromScan", firstId.ToString());
         AssertCompletion(await Receive(first));
+        SetStatus(factory, firstId, ScanStatus.Completed);
         await notifier.NotifyStatusChangedAsync(firstId, ScanStatus.Completed, null);
         await Subscribe(first, secondId);
     }
@@ -60,12 +62,56 @@ public class ScanHubTests
         using var socket = await Connect(factory);
         var id = AddScan(factory);
         await Subscribe(socket, id);
+        SetStatus(factory, id, ScanStatus.Failed, "The scan exceeded the time limit.");
         await factory.Services.GetRequiredService<IScanStatusNotifier>()
             .NotifyStatusChangedAsync(id, ScanStatus.Failed, "The scan exceeded the time limit.");
         var body = (await Receive(socket)).GetProperty("arguments")[0];
         Assert.Equal(id, body.GetProperty("scanId").GetGuid());
         Assert.Equal("Failed", body.GetProperty("status").GetString());
         Assert.Equal("The scan exceeded the time limit.", body.GetProperty("errorMessage").GetString());
+    }
+
+    [Fact]
+    public async Task PhaseUpdate_UsesOriginalScanId_AndCanBeRecoveredThroughStatusEndpoint()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var socket = await Connect(factory);
+        var id = AddScan(factory);
+        var cancellation = factory.Services.GetRequiredService<GDPRScanner.Application.Services.Scanning.ScanCancellationService>();
+        var state = cancellation.TryStart(id, out _)!;
+        await Subscribe(socket, id);
+        using var scope = factory.Services.CreateScope();
+        var progress = scope.ServiceProvider.GetRequiredService<IScanProgressReporter>();
+        progress.Initialize(id);
+        await progress.ReportAsync(ScanPhase.RetrievingPolicy);
+        var body = (await Receive(socket)).GetProperty("arguments")[0];
+        Assert.Equal(id, body.GetProperty("scanId").GetGuid());
+        Assert.Equal("Running", body.GetProperty("status").GetString());
+        Assert.Equal("RetrievingPolicy", body.GetProperty("phase").GetString());
+        Assert.True(body.GetProperty("elapsedSeconds").GetDouble() >= 0);
+        Assert.Equal(state.StartedAtUtc, body.GetProperty("startedAtUtc").GetDateTime());
+        var revision = body.GetProperty("revision").GetInt64();
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        var snapshot = JsonDocument.Parse(await client.GetStringAsync($"/api/scans/{id}/status")).RootElement;
+        Assert.Equal("RetrievingPolicy", snapshot.GetProperty("phase").GetString());
+        Assert.Equal(revision, snapshot.GetProperty("revision").GetInt64());
+
+        // A delayed caller must not publish stale status with the newest phase/revision.
+        await factory.Services.GetRequiredService<IScanStatusNotifier>()
+            .NotifyStatusChangedAsync(id, ScanStatus.Queued, null);
+        Assert.Equal("Running", (await Receive(socket)).GetProperty("arguments")[0].GetProperty("status").GetString());
+        state.Status = ScanStatus.Completed;
+        cancellation.Finish(state, false);
+    }
+
+    private static void SetStatus(WebApplicationFactory<Program> factory, Guid id, ScanStatus status, string? error = null)
+    {
+        var states = factory.Services.GetRequiredService<IScanStateStore>();
+        var state = states.Get(id)!;
+        state.Status = status;
+        state.ErrorMessage = error;
+        state.Revision++;
+        states.Update(state);
     }
 
     private static Guid AddScan(WebApplicationFactory<Program> factory)

@@ -148,7 +148,8 @@ public class PrivacyPolicyFetcherBehaviorTests
     private void VerifyDisposed()
     {
         _context.Verify(x => x.DisposeAsync(), Times.Once);
-        _browser.Verify(x => x.DisposeAsync(), Times.Once);
+        // The shared session explicitly closes the browser before disposing its Playwright driver.
+        _browser.Verify(x => x.CloseAsync(It.IsAny<BrowserCloseOptions>()), Times.Once);
         _playwright.Verify(x => x.Dispose(), Times.Once);
     }
 }

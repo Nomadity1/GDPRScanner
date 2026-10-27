@@ -56,6 +56,10 @@ if (!builder.Environment.IsDevelopment())
 builder.Services.AddSingleton<IScanStateStore, InMemoryScanStateStore>();
 // Register a shared queue for pending scan jobs.
 builder.Services.AddSingleton<IScanQueue, InMemoryScanQueue>();
+// The API and worker must use the same cancellation registry.
+builder.Services.AddSingleton<ScanCancellationService>();
+// Share progress within one job, including its policy retrieval, without mixing concurrent scan IDs.
+builder.Services.AddScoped<IScanProgressReporter, GDPRScanner.Infrastructure.Diagnostics.ScanProgressReporter>();
 // Resolve a scanner inside the worker's separate scope for each scan job.
 // Share one consent detector within the scan's dependency-injection scope.
 // The page-based interface stays in Infrastructure because it uses Playwright.

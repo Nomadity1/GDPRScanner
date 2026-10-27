@@ -13,6 +13,9 @@ namespace GDPRScanner.Application.Abstractions.Scanning
         ValueTask EnqueueAsync(ScanJob job, 
             CancellationToken cancellationToken = default);
 
+        // Remove a waiting job and immediately free its queue slot.
+        bool TryRemove(Guid scanId);
+
         ValueTask<ScanJob> DequeueAsync(CancellationToken 
             cancellationToken = default);
     }

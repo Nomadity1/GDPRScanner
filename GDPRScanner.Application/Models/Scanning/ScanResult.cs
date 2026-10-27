@@ -10,6 +10,11 @@ namespace GDPRScanner.Application.Models.Scanning
         public ScanStatus Status { get; set; } // Status of the scan
         public string ErrorMessage { get; set; } = string.Empty; // Error message if the scan failed
 
+        public ScanPhase? Phase { get; set; }
+        public DateTime? StartedAtUtc { get; set; }
+        public DateTime? CompletedAtUtc { get; set; }
+        public long Revision { get; set; }
+
         //public bool IsCompliant { get; set; } // Indicates if the website is GDPR compliant
         //public List<string> IssuesFound { get; set; } = new List<string>(); // List of issues found during the scan
 

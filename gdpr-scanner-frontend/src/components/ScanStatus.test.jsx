@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import ScanStatus from "./ScanStatus";
-import { getScanStatus, getPrivacyPolicyResult } from "../api/scanApi";
+import { cancelScan, getScanStatus, getPrivacyPolicyResult } from "../api/scanApi";
 import PrivacyPolicyResultLoader from "./PrivacyPolicyResultLoader";
 import { createScanHubConnection } from "../api/signalRClient";
 
@@ -423,4 +423,142 @@ test("StrictMode leaves one active handler and cleans up both connections", asyn
   unmount();
   expect(active.handlers.size).toBe(0);
   expect(active.stop).toHaveBeenCalledTimes(1);
+});
+
+test("cancels a queued scan without requesting results", async () => {
+  const scanId = "queued-scan";
+  getScanStatus.mockResolvedValue({ scanId, status: "Queued" });
+  cancelScan.mockResolvedValue({ scanId, status: "Cancelled", errorMessage: null });
+  render(<ScanStatus scanId={scanId}><PrivacyPolicyResultLoader scanId={scanId} /></ScanStatus>);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+  expect(await screen.findByText("Scan cancelled.")).toBeInTheDocument();
+  expect(cancelScan).toHaveBeenCalledWith(scanId);
+  expect(screen.queryByRole("button", { name: /cancel/i })).not.toBeInTheDocument();
+  expect(getPrivacyPolicyResult).not.toHaveBeenCalled();
+});
+
+test("keeps cancellation pending until the worker confirms browser cleanup", async () => {
+  const scanId = "running-scan";
+  getScanStatus.mockResolvedValue({ scanId, status: "Running" });
+  cancelScan.mockResolvedValue({ scanId, status: "Cancelling" });
+  render(<ScanStatus scanId={scanId}><p>Results</p></ScanStatus>);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+  expect(await screen.findByText("Cancelling scan...")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cancelling..." })).toBeDisabled();
+  const handler = connection.on.mock.calls.find(([name]) => name === "ScanStatusChanged")[1];
+  act(() => handler({ scanId, status: "Running" }));
+  expect(screen.getByText("Cancelling scan...")).toBeInTheDocument();
+  act(() => handler({ scanId, status: "Cancelled" }));
+  expect(screen.getByText("Scan cancelled.")).toBeInTheDocument();
+  expect(screen.queryByText("Results")).not.toBeInTheDocument();
+});
+
+test("allows cancellation to be retried after an API error", async () => {
+  const scanId = "retry-scan";
+  getScanStatus.mockResolvedValue({ scanId, status: "Running" });
+  cancelScan.mockRejectedValueOnce(new Error("Could not cancel the scan."))
+    .mockResolvedValueOnce({ scanId, status: "Cancelled" });
+  render(<ScanStatus scanId={scanId} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not cancel the scan.");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
+  expect(await screen.findByText("Scan cancelled.")).toBeInTheDocument();
+});
+
+test("a late cancellation response cannot overwrite a completed scan", async () => {
+  const scanId = "completed-during-cancel";
+  let finishRequest;
+  getScanStatus.mockResolvedValue({ scanId, status: "Running" });
+  cancelScan.mockReturnValue(new Promise(resolve => { finishRequest = resolve; }));
+  render(<ScanStatus scanId={scanId}><p>Results</p></ScanStatus>);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+  const handler = connection.on.mock.calls.find(([name]) => name === "ScanStatusChanged")[1];
+  act(() => handler({ scanId, status: "Completed" }));
+  await act(async () => finishRequest({ scanId, status: "Cancelling" }));
+  expect(screen.getByText("Scan completed.")).toBeInTheDocument();
+  expect(screen.getByText("Results")).toBeInTheDocument();
+});
+
+test("polls for cancellation confirmation if no live update arrives", async () => {
+  const scanId = "cancel-without-live-update";
+  getScanStatus.mockResolvedValueOnce({ scanId, status: "Running" })
+    .mockResolvedValue({ scanId, status: "Cancelled" });
+  cancelScan.mockResolvedValue({ scanId, status: "Cancelling" });
+  render(<ScanStatus scanId={scanId} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+  expect(await screen.findByText("Scan cancelled.", {}, { timeout: 3000 })).toBeInTheDocument();
+});
+
+test("shows live phases and ignores an older phase arriving afterwards", async () => {
+  const scanId = "phase-order";
+  getScanStatus.mockResolvedValue({ scanId, status: "Running", phase: "Baseline", revision: 1, elapsedSeconds: 0 });
+  render(<ScanStatus scanId={scanId} />);
+  expect(await screen.findByText("Inspecting cookies and network requests...")).toBeInTheDocument();
+  const handler = connection.on.mock.calls.find(([name]) => name === "ScanStatusChanged")[1];
+  act(() => handler({ scanId, status: "Running", phase: "Accept", revision: 3, elapsedSeconds: 15 }));
+  act(() => handler({ scanId, status: "Running", phase: "Reject", revision: 2, elapsedSeconds: 10 }));
+  expect(screen.getByText("Testing Accept...")).toBeInTheDocument();
+  expect(screen.queryByText("Testing Reject...")).not.toBeInTheDocument();
+  expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 15 s");
+});
+
+test("uses server elapsed time despite clock differences and freezes it after completion", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
+  const scanId = "timed-scan";
+  getScanStatus.mockResolvedValue({ scanId, status: "Running", phase: "Reject", revision: 1,
+    startedAtUtc: "2026-10-26T10:00:00Z", elapsedSeconds: 23 });
+  const view = render(<ScanStatus scanId={scanId} />);
+  try {
+    await act(async () => {});
+    expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 23 s");
+    await act(async () => { vi.advanceTimersByTime(2000); });
+    expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 25 s");
+    const handler = connection.on.mock.calls.find(([name]) => name === "ScanStatusChanged")[1];
+    act(() => handler({ scanId, status: "Completed", phase: null, revision: 2, elapsedSeconds: 25.5 }));
+    await act(async () => { vi.advanceTimersByTime(10000); });
+    expect(screen.getByRole("timer")).toHaveTextContent("Duration: 25 s");
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("refreshes a missed phase through the status endpoint", async () => {
+  vi.useFakeTimers();
+  const scanId = "missed-phase";
+  getScanStatus.mockResolvedValueOnce({ scanId, status: "Running", phase: "Baseline", revision: 1, elapsedSeconds: 0 })
+    .mockResolvedValue({ scanId, status: "Running", phase: "RetrievingPolicy", revision: 4, elapsedSeconds: 12 });
+  const view = render(<ScanStatus scanId={scanId} />);
+  try {
+    await act(async () => {});
+    expect(screen.getByText("Inspecting cookies and network requests...")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByText("Retrieving the privacy policy...")).toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 12 s");
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("shows browser cleanup while cancelling and never renders completed results", async () => {
+  const scanId = "cleanup-phase";
+  getScanStatus.mockResolvedValue({ scanId, status: "Cancelling", phase: "ClosingBrowser", revision: 5, elapsedSeconds: 30 });
+  render(<ScanStatus scanId={scanId}><p>Results</p></ScanStatus>);
+  expect(await screen.findByText("Cancelling scan...")).toBeInTheDocument();
+  expect(screen.getByText("Closing browser...")).toBeInTheDocument();
+  expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 30 s");
+  expect(screen.queryByText("Results")).not.toBeInTheDocument();
+});
+
+test("does not invent processing time for a scan still in the queue", async () => {
+  getScanStatus.mockResolvedValue({ scanId: "queued", status: "Queued", phase: null, elapsedSeconds: null });
+  render(<ScanStatus scanId="queued" />);
+  expect(await screen.findByText("Waiting for the scan to start...")).toBeInTheDocument();
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+});
+
+test("a delayed snapshot of the same phase cannot move the running timer backwards", async () => {
+  const scanId = "delayed-clock";
+  getScanStatus.mockResolvedValue({ scanId, status: "Running", phase: "Reject", revision: 3, elapsedSeconds: 25 });
+  render(<ScanStatus scanId={scanId} />);
+  expect(await screen.findByText("Testing Reject...")).toBeInTheDocument();
+  const handler = connection.on.mock.calls.find(([name]) => name === "ScanStatusChanged")[1];
+  act(() => handler({ scanId, status: "Running", phase: "Reject", revision: 3, elapsedSeconds: 10 }));
+  expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 25 s");
 });

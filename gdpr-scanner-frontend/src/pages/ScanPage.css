@@ -6,7 +6,7 @@
 .scan-page-main__scan-pageform label { display: block; font-weight: 650; margin-bottom: 10px; }
 .scan-reference { margin-top: 16px; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
 .scan-reference p { margin: 0; }
-.scan-status > p:first-child { display: inline-block; padding: 8px 14px; border-radius: 8px; background: #e9edfa; color: var(--brand); font-weight: 600; }
+.scan-status .scan-status-message { display: inline-block; padding: 8px 14px; border-radius: 8px; background: #e9edfa; color: var(--brand); font-weight: 600; }
 .scan-status [role="alert"], .scan-page-content [role="alert"] { background: #fff0ed; color: #913526; padding: 14px; border-radius: 8px; }
 .scan-summary { overflow-wrap: anywhere; color: var(--muted); padding: 8px 0 16px; }
 .policy-card, .findings-panel { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin: 0 0 24px; box-shadow: 0 6px 24px #17244406; }
@@ -71,10 +71,23 @@
   font-weight: 700;
 }
 .policy-badge { font-weight: 700; }
-.scan-status[data-status="Completed"] > p:first-child {
+.scan-status[data-status="Completed"] .scan-status-message {
   color: #126B41;
   background: #CDF3DF;
   border: 1px solid #1A945B;
   border-radius: 999px;
   font-weight: 700;
 }
+
+/* Reserve two lines for status text so wrapping does not move the cancel action below it. */
+.scan-status-actions { display: flex; align-items: flex-start; min-height: calc(3.2em + 16px); margin-bottom: 8px; }
+.scan-cancel-action { margin: 0 0 20px; }
+.scan-status-actions .scan-status-message, .scan-cancel-button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; margin: 0; padding: 8px 14px; line-height: 1.6; }
+.scan-cancel-button { border: 0; border-radius: 8px; background: #fff0ed; color: #913526; box-shadow: inset 0 0 0 1px #e9aaa0; font-family: inherit; font-size: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s ease; }
+.scan-cancel-button:hover:not(:disabled) { background: #ffe0d9; }
+.scan-cancel-button:focus-visible { outline: 3px solid #f1a99b; outline-offset: 3px; }
+.scan-cancel-button:disabled { opacity: .65; cursor: wait; }
+
+/* Keep elapsed time readable without announcing every second to screen readers. */
+.scan-status .scan-progress-time, .scan-status .scan-progress-detail { color: #d9def4; font-size: .875rem; margin: -4px 0 16px; }
+.scan-progress-time { font-variant-numeric: tabular-nums; }

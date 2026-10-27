@@ -68,6 +68,8 @@ namespace GDPRScanner.Infrastructure.Storage.Scanning
                 Id = state.Id,
                 Url = state.Url,
                 Status = state.Status,
+                Phase = state.Phase,
+                Revision = state.Revision,
                 CreatedAtUtc = state.CreatedAtUtc,
                 StartedAtUtc = state.StartedAtUtc,
                 CompletedAtUtc = state.CompletedAtUtc,

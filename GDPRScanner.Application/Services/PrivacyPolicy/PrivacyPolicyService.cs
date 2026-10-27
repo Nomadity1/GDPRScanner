@@ -5,6 +5,7 @@ using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Shared.Enums;
 using GDPRScanner.Application.Analysis;
+using GDPRScanner.Application.Abstractions.Scanning;
 
 namespace GDPRScanner.Application.Services.PrivacyPolicy;
 
@@ -14,15 +15,17 @@ public class PrivacyPolicyService
     private readonly IPrivacyPolicyLocator _locator;
     private readonly IPrivacyPolicyFetcher _fetcher;
     private readonly IPrivacyPolicyAnalyzer _analyzer;
+    private readonly IScanProgressReporter? _progress;
 
     public PrivacyPolicyService(
         IPrivacyPolicyLocator locator,
         IPrivacyPolicyFetcher fetcher,
-        IPrivacyPolicyAnalyzer analyzer)
+        IPrivacyPolicyAnalyzer analyzer, IScanProgressReporter? progress = null)
     {
         _locator = locator;
         _fetcher = fetcher;
         _analyzer = analyzer;
+        _progress = progress;
     }
     // Processes the scan context by locating and retrieving the privacy policy.
     public async Task ProcessAsync(
@@ -79,6 +82,7 @@ public class PrivacyPolicyService
 
         try
         {
+            await (_progress?.ReportAsync(ScanPhase.RetrievingPolicy, cancellationToken) ?? Task.CompletedTask);
             // Fetch and extract the content using the supplied implementation.
             var policy = await _fetcher.FetchAsync(
                 observation.Id,
@@ -90,6 +94,8 @@ public class PrivacyPolicyService
             context.PolicyContent = policy;
             // Analyse the retrieved policy text and preserve the results
             // together with the fetched policy content.
+            await (_progress?.ReportAsync(ScanPhase.AnalysingPolicy, cancellationToken) ?? Task.CompletedTask);
+            cancellationToken.ThrowIfCancellationRequested();
             policy.AnalysisObservations = _analyzer.Analyze(policy);
             observation.RetrievalStatus = PolicyRetrievalStatus.Succeeded;
             observation.ErrorMessage = null;

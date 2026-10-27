@@ -87,7 +87,7 @@ export default function ScanPage() {
 
           {/* Display live status and load the result after scan completion. */}
           {scanId && (
-            <ScanStatus scanId={scanId}>
+            <ScanStatus key={scanId} scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
               {/* Consent evidence follows the scan order: detection, BeforeConsent, then Reject. */}
               <section

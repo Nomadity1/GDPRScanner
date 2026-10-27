@@ -160,11 +160,12 @@ export default function ScanStatus({ scanId, children }) {
         await connection.start();
         if (isActive) await subscribeAndRefresh();
       } catch (error) {
-        showError(error);
+        // Expected when cleanup stops the connection mid-negotiation (StrictMode).
+        if (isActive) showError(error);
       }
     }
 
-    void start();
+    const startPromise = start();
 
     return () => {
       isActive = false;
@@ -172,7 +173,8 @@ export default function ScanStatus({ scanId, children }) {
       connection.off("ScanStatusChanged", handleStatusChanged);
       // Stopping this private connection also removes its server group membership.
       // A new effect gets a new connection, including in React StrictMode.
-      void connection.stop().catch(() => {});
+      // Wait for start to settle so SignalR doesn't log a negotiation error.
+      void startPromise.then(() => connection.stop()).catch(() => {});
     };
   }, [scanId]);
 

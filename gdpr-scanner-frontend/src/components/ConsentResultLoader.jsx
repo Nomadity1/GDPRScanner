@@ -10,6 +10,11 @@ export default function ConsentResultLoader({ scanId }) {
     if (!scanId) return;
 
     const controller = new AbortController();
+
+    const requestId = crypto.randomUUID();
+    let settled = false;
+
+    console.debug("Consent effect setup", { requestId, scanId });
     let isActive = true;
 
     async function load() {
@@ -22,7 +27,17 @@ export default function ConsentResultLoader({ scanId }) {
         setSnapshot({
           scanId,
           result: null,
-          error: error instanceof Error ? error.message : "Could not load the consent result.",
+          error:
+            error instanceof Error
+              ? error.message
+              : "Could not load the consent result.",
+        });
+      } finally {
+        settled = true;
+        console.debug("Consent request settled", {
+          requestId,
+          scanId,
+          aborted: controller.signal.aborted,
         });
       }
     }
@@ -30,6 +45,8 @@ export default function ConsentResultLoader({ scanId }) {
     void load();
     return () => {
       isActive = false;
+      console.debug("Consent effect cleanup", { requestId, scanId, settled });
+      console.trace("Consent cleanup stack");
       controller.abort();
     };
   }, [scanId]);

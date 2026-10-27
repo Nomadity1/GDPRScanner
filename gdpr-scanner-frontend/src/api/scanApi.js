@@ -183,3 +183,20 @@ export async function getRejectResult(scanId, signal) {
   }
   return await response.json();
 }
+
+// Fetch findings for consent comparisons
+export async function getConsentComparisonFindings(scanId, signal) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/consent-findings`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    if (response.status === 404)
+      throw new Error("The scan could not be found.");
+    throw new Error("Could not load the consent comparison findings.");
+  }
+
+  return await response.json();
+}

@@ -4,23 +4,21 @@ using System.Diagnostics;
 using GDPRScanner.Infrastructure.Diagnostics;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
-using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Scanning;
+using GDPRScanner.Application.Abstractions.Analysis;
+using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Services.Scanning;
-using GDPRScanner.Application.Models.Consent;
-using GDPRScanner.Application.Models.Scanning;
-using GDPRScanner.Application.Abstractions.PrivacyPolicy;
-using GDPRScanner.Application.Abstractions.Consent;
-using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using GDPRScanner.Application.Services.Scanning;
 
 namespace GDPRScanner.Infrastructure.Workers;
 
@@ -148,6 +146,13 @@ public class ScanWorker : BackgroundService
                     var policyRulesEngine = scope.ServiceProvider
                         .GetRequiredService<PrivacyPolicyRulesEngine>();
 
+                    // Define a service to analyze the results of the consent scan and generate findings
+                    var consentAnalyzer = scope.ServiceProvider
+                        .GetRequiredService<ConsentAnalyzer>();
+
+                    var findingStore = scope.ServiceProvider
+                        .GetRequiredService<IFindingStore>();
+
                     // Define stores to save observations collected during the scan
                     var cookieStore = scope.ServiceProvider
                         .GetRequiredService<ICookieObservationStore>();
@@ -164,20 +169,19 @@ public class ScanWorker : BackgroundService
                     var rejectComparison = scope.ServiceProvider.GetRequiredService<RejectComparisonService>();
 
                     // Accept scenario
-                    var acceptResultStore = scope.ServiceProvider
-                        .GetRequiredService<IAcceptResultStore>();
-                    var acceptComparison = scope.ServiceProvider
-                        .GetRequiredService<AcceptComparisonService>();
+                    var acceptResultStore = scope.ServiceProvider.GetRequiredService<IAcceptResultStore>();
+                    var acceptComparison = scope.ServiceProvider.GetRequiredService<AcceptComparisonService>();
 
                     // Finish this scan before taking another job.
                     var scanResult = await AwaitOperationAsync(scanner.ScanAsync(
                         job.ScanId, job.Url, timeoutCts.Token), timeoutCts.Token);
 
-                    // Save every attempted Accept outcome, including failed or missing-control scenarios
-                    // Only completed measurements receive a comparison
+                    // Save the Accept scenario result and comparison for later retrieval
+                    AcceptComparisonResult? acceptComparisonResult = null;
+
                     if (scanResult.AcceptResult is { } acceptScenario)
                     {
-                        var comparison = acceptComparison.Compare(
+                        acceptComparisonResult = acceptComparison.Compare(
                             scanResult.CookieObservations,
                             scanResult.NetworkRequestObservations,
                             acceptScenario);
@@ -187,7 +191,27 @@ public class ScanWorker : BackgroundService
                             {
                                 ScanId = job.ScanId,
                                 Scenario = acceptScenario,
-                                Comparison = comparison
+                                Comparison = acceptComparisonResult
+                            },
+                            timeoutCts.Token);
+                    }
+
+                    // Save the Reject scenario result and comparison for later retrieval
+                    RejectComparisonResult? rejectComparisonResult = null;
+
+                    if (scanResult.RejectResult is { } scenario)
+                    {
+                        rejectComparisonResult = rejectComparison.Compare(
+                            scanResult.CookieObservations,
+                            scanResult.NetworkRequestObservations,
+                            scenario);
+
+                        await rejectStore.SaveAsync(
+                            new RejectAnalysisResult
+                            {
+                                ScanId = job.ScanId,
+                                Scenario = scenario,
+                                Comparison = rejectComparisonResult
                             },
                             timeoutCts.Token);
                     }
@@ -210,25 +234,8 @@ public class ScanWorker : BackgroundService
                     };
 
                     // Register observations collected
-                    context.AddCookieObservations(
-                        scanResult.CookieObservations);
-                    context.AddNetworkRequestObservations(
-                        scanResult.NetworkRequestObservations);
-
-                    // Preserve the scenario outcome even when Reject could not be completed.
-                    if (scanResult.RejectResult is { } rejectResult)
-                    {
-                        context.RejectStatus = rejectResult.Status;
-                        context.RejectErrorMessage = rejectResult.ErrorMessage;
-
-                        // Only completed measurements can be compared as after-Reject evidence.
-                        if (rejectResult.Status == RejectScenarioStatus.Completed)
-                        {
-                            context.AddCookieObservations(rejectResult.Cookies);
-                            context.AddNetworkRequestObservations(
-                                rejectResult.NetworkRequests);
-                        }
-                    }
+                    context.AddCookieObservations(scanResult.CookieObservations);
+                    context.AddNetworkRequestObservations(scanResult.NetworkRequestObservations);
 
                     if (scanResult.AcceptResult is { } acceptResult)
                     {
@@ -242,6 +249,7 @@ public class ScanWorker : BackgroundService
                                 acceptResult.NetworkRequests);
                         }
                     }
+
                     // Continue with Privacy Policy processing 
                     using (new ScanStage(_logger, job.ScanId, "Policy analysis and retrieval"))
                     {
@@ -256,6 +264,8 @@ public class ScanWorker : BackgroundService
 
                     // Call the rules engine to evaluate scan results
                     policyRulesEngine.Evaluate(context);
+                    // Call the consent analyzer to evaluate scan results
+                    var policyFindings = context.Findings.ToArray();
 
                     if (context.PolicyObservation is not null)
                     {
@@ -265,9 +275,30 @@ public class ScanWorker : BackgroundService
                             Observation = context.PolicyObservation,
                             Content = context.PolicyContent,
 
-                            Findings = context.Findings.ToArray()
+                            Findings = policyFindings
                         });
                     }
+
+
+                    // Analyze the consent scan results and generate findings
+                    consentAnalyzer.Analyze(new ConsentAnalysisInput
+                    {
+                        Context = context,
+
+                        BeforeCookies = scanResult.CookieObservations,
+                        BeforeRequests = scanResult.NetworkRequestObservations,
+
+                        RejectResult = scanResult.RejectResult,
+                        AcceptResult = scanResult.AcceptResult,
+
+                        RejectComparison = rejectComparisonResult,
+                        AcceptComparison = acceptComparisonResult
+                    });
+
+                    await findingStore.SaveAsync(
+                        job.ScanId,
+                        context.Findings.ToArray(),
+                        timeoutCts.Token);
 
                     // Save the observations to the stores for later retrieval
                     await cookieStore.SaveAsync(
@@ -289,21 +320,21 @@ public class ScanWorker : BackgroundService
                             timeoutCts.Token);
                     }
 
-                    if (scanResult.RejectResult is { } scenario)
+                    if (scanResult.RejectResult is { } rejectScenario)
                     {
-                        // Compare only the original BeforeConsent lists, not the mixed context lists.
-                        // The service returns null for missing or failed Reject measurements.
-                        var comparison = rejectComparison.Compare(
-                            scanResult.CookieObservations,
-                            scanResult.NetworkRequestObservations,
-                            scenario);
+                        //// Compare only the original BeforeConsent lists, not the mixed context lists.
+                        //// The service returns null for missing or failed Reject measurements.
+                        //var comparison = rejectComparison.Compare(
+                        //    scanResult.CookieObservations,
+                        //    scanResult.NetworkRequestObservations,
+                        //    scenario);
 
                         // Save status, evidence and comparison before announcing Completed.
                         await rejectStore.SaveAsync(new RejectAnalysisResult
                         {
                             ScanId = job.ScanId,
-                            Scenario = scenario,
-                            Comparison = comparison
+                            Scenario = rejectScenario,
+                            Comparison = rejectComparisonResult
                         }, timeoutCts.Token);
                     }
 

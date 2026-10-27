@@ -5,7 +5,6 @@ using GDPRScanner.Domain.Entities.Network;
 namespace GDPRScanner.Application.Models.Consent
 {
     // Contains the outcome of the Accept attempt and its observations
-    // IS ScanId needed here? ****************************************
     public sealed class AcceptScanResult
     {
         public required AcceptScenarioStatus Status { get; init; }

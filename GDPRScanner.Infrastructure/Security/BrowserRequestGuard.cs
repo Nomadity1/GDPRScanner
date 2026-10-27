@@ -17,6 +17,8 @@ internal sealed class BrowserRequestGuard(
     public async Task HandleAsync(IRoute route)
     {
         var url = route.Request.Url;
+        // A successful fulfill/abort completes the route, even if disposing its fetched response later fails.
+        var routeHandled = false;
         try
         {
             for (var hop = 0; hop < 20; hop++)
@@ -25,6 +27,7 @@ internal sealed class BrowserRequestGuard(
                 if (!await isAllowed(url).WaitAsync(cancellationToken))
                 {
                     await route.AbortAsync("blockedbyclient");
+                    routeHandled = true;
                     return;
                 }
                 // Limit each fetch and stop waiting when the overall scan is cancelled.
@@ -40,6 +43,7 @@ internal sealed class BrowserRequestGuard(
                         if (!Uri.TryCreate(new Uri(url), location, out var target))
                         {
                             await route.AbortAsync("blockedbyclient");
+                            routeHandled = true;
                             return;
                         }
                         url = target.AbsoluteUri;
@@ -74,6 +78,7 @@ internal sealed class BrowserRequestGuard(
                             ContentType = "text/html",
                             Body = "<!doctype html><html><body></body></html>"
                         });
+                        routeHandled = true;
                         return;
                     }
                     var options = new RouteFulfillOptions { Response = response };
@@ -92,6 +97,7 @@ internal sealed class BrowserRequestGuard(
                     try
                     {
                         await route.FulfillAsync(options);
+                        routeHandled = true;
                     }
                     catch (PlaywrightException exception)
                     {
@@ -104,11 +110,12 @@ internal sealed class BrowserRequestGuard(
                 finally { await response.DisposeAsync(); }
             }
             await route.AbortAsync("failed");
+            routeHandled = true;
         }
         // Abort a cancelled request. Browser shutdown may already have removed the route.
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            try { await route.AbortAsync("aborted"); } catch (PlaywrightException) { }
+            if (!routeHandled) await TryAbortAsync(route, "aborted");
         }
         // Log navigation failures with context instead of silently losing the reason for a failed page.
         catch (PlaywrightException error)
@@ -118,7 +125,17 @@ internal sealed class BrowserRequestGuard(
                 logger?.LogWarning(error, "Scan {ScanId}: navigation request failed for {RequestUrl}.",
                     scanId, Uri.TryCreate(url, UriKind.Absolute, out var uri)
                         ? uri.GetLeftPart(UriPartial.Path) : "invalid URL");
-            try { await route.AbortAsync("failed"); } catch (PlaywrightException) { }
+            if (!routeHandled) await TryAbortAsync(route, "failed");
+        }
+    }
+    // Only used as recovery: the target or route can disappear while another operation is finishing.
+    private static async Task TryAbortAsync(IRoute route, string errorCode)
+    {
+        try { await route.AbortAsync(errorCode); }
+        catch (PlaywrightException) { /* The browser/context may already have closed. */ }
+        catch (InvalidOperationException error) when (error.Message == "Route is already handled!")
+        {
+            // Playwright completed this route during the race. Never retry or continue a blocked request.
         }
     }
 }

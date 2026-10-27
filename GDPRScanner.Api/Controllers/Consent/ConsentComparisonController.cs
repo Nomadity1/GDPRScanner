@@ -2,7 +2,7 @@
 using GDPRScanner.Shared.Responses.Consent;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GDPRScanner.Api.Controllers;
+namespace GDPRScanner.Api.Controllers.Consent;
 
 [ApiController]
 [Route("api/scans/{scanId:guid}/consent-comparison")]

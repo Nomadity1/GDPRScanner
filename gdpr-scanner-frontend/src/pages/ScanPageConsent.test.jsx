@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations } from "../api/scanApi";
+import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations, getConsentComparisonFindings } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
 import ScanPage from "./ScanPage";
 
@@ -21,6 +21,7 @@ test("loads consent evidence on the scan page only after completion", async () =
   getCookieObservations.mockResolvedValue({ observations: [{ id: "cookie", name: "session-cookie", domain: "example.com", consentState: "BeforeConsent" }] });
   getNetworkObservations.mockResolvedValue({ observations: [{ id: "request", domain: "cdn.example.com", resourceType: "script", consentState: "BeforeConsent" }] });
   getConsentResult.mockResolvedValue({ consent: { detectionStatus: "Detected", acceptControlDetected: true, rejectControlDetected: false } });
+  getConsentComparisonFindings.mockResolvedValue([]);
 
   render(<ScanPage />);
   fireEvent.change(screen.getByLabelText("Website address"), { target: { value: "https://example.com" } });
@@ -43,4 +44,5 @@ test("loads consent evidence on the scan page only after completion", async () =
   expect(await screen.findByText("cdn.example.com")).toBeInTheDocument();
   expect(getCookieObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getNetworkObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+  expect(getConsentComparisonFindings).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
 });

@@ -1,32 +1,32 @@
-using GDPRScanner.Infrastructure.Storage.Consent;
-using GDPRScanner.Infrastructure.Storage.Cookies;
-using GDPRScanner.Infrastructure.Storage.Network;
-using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
-using GDPRScanner.Infrastructure.Storage.Findings;
-using GDPRScanner.Infrastructure.Storage.Scanning;
-using GDPRScanner.Infrastructure.Abstractions.Consent;
-using GDPRScanner.Infrastructure.Scanning.Consent;
-using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
-using GDPRScanner.Infrastructure.Scanning;
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
-using GDPRScanner.Application.Services.Cookies;
-using GDPRScanner.Application.Services.Network;
-using GDPRScanner.Application.Abstractions.Cookies;
-using GDPRScanner.Application.Abstractions.Network;
-using GDPRScanner.Application.Services.Consent;
-using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Services.Scanning; 
-using GDPRScanner.Application.Abstractions.PrivacyPolicy;
-using GDPRScanner.Application.Abstractions.Consent;
-using GDPRScanner.Application.Abstractions.Analysis;
-using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Api.Hubs;
 using GDPRScanner.Api.Notifications;
+using GDPRScanner.Application.Abstractions.Analysis;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Analysis;
+using GDPRScanner.Application.Rules.Consent;
 using GDPRScanner.Application.Rules.PrivacyPolicy;
+using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Network;
+using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.Scanning; 
+using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Infrastructure.Queues;
+using GDPRScanner.Infrastructure.Scanning;
+using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Storage.Consent;
+using GDPRScanner.Infrastructure.Storage.Cookies;
+using GDPRScanner.Infrastructure.Storage.Findings;
+using GDPRScanner.Infrastructure.Storage.Network;
+using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Storage.Scanning;
 using GDPRScanner.Infrastructure.Workers;
 using System.Text.Json.Serialization;
-using GDPRScanner.Application.Analysis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -64,10 +64,14 @@ builder.Services.AddScoped<IScanProgressReporter, GDPRScanner.Infrastructure.Dia
 // Share one consent detector within the scan's dependency-injection scope.
 // The page-based interface stays in Infrastructure because it uses Playwright.
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
+// Finding store as a singleton
+builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();
 // --------------------------------------------------------------
 // CONSENT BEHAVIOURS/SCENARIOS
 // --------------------------------------------------------------
+// Scanner dedicated consent behaviours 
 builder.Services.AddScoped<ConsentScanner>();
+// Upstream and downstream dependencies
 builder.Services.AddScoped<IConsentScanner>(services => services.GetRequiredService<ConsentScanner>());
 builder.Services.AddScoped<IConsentPageScanner>(services => services.GetRequiredService<ConsentScanner>());
 // Worker and result requests share the same consent observations for this process.
@@ -78,31 +82,46 @@ builder.Services.AddScoped<ConsentResultService>();
 // Retrieve saved Reject status, observations and comparison without repeating the click.
 builder.Services.AddScoped<RejectResultService>();
 builder.Services.AddScoped<RejectComparisonService>();
+// Services to perform Accept scenario and store the results for later comparison
 builder.Services.AddScoped<AcceptResultService>(); 
 builder.Services.AddScoped<AcceptComparisonService>();
 // Share Reject evidence with later result requests; compare within each worker scope.
 builder.Services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
-builder.Services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
 builder.Services.AddScoped<IRejectPageScanner, RejectPageScanner>();
+// Share Accept evidence with later result requests; compare within each worker scope
+builder.Services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
 builder.Services.AddScoped<IAcceptPageScanner, AcceptPageScanner>();
-
+// --------------------------------------------------------------
+// CONSENT SCENARIO COMPARISONS
+// --------------------------------------------------------------
+// Analyser service to compare the results of the Accept and Reject scenarios
+builder.Services.AddScoped<ConsentAnalyzer>();
+// Rules for the consent analysis engine are registered in the worker's per-scan scope
+builder.Services.AddScoped<IConsentAnalysisRule, CookiesRemainingAfterRejectRule>();
+builder.Services.AddScoped<IConsentAnalysisRule, RequestsRemainingAfterRejectRule>();
+builder.Services.AddScoped<IConsentAnalysisRule, CookiesObservedOnlyAfterAcceptRule>();
+builder.Services.AddScoped<IConsentAnalysisRule, RequestsObservedOnlyAfterAcceptRule>();
 // --------------------------------------------------------------
 // PRIVACY POLICY DETECTION AND RETRIEVAL
 // --------------------------------------------------------------
-// Register a privacy-policy locator inside the worker's separate scope for each scan job
+// Locator service to FIND the privacy-policy URL in the page's HTML
 builder.Services.AddScoped<IPrivacyPolicyLocator, PrivacyPolicyLocator>();
-// Resolve policy processing and retrieval in the worker's per-scan scope.
+// Fetcher service to RETRIEVE the privacy-policy content from the located URL
 builder.Services.AddScoped<IPrivacyPolicyFetcher, PrivacyPolicyFetcher>();
-// Service
+// Share retrieved policy content between the worker and API requests.
+builder.Services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
+// Service to retrieve stored privacy-policy results without repeating the scan
 builder.Services.AddScoped<PrivacyPolicyService>();
-// Register the rules engine in the worker's per-scan scope
+// Service 
+builder.Services.AddScoped<PrivacyPolicyResultService>();
+// Rules engine for privacy-policy findings is registered in the worker's per-scan scope
+builder.Services.AddScoped<PrivacyPolicyRulesEngine>();
+// Rules in the worker's per-scan scope
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyFoundRule>();
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyNotFoundRule>();
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyCouldNotCheckRule>();
 builder.Services.AddScoped<IAnalysisRule, PrivacyPolicyRetrievalFailedRule>();
-// Register the rules engine in the worker's per-scan scope
-builder.Services.AddScoped<PrivacyPolicyRulesEngine>();
-// Register the privacy-policy analyzer in the worker's per-scan scope
+// Analyzer service to apply the rules and generate findings for the privacy-policy scan
 builder.Services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
 // --------------------------------------------------------------
 // COOKIES AND NETWORK REQUEST OBSERVATIONS 
@@ -122,13 +141,13 @@ builder.Services.AddSingleton<ICookiePartyClassifier, CookiePartyClassifier>();
 builder.Services.AddScoped<CookieResultService>();
 builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------
-// GENERIC FINDING MEMORY STORAGE
+// THE SCAN WORKER
 // --------------------------------------------------------------
-// Register the in-memory finding store as a singleton
-builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();
-
+// Start the background worker that processes queued scans.
+builder.Services.AddHostedService<ScanWorker>();
+// --------------------------------------------------------------
 // ===== API configuration =====
-
+// --------------------------------------------------------------
 // Serialize enum values as names, such as "Queued" and "Running".
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -141,8 +160,6 @@ builder.Services.AddOpenApi();
 
 // Register the application service for each HTTP request.
 builder.Services.AddScoped<ScanService>();
-// Retrieve scan metadata and stored privacy-policy results.
-builder.Services.AddScoped<PrivacyPolicyResultService>();
 
 // Register SignalR and serialize enum values as text.
 builder.Services.AddSignalR()
@@ -153,15 +170,7 @@ builder.Services.AddSignalR()
     });
 
 // Send scan status notifications through SignalR.
-builder.Services.AddSingleton<
-    IScanStatusNotifier,
-    SignalRScanStatusNotifier>();
-
-// Start the background worker that processes queued scans.
-builder.Services.AddHostedService<ScanWorker>();
-
-// Share retrieved policy content between the worker and API requests.
-builder.Services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
+builder.Services.AddSingleton<IScanStatusNotifier, SignalRScanStatusNotifier>();
 
 //------------------------------------
 // CORS React/Vte

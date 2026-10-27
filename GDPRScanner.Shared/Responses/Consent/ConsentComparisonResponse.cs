@@ -1,5 +1,7 @@
 namespace GDPRScanner.Shared.Responses.Consent
 {
+
+    // DTO to return a comparison of the BeforeConsent and AfterConsent cookie and network request lists
     public sealed class ConsentComparisonResponse
     {
         public Guid ScanId { get; init; }

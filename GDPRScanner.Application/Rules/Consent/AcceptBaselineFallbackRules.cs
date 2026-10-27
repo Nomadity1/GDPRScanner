@@ -1,4 +1,4 @@
-using GDPRScanner.Application.Interfaces.Consent;
+using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Domain.Entities.Findings;

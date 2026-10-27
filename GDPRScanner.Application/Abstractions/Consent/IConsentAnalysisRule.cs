@@ -1,7 +1,7 @@
 ﻿using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Domain.Entities.Findings;
 
-namespace GDPRScanner.Application.Interfaces.Consent;
+namespace GDPRScanner.Application.Abstractions.Consent;
 
 // Contract for consent rules 
 public interface IConsentAnalysisRule

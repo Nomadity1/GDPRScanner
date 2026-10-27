@@ -21,6 +21,9 @@ internal static class PlaywrightSession
         IPlaywright? playwright = null;
         IBrowser? browser = null;
         Task<T>? work = null;
+        var sessionTimer = Stopwatch.StartNew();
+        var cleanupStarted = 0;
+        EventHandler<IBrowser>? disconnectedHandler = null;
         try
         {
             token.ThrowIfCancellationRequested();
@@ -35,13 +38,33 @@ internal static class PlaywrightSession
                     Headless = true,
                     Timeout = 30_000
                 });
+                disconnectedHandler = (_, _) =>
+                {
+                    var expected = Volatile.Read(ref cleanupStarted) != 0 || token.IsCancellationRequested;
+                    logger.Log(expected ? LogLevel.Information : LogLevel.Warning,
+                        "Scan {ScanId}: browser disconnected. Expected={Expected} CleanupStarted={CleanupStarted} " +
+                        "CancellationRequested={CancellationRequested} SessionElapsedMs={SessionElapsedMs}",
+                        scanId, expected, Volatile.Read(ref cleanupStarted) != 0,
+                        token.IsCancellationRequested, sessionTimer.ElapsedMilliseconds);
+                };
+                browser.Disconnected += disconnectedHandler;
             }
             token.ThrowIfCancellationRequested();
             work = operation(browser);
             return await work.WaitAsync(token);
         }
+        catch (PlaywrightException error)
+        {
+            // Capture connection state before our own cleanup can change it.
+            logger.Log(token.IsCancellationRequested ? LogLevel.Information : LogLevel.Warning, error,
+                "Scan {ScanId}: Playwright operation failed before session cleanup. BrowserConnected={BrowserConnected} " +
+                "CancellationRequested={CancellationRequested} SessionElapsedMs={SessionElapsedMs}",
+                scanId, browser?.IsConnected, token.IsCancellationRequested, sessionTimer.ElapsedMilliseconds);
+            throw;
+        }
         finally
         {
+            Interlocked.Exchange(ref cleanupStarted, 1);
             // Report cleanup even when the scan's own cancellation token has already been cancelled.
             await (progress?.ReportAsync(ScanPhase.ClosingBrowser) ?? Task.CompletedTask);
             using var stage = new ScanStage(logger, scanId, "Browser cleanup");
@@ -57,8 +80,11 @@ internal static class PlaywrightSession
                 if (browser is not null)
                 {
                     // Close the owned browser, even if a context is stuck disposing.
+                    logger.LogInformation("Scan {ScanId}: requesting browser close. BrowserConnected={BrowserConnected}",
+                        scanId, browser.IsConnected);
                     close = browser.CloseAsync(new() { Reason = "Scan finished or cancelled." });
                     await close.WaitAsync(Remaining());
+                    logger.LogInformation("Scan {ScanId}: browser close completed after {ElapsedMs} ms.", scanId, timer.ElapsedMilliseconds);
                 }
             }
             catch (Exception error)
@@ -71,11 +97,15 @@ internal static class PlaywrightSession
                 if (playwright is not null)
                 {
                     // Dispose closes the driver transport and can block; bound that too.
+                    logger.LogInformation("Scan {ScanId}: disposing Playwright driver.", scanId);
                     dispose = Task.Run(playwright.Dispose);
                     await dispose.WaitAsync(Remaining());
+                    logger.LogInformation("Scan {ScanId}: Playwright driver disposal completed after {ElapsedMs} ms.", scanId, timer.ElapsedMilliseconds);
                 }
                 if (work is not null)
                 {
+                    if (!work.IsCompleted)
+                        logger.LogInformation("Scan {ScanId}: waiting for pending scan work after browser close.", scanId);
                     try { await work.WaitAsync(Remaining()); }
                     catch when (work.IsCompleted) { /* Expected after browser closure. */ }
                 }
@@ -86,6 +116,8 @@ internal static class PlaywrightSession
             Observe(close);
             Observe(dispose);
             Observe(work);
+            if (browser is not null && disconnectedHandler is not null)
+                browser.Disconnected -= disconnectedHandler;
             if (failure is not null)
                 throw new ScanCleanupException("Browser cleanup could not be confirmed within its budget.", failure);
         }

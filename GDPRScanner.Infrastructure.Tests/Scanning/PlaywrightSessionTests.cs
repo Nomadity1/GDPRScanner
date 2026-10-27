@@ -1,5 +1,6 @@
 using GDPRScanner.Infrastructure.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
 using Moq;
 
@@ -90,5 +91,51 @@ public class PlaywrightSessionTests
             await Assert.ThrowsAsync<ScanCleanupException>(() => run.WaitAsync(TimeSpan.FromSeconds(3)));
         }
         finally { work.TrySetResult(42); }
+    }
+
+    [Theory]
+    [InlineData(false, LogLevel.Warning)]
+    [InlineData(true, LogLevel.Information)]
+    public async Task BrowserDisconnect_DistinguishesUnexpectedExitFromOwnedCleanup(bool duringCleanup, LogLevel expectedLevel)
+    {
+        var (driver, browser) = Session();
+        var logger = new LifecycleTestLogger();
+        var id = Guid.NewGuid();
+        if (duringCleanup)
+            browser.Setup(x => x.CloseAsync(It.IsAny<BrowserCloseOptions>())).Returns(() =>
+            {
+                browser.Raise(x => x.Disconnected += null, browser.Object, browser.Object);
+                return Task.CompletedTask;
+            });
+        await PlaywrightSession.RunAsync(() => Task.FromResult(driver.Object), _ =>
+        {
+            if (!duringCleanup) browser.Raise(x => x.Disconnected += null, browser.Object, browser.Object);
+            return Task.FromResult(42);
+        }, logger, id, CancellationToken.None);
+        var entry = Assert.Single(logger.Entries, x => x.Message.Contains("browser disconnected."));
+        Assert.Equal(expectedLevel, entry.Level);
+        Assert.Contains(id.ToString(), entry.Message);
+        Assert.Contains($"Expected={duringCleanup}", entry.Message);
+        var count = logger.Entries.Count;
+        browser.Raise(x => x.Disconnected += null, browser.Object, browser.Object);
+        Assert.Equal(count, logger.Entries.Count);
+    }
+
+    [Fact]
+    public async Task TargetClosed_LogsConnectionStateBeforeCleanup_AndPreservesOriginalException()
+    {
+        var (driver, browser) = Session();
+        browser.SetupGet(x => x.IsConnected).Returns(true);
+        var logger = new LifecycleTestLogger();
+        var failure = new PlaywrightException("Target page, context or browser has been closed");
+        var result = await Assert.ThrowsAsync<PlaywrightException>(() => PlaywrightSession.RunAsync(
+            () => Task.FromResult(driver.Object), _ => Task.FromException<int>(failure),
+            logger, Guid.NewGuid(), CancellationToken.None));
+        Assert.Same(failure, result);
+        var entry = Assert.Single(logger.Entries, x => x.Message.Contains("Playwright operation failed before session cleanup"));
+        Assert.Contains("BrowserConnected=True", entry.Message);
+        Assert.Contains("CancellationRequested=False", entry.Message);
+        browser.Verify(x => x.CloseAsync(It.IsAny<BrowserCloseOptions>()), Times.Once);
+        driver.Verify(x => x.Dispose(), Times.Once);
     }
 }

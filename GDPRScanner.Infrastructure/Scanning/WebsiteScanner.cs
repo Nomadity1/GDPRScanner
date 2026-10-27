@@ -129,6 +129,9 @@ public class WebsiteScanner : IWebsiteScanner
             var page = await baselineContext.NewPageAsync()
                 .WaitAsync(cancellationToken);
 
+            using var pageDiagnostics = new PlaywrightPageDiagnostics(_logger, scanId, "Baseline", cancellationToken);
+            pageDiagnostics.Watch(page);
+
             var observer = new BeforeConsentObserver();
             observer.Start(page);
 
@@ -275,13 +278,15 @@ public class WebsiteScanner : IWebsiteScanner
     private async Task<IPage> OpenScenarioPageAsync(
         IBrowserContext context,
         string url,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<IPage> observePage)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         var page = await context.NewPageAsync()
             .WaitAsync(cancellationToken);
 
+        observePage(page);
         var response = await page.GotoAsync(
             url,
             new PageGotoOptions
@@ -322,8 +327,9 @@ public class WebsiteScanner : IWebsiteScanner
             await using var context = await CreateContextAsync(
                 browser, scanId, cancellationToken);
 
+            using var pageDiagnostics = new PlaywrightPageDiagnostics(_logger, scanId, "Reject", cancellationToken);
             var page = await OpenScenarioPageAsync(
-                context, url, cancellationToken);
+                context, url, cancellationToken, pageDiagnostics.Watch);
 
             var consentResult = await _consentScanner.ScanPageAsync(
                 scanId, page, cancellationToken);
@@ -366,8 +372,9 @@ public class WebsiteScanner : IWebsiteScanner
             await using var context = await CreateContextAsync(
                 browser, scanId, cancellationToken);
 
+            using var pageDiagnostics = new PlaywrightPageDiagnostics(_logger, scanId, "Accept", cancellationToken);
             var page = await OpenScenarioPageAsync(
-                context, url, cancellationToken);
+                context, url, cancellationToken, pageDiagnostics.Watch);
 
             var consentResult = await _consentScanner.ScanPageAsync(
                 scanId, page, cancellationToken);

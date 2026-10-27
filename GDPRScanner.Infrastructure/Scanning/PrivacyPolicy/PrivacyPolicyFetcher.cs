@@ -120,6 +120,10 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         // Create a page inside the isolated browser context.
         var page = await context.NewPageAsync().WaitAsync(cancellationToken);
 
+        using var pageDiagnostics = new PlaywrightPageDiagnostics(
+            _logger, observationId, "Policy retrieval (observation ID)", cancellationToken);
+        pageDiagnostics.Watch(page);
+
         // Navigate to the policy page with a finite timeout.
         var response = await page.GotoAsync(
             policyUrl,

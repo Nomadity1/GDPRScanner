@@ -7,7 +7,7 @@ using GDPRScanner.Domain.Enums.Findings;
 
 namespace GDPRScanner.Application.Rules.Consent;
 
-// Third rule: Cookies observed only after consent acceptance
+// Rule CONSENT-COOKIE-002: Cookies observed only after consent acceptance
 
 // A cookie has been observed after consent acceptance that was not observed in the BeforeConsent or Reject scenarios
 // It is a signal to investigate

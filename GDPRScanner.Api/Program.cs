@@ -134,7 +134,7 @@ builder.Services.AddSingleton<
     INetworkObservationStore,
     InMemoryNetworkObservationStore>();
 // Register cookie and network result services
-// US15: prepare classification services; the next TT integrates them with cookie collection.
+// Share the domain classifier across BeforeConsent, Reject and Accept cookie collection.
 builder.Services.AddSingleton<GDPRScanner.Application.Abstractions.Domains.IRegistrableDomainResolver,
     GDPRScanner.Infrastructure.Domains.PublicSuffixDomainResolver>();
 builder.Services.AddSingleton<ICookiePartyClassifier, CookiePartyClassifier>();

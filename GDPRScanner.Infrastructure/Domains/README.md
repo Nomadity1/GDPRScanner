@@ -18,4 +18,6 @@ Unknown suffixes, bare public suffixes, malformed hostnames and IP addresses ret
 The cookie classifier maps missing domain information to Unknown. It expects the main
 page's final HTTP(S) URL after redirects; it must not use an iframe URL as the site reference.
 
-US15 integration into BeforeConsent, Reject and Accept collection is a separate TT.
+BeforeConsent, Reject and Accept cookie collection use the same classifier. Each measurement
+compares cookie domains with its own final main-page URL after redirects. Existing cookie
+attributes and ConsentState are preserved; this classification does not assess tracking purpose.

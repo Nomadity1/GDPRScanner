@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
 
@@ -9,6 +10,26 @@ internal sealed class BrowserRequestGuard(
     Func<string, Task<bool>> isAllowed, float timeoutMs, bool capturePolicyPdf = false,
     ILogger? logger = null, CancellationToken cancellationToken = default, Guid? scanId = null)
 {
+    // Fulfilled redirects leave page.Url at the requested address. Keep the validated
+    // response address per main page so iframe traffic cannot replace the site's reference URL.
+    private static readonly ConditionalWeakTable<IPage, MainPageAddress> MainPageAddresses = new();
+    private sealed record DocumentAddress(string RequestedUrl, string FinalUrl);
+    private sealed class MainPageAddress
+    {
+        public DocumentAddress? Current { get; set; }
+    }
+
+    internal static string GetFinalMainPageUrl(IPage page)
+    {
+        var browserUrl = page.Url;
+        if (MainPageAddresses.TryGetValue(page, out var address)
+            && address.Current is { } current && current.RequestedUrl == browserUrl)
+            return current.FinalUrl;
+
+        // Standalone collectors and client-side navigations may have no guarded response.
+        return browserUrl;
+    }
+
     public string? FinalDocumentUrl { get; private set; }
     public byte[]? PolicyPdfBytes { get; private set; }
     public string? PolicyPdfError { get; private set; }
@@ -98,6 +119,9 @@ internal sealed class BrowserRequestGuard(
                     {
                         await route.FulfillAsync(options);
                         routeHandled = true;
+                        if (mainDocument)
+                            MainPageAddresses.GetValue(route.Request.Frame.Page, _ => new MainPageAddress())
+                                .Current = new DocumentAddress(route.Request.Url, url);
                     }
                     catch (PlaywrightException exception)
                     {

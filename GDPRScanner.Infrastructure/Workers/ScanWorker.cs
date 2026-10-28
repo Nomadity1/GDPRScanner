@@ -237,6 +237,19 @@ public class ScanWorker : BackgroundService
                     context.AddCookieObservations(scanResult.CookieObservations);
                     context.AddNetworkRequestObservations(scanResult.NetworkRequestObservations);
 
+                    if (scanResult.RejectResult is { } rejectResult)
+                    {
+                        context.RejectStatus = rejectResult.Status;
+                        context.RejectErrorMessage = rejectResult.ErrorMessage;
+                        // Preserve the original observations, including PartyType and ConsentState.
+                        // A failed measurement must not become evidence of the state after Reject.
+                        if (rejectResult.Status == RejectScenarioStatus.Completed)
+                        {
+                            context.AddCookieObservations(rejectResult.Cookies);
+                            context.AddNetworkRequestObservations(rejectResult.NetworkRequests);
+                        }
+                    }
+
                     if (scanResult.AcceptResult is { } acceptResult)
                     {
                         context.AcceptStatus = acceptResult.Status;

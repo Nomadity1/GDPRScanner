@@ -7,7 +7,7 @@ using GDPRScanner.Domain.Enums.Findings;
 namespace GDPRScanner.Application.Rules.Consent;
 
 
-// Second rule: Requests remaining after consent rejection
+// Rule CONSENT-REQUEST-001: Requests remaining after consent rejection
 
 // A network request has been observed both before and after consent rejection
 // It is a signal to investigate

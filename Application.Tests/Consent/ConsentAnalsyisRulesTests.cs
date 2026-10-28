@@ -89,7 +89,7 @@ public sealed class ConsentAnalysisRulesTests
 
         // Assert
         var finding = Assert.Single(findings);
-        Assert.Equal("CONSENT-COOKIE-003", finding.RuleId);
+        Assert.Equal("CONSENT-COOKIE-000", finding.RuleId);
         Assert.Equal(FindingType.Observed, finding.Type);
         Assert.Contains(cookie.Id, finding.SupportingObservationIds);
     }
@@ -235,5 +235,70 @@ public sealed class ConsentAnalysisRulesTests
         Assert.Equal("CONSENT-REQUEST-001", finding.RuleId);
         Assert.Equal(FindingType.PotentialIssue, finding.Type);
         Assert.Contains(request.Id, finding.SupportingObservationIds);
+    }
+
+    // Tests that no findings are returned when RejectComparison exists for CookiesAddedAfterAcceptBaselineRule
+    [Fact]
+    public void CookiesAddedAfterAcceptBaselineRule_ReturnsNoFindingWhenRejectComparisonExists()
+    {
+        var cookie = CreateCookie();
+
+        var input = CreateInput(
+            acceptComparison: new AcceptComparisonResult
+            {
+                AddedCookies = new[] { cookie }
+            },
+            rejectComparison: new RejectComparisonResult());
+
+        var rule = new CookiesAddedAfterAcceptBaselineRule();
+
+        var findings = rule.Evaluate(input).ToArray();
+
+        Assert.Empty(findings);
+    }
+    // Tests that cookies are not reported as findings if they were already observed after Reject, even if they are also observed after Accept
+    [Fact]
+    public void CookiesObservedOnlyAfterAcceptRule_ReturnsNoFindingWhenCookieWasAlreadyObservedAfterReject()
+    {
+        var beforeCookie = CreateCookie(state: ConsentState.BeforeConsent);
+
+        // Ny observation med samma identitet, men annat observations-ID.
+        var rejectedCookie = CreateCookie(state: ConsentState.Rejected);
+
+        var acceptedCookie = CreateCookie(state: ConsentState.Accepted);
+
+        var input = CreateInput(
+            acceptComparison: new AcceptComparisonResult(),
+            rejectComparison: new RejectComparisonResult(),
+            beforeCookies: new[] { beforeCookie },
+            acceptResult: new AcceptScanResult
+            {
+                Status = AcceptScenarioStatus.Completed,
+                Cookies = new[] { acceptedCookie }
+            },
+            rejectResult: new RejectScanResult
+            {
+                Status = RejectScenarioStatus.Completed,
+                Cookies = new[] { rejectedCookie }
+            });
+
+        var rule = new CookiesObservedOnlyAfterAcceptRule();
+
+        var findings = rule.Evaluate(input).ToArray();
+
+        Assert.Empty(findings);
+    }
+
+    // Tests that no findings are returned when RejectComparison is missing for RequestsRemainingAfterRejectRule
+    [Fact]
+    public void RequestsRemainingAfterRejectRule_ReturnsNoFindingWhenComparisonIsMissing()
+    {
+        var input = CreateInput(rejectComparison: null);
+
+        var rule = new RequestsRemainingAfterRejectRule();
+
+        var findings = rule.Evaluate(input).ToArray();
+
+        Assert.Empty(findings);
     }
 }

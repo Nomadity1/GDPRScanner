@@ -1,3 +1,5 @@
+using GDPRScanner.Infrastructure.Storage.Findings;
+using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
@@ -155,6 +157,8 @@ public class PolicyBrowserIntegrationTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<ScanWorker>();
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
         await using var provider = services.BuildServiceProvider();

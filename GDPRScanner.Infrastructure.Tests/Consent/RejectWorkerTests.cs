@@ -1,3 +1,5 @@
+using GDPRScanner.Infrastructure.Storage.Findings;
+using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
 using GDPRScanner.Infrastructure.Storage.Network;
@@ -109,6 +111,8 @@ public class RejectWorkerTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();

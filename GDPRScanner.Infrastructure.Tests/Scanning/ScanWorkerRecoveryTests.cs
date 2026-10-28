@@ -1,3 +1,5 @@
+using GDPRScanner.Infrastructure.Storage.Findings;
+using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
@@ -79,6 +81,8 @@ public class ScanWorkerRecoveryTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();

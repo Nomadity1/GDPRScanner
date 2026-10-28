@@ -66,7 +66,8 @@ public sealed class RejectController(RejectResultService results, IScanStateStor
     {
         Id = cookie.Id, Name = cookie.Name, Domain = cookie.Domain, Path = cookie.Path,
         Secure = cookie.Secure, HttpOnly = cookie.HttpOnly, SameSite = cookie.SameSite,
-        ExpiresAtUtc = cookie.ExpiresAtUtc, ConsentState = cookie.ConsentState.ToString()
+        ExpiresAtUtc = cookie.ExpiresAtUtc, ConsentState = cookie.ConsentState.ToString(),
+        PartyType = cookie.PartyType.ToString()
     };
 
     private static NetworkRequestObservationDto MapRequest(NetworkRequestObservation request) => new()

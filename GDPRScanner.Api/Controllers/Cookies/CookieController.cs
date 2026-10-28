@@ -51,7 +51,8 @@ public sealed class CookieController(
                     HttpOnly = cookie.HttpOnly,
                     SameSite = cookie.SameSite,
                     ExpiresAtUtc = cookie.ExpiresAtUtc,
-                    ConsentState = cookie.ConsentState.ToString()
+                    ConsentState = cookie.ConsentState.ToString(),
+                    PartyType = cookie.PartyType.ToString()
                 }).ToArray()
         });
     }

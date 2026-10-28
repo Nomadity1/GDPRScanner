@@ -1,4 +1,4 @@
-﻿
+
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Rules.Consent;
 using GDPRScanner.Domain.Entities.Cookies;

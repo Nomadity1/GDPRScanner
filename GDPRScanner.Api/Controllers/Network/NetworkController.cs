@@ -47,7 +47,9 @@ public sealed class NetworkController(
                     RequestUrl = request.RequestUrl,
                     Domain = request.Domain,
                     ResourceType = request.ResourceType,
-                    ConsentState = request.ConsentState.ToString()
+                    ConsentState = request.ConsentState.ToString(),
+                    PartyType = request.PartyType.ToString(),
+                    OccurrenceCount = request.OccurrenceCount
                 }).ToArray()
         });
     }

@@ -1,3 +1,4 @@
+using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
@@ -13,6 +14,7 @@ using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
+using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
@@ -87,6 +89,9 @@ public class ScanWorkerRecoveryTests
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
         services.AddScoped<RejectComparisonService>();
         services.AddScoped<AcceptComparisonService>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
+
         await using var provider = services.BuildServiceProvider();
         using var worker = new ScanWorker(queue, states, provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<ScanWorker>.Instance, new NoOpScanStatusNotifier(),

@@ -64,13 +64,19 @@ public class PlaywrightSessionTests
     {
         var (driver, browser) = Session();
         var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposeCalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); // ADDED AS RECOMMENDED BY AGENT
+
         browser.Setup(x => x.CloseAsync(It.IsAny<BrowserCloseOptions>())).Returns(close.Task);
+        driver.Setup(x => x.Dispose()).Callback(() => disposeCalled.TrySetResult()); // ADDED AS RECOMMENDED BY AGENT
+        
         try
         {
             await Assert.ThrowsAsync<ScanCleanupException>(() => PlaywrightSession.RunAsync(
                 () => Task.FromResult(driver.Object), _ => Task.FromResult(42),
                 NullLogger.Instance, Guid.NewGuid(), CancellationToken.None, TimeSpan.FromMilliseconds(100))
                 .WaitAsync(TimeSpan.FromSeconds(3)));
+
+            await disposeCalled.Task.WaitAsync(TimeSpan.FromSeconds(3)); // ADDED AS RECOMMENDED BY AGENT
             driver.Verify(x => x.Dispose(), Times.Once);
         }
         finally { close.TrySetResult(); }

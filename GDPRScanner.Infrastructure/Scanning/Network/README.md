@@ -22,3 +22,18 @@ Different URL paths, query strings, casing and resource types remain separate. N
 query removal or domain-only grouping is performed. Different consent scenarios have independent
 observers and counts. Consent comparisons continue to compare URL/resource identity, not frequency;
 their cookie/network matching rules are unchanged.
+
+## Result and analysis flow
+
+WebsiteScanResult retains the BeforeConsent observations separately from RejectResult and
+AcceptResult. ScanWorker passes the original observations into ScanAnalysisContext and the
+consent rules; only completed scenario measurements are included as after-consent context evidence.
+An unsuccessful scenario remains retrievable with its status, without a fabricated comparison.
+The baseline network store contains BeforeConsent only; Reject and Accept have their own stores.
+These stores snapshot the collections while retaining the original observation objects, including
+ID, URL, resource type, ConsentState, PartyType and OccurrenceCount.
+
+Consent comparisons keep the after-scenario observation for RemainingRequests and AddedRequests,
+and the baseline observation for RemovedRequests. A different count or party classification does
+not create a new request identity. Counts describe the observation's own measurement window;
+they are not combined across consent states.

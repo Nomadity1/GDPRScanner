@@ -1,9 +1,14 @@
-using GDPRScanner.Application.Services.Domains;
 using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Domains;
+using GDPRScanner.Application.Services.Network;
+
+using GDPRScanner.Domain.Enums.Consent;
+
 using GDPRScanner.Infrastructure.Domains;
 using GDPRScanner.Infrastructure.Scanning.Consent;
-using GDPRScanner.Domain.Enums.Consent;
+
 using Microsoft.Playwright;
+
 using Xunit;
 
 namespace GDPRScanner.Infrastructure.Tests.Consent;
@@ -24,7 +29,7 @@ public sealed class BeforeConsentObserverTests
         var context = await browser.NewContextAsync();
         var page = await context.NewPageAsync();
 
-        var observer = new BeforeConsentObserver(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
+        var observer = new BeforeConsentObserver(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
         observer.Start(page);
 
@@ -77,7 +82,7 @@ public sealed class BeforeConsentObserverTests
             }
             ]);
 
-            var observer = new BeforeConsentObserver(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
+            var observer = new BeforeConsentObserver(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
             var observations = await observer.CaptureCookiesAsync(
                 context,

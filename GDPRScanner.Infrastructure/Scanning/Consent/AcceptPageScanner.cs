@@ -1,17 +1,21 @@
-using GDPRScanner.Infrastructure.Security;
+using System.Text.RegularExpressions;
+
 using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Application.Models.Consent;
+
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Enums.Consent;
 
 using GDPRScanner.Infrastructure.Abstractions.Consent;
-using GDPRScanner.Domain.Enums.Consent;
-using GDPRScanner.Domain.Entities.Cookies;
-using GDPRScanner.Domain.Entities.Network;
-using GDPRScanner.Application.Models.Consent;
+using GDPRScanner.Infrastructure.Scanning.Network;
+using GDPRScanner.Infrastructure.Security;
+
 using Microsoft.Playwright;
-using System.Text.RegularExpressions;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
-public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifier) : IAcceptPageScanner
+public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifier, INetworkPartyClassifier networkPartyClassifier) : IAcceptPageScanner
 {
     private static readonly Regex AcceptTextPattern = new(
         @"^\s*(" +
@@ -148,28 +152,10 @@ public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifi
             };
         }
 
-        var networkObservations =
-            new List<NetworkRequestObservation>();
+        var networkObserver = new NetworkRequestObserver(networkPartyClassifier, ConsentState.Accepted);
+        // Observe requests from this page and its frames during the consent action and bounded window.
+        void OnRequest(object? sender, IRequest request) => networkObserver.Observe(request);
 
-        void OnRequest(object? sender, IRequest request)
-        {
-            if (!Uri.TryCreate(
-                request.Url,
-                UriKind.Absolute,
-                out var uri))
-            {
-                return;
-            }
-
-            networkObservations.Add(
-                new NetworkRequestObservation(
-                    request.Url,
-                    uri.Host,
-                    request.ResourceType,
-                    ConsentState.Accepted));
-        }
-
-        // Start before clicking to capture requests triggered by the choice.
         page.Request += OnRequest;
 
         try
@@ -233,7 +219,7 @@ public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifi
                     Status = AcceptScenarioStatus.Completed,
                     AcceptanceMethod = AcceptanceMethod.DirectControl,
                     Cookies = cookieObservations,
-                    NetworkRequests = networkObservations.ToArray()
+                    NetworkRequests = networkObserver.GetObservations(finalPageUrl)
                 };
             }
             catch (Exception exception)

@@ -32,7 +32,7 @@ public class NetworkCollectionPartyTests
     [InlineData(ConsentState.BeforeConsent)]
     [InlineData(ConsentState.Rejected)]
     [InlineData(ConsentState.Accepted)]
-    public async Task Collection_ClassifiesFrameRequestsAgainstMainPage_AndPreservesRepeatedRequests(ConsentState state)
+    public async Task Collection_ClassifiesFrameRequestsAgainstMainPage_AndCountsRepeatedRequests(ConsentState state)
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync();
@@ -106,19 +106,16 @@ public class NetworkCollectionPartyTests
             Assert.Equal(AcceptScenarioStatus.Completed, result.Status);
             observations = result.NetworkRequests;
         }
-        var first = observations.Where(value => value.RequestUrl == FirstUrl).ToArray();
-        Assert.Equal(2, first.Length);
-        Assert.All(first, value =>
-        {
-            Assert.Equal(NetworkPartyType.FirstParty, value.PartyType);
-            Assert.Equal("api.example.co.uk", value.Domain);
-            Assert.Equal("fetch", value.ResourceType);
-        });
+        var first = Assert.Single(observations, value => value.RequestUrl == FirstUrl);
+        Assert.Equal(2, first.OccurrenceCount);
+        Assert.Equal(NetworkPartyType.FirstParty, first.PartyType);
+        Assert.Equal("api.example.co.uk", first.Domain);
+        Assert.Equal("fetch", first.ResourceType);
         Assert.Equal(NetworkPartyType.ThirdParty, Assert.Single(observations, value => value.RequestUrl == ThirdUrl).PartyType);
         Assert.All(observations, value =>
         {
             Assert.Equal(state, value.ConsentState);
-            Assert.Equal(1, value.OccurrenceCount);
+            Assert.Equal(value.RequestUrl == FirstUrl ? 2 : 1, value.OccurrenceCount);
         });
     }
 

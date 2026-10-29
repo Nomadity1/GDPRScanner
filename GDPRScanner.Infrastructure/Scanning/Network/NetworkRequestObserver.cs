@@ -10,8 +10,10 @@ namespace GDPRScanner.Infrastructure.Scanning.Network;
 // One observer belongs to one consent measurement. It never combines requests from different scenarios.
 internal sealed class NetworkRequestObserver(INetworkPartyClassifier classifier, ConsentState consentState)
 {
-    private sealed record CapturedRequest(string Url, string Domain, string ResourceType);
-    private readonly List<CapturedRequest> _requests = [];
+    private sealed record CapturedRequest(string Url, string Domain, string ResourceType, int Count);
+    // Exact URL (including path/query) and resource type define identity, matching consent comparisons.
+    // Each observer already belongs to one consent state, so states cannot be merged here.
+    private readonly Dictionary<(string Url, string ResourceType), CapturedRequest> _requests = [];
     private readonly object _gate = new();
 
     public void Observe(IRequest request)
@@ -20,21 +22,27 @@ internal sealed class NetworkRequestObserver(INetworkPartyClassifier classifier,
         if (!Uri.TryCreate(request.Url, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
             return;
 
+        var key = (request.Url, request.ResourceType);
         lock (_gate)
-            _requests.Add(new CapturedRequest(request.Url, uri.Host, request.ResourceType));
+        {
+            // Count repeats as they arrive instead of keeping an ever-growing list of identical requests.
+            _requests[key] = _requests.TryGetValue(key, out var existing)
+                ? existing with { Count = checked(existing.Count + 1) }
+                : new CapturedRequest(request.Url, uri.Host, request.ResourceType, 1);
+        }
     }
 
     public IReadOnlyCollection<NetworkRequestObservation> GetObservations(string? finalPageUrl)
     {
         CapturedRequest[] snapshot;
         lock (_gate)
-            snapshot = _requests.ToArray();
+            snapshot = _requests.Values.ToArray();
 
         // The final main-page URL is known only after navigation/the observation window.
         // Classify the captured snapshot now, never against the request's own frame or an earlier redirect hop.
-        // Keep repeated requests separate with OccurrenceCount = 1; deduplication is a separate step.
+        // Immutable captured records make the snapshot stable even if more requests arrive during classification.
         return snapshot.Select(request => new NetworkRequestObservation(
             request.Url, request.Domain, request.ResourceType, consentState,
-            classifier.Classify(request.Url, finalPageUrl))).ToArray();
+            classifier.Classify(request.Url, finalPageUrl), request.Count)).ToArray();
     }
 }

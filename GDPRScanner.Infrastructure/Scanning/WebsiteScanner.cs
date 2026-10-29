@@ -1,3 +1,4 @@
+using GDPRScanner.Application.Services.Domains;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Infrastructure.Domains;
@@ -85,7 +86,7 @@ public class WebsiteScanner : IWebsiteScanner
 
         // Production supplies the shared classifier through DI. Direct test callers use the same offline rules.
         _cookiePartyClassifier = cookiePartyClassifier
-            ?? new CookiePartyClassifier(new PublicSuffixDomainResolver());
+            ?? new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver()));
         _rejectScanner = rejectScanner ?? new RejectPageScanner(_cookiePartyClassifier);
         _acceptPageScanner = acceptPageScanner ?? new AcceptPageScanner(_cookiePartyClassifier);
     }

@@ -18,6 +18,15 @@ public class CookiePartyClassifierRegistrationTests
         var classifier = first.ServiceProvider.GetRequiredService<ICookiePartyClassifier>();
         Assert.Equal(CookiePartyType.FirstParty, classifier.Classify(".example.co.uk", "https://www.example.co.uk/"));
         Assert.Equal(CookiePartyType.ThirdParty, classifier.Classify("bob.github.io", "https://alice.github.io/"));
+        var network = first.ServiceProvider.GetRequiredService<GDPRScanner.Application.Abstractions.Network.INetworkPartyClassifier>();
+        Assert.Equal(GDPRScanner.Domain.Enums.Network.NetworkPartyType.FirstParty,
+            network.Classify("https://cdn.example.co.uk/script.js", "https://www.example.co.uk/"));
+        Assert.Equal(GDPRScanner.Domain.Enums.Network.NetworkPartyType.ThirdParty,
+            network.Classify("https://bob.github.io/script.js", "https://alice.github.io/"));
+        Assert.Equal(GDPRScanner.Domain.Enums.Network.NetworkPartyType.Unknown,
+            network.Classify("/relative", "https://example.com/"));
+        Assert.Same(first.ServiceProvider.GetRequiredService<IDomainPartyClassifier>(),
+            second.ServiceProvider.GetRequiredService<IDomainPartyClassifier>());
         Assert.Same(first.ServiceProvider.GetRequiredService<IRegistrableDomainResolver>(),
             second.ServiceProvider.GetRequiredService<IRegistrableDomainResolver>());
     }

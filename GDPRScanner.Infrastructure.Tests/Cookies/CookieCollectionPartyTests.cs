@@ -1,3 +1,4 @@
+using GDPRScanner.Application.Services.Domains;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Services.Cookies;
@@ -126,7 +127,7 @@ public class CookieCollectionPartyTests
 
     private static async Task<IReadOnlyCollection<CookieObservation>> CollectAsync(IPage page, ConsentState state)
     {
-        var classifier = new CookiePartyClassifier(new PublicSuffixDomainResolver());
+        var classifier = new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver()));
         var consent = new ConsentScanResult
         {
             Observation = new ConsentObservation

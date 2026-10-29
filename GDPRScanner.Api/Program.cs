@@ -134,10 +134,14 @@ builder.Services.AddSingleton<
     INetworkObservationStore,
     InMemoryNetworkObservationStore>();
 // Register cookie and network result services
-// Share the domain classifier across BeforeConsent, Reject and Accept cookie collection.
+// Cookie and network classifiers share one domain comparison and the same offline suffix rules.
 builder.Services.AddSingleton<GDPRScanner.Application.Abstractions.Domains.IRegistrableDomainResolver,
     GDPRScanner.Infrastructure.Domains.PublicSuffixDomainResolver>();
+builder.Services.AddSingleton<GDPRScanner.Application.Abstractions.Domains.IDomainPartyClassifier,
+    GDPRScanner.Application.Services.Domains.DomainPartyClassifier>();
 builder.Services.AddSingleton<ICookiePartyClassifier, CookiePartyClassifier>();
+builder.Services.AddSingleton<GDPRScanner.Application.Abstractions.Network.INetworkPartyClassifier,
+    GDPRScanner.Application.Services.Network.NetworkPartyClassifier>();
 builder.Services.AddScoped<CookieResultService>();
 builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------

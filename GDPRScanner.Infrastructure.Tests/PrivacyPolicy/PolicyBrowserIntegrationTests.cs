@@ -1,30 +1,35 @@
-using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Application.Abstractions.Analysis;
-using GDPRScanner.Infrastructure.Tests.TestSupport;
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Analysis;
+using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Application.Services.PrivacyPolicy;
+
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Scanning;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
+
+using GDPRScanner.Infrastructure.Queues;
+using GDPRScanner.Infrastructure.Scanning;
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
+using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
-using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
-using GDPRScanner.Infrastructure.Scanning;
-using GDPRScanner.Domain.Enums.PrivacyPolicies;
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
-using GDPRScanner.Domain.Entities.Scanning;
-using GDPRScanner.Application.Abstractions.Cookies;
-using GDPRScanner.Application.Abstractions.Network;
-using GDPRScanner.Application.Services.Consent;
-using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Models.Scanning;
-using GDPRScanner.Application.Abstractions.PrivacyPolicy;
-using GDPRScanner.Application.Abstractions.Consent;
-using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Infrastructure.Queues;
+using GDPRScanner.Infrastructure.Tests.Consent;
+using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Workers;
+
 using GDPRScanner.Shared.Enums;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
-using GDPRScanner.Application.Analysis;
 
 namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 
@@ -161,6 +166,7 @@ public class PolicyBrowserIntegrationTests
         services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<ScanWorker>();
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+
         await using var provider = services.BuildServiceProvider();
         var worker = provider.GetRequiredService<ScanWorker>();
         var id = Guid.NewGuid();

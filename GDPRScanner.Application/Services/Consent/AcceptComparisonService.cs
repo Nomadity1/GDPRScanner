@@ -38,6 +38,7 @@ public sealed class AcceptComparisonService
         var acceptedKeys = acceptResult.Cookies
             .Select(CookieKey)
             .ToHashSet();
+
         // Request comparisons measure presence, not how many times a URL was requested
         var beforeRequestKeys = beforeRequests.Select(RequestKey).ToHashSet();
         var acceptedRequestKeys = acceptResult.NetworkRequests.Select(RequestKey).ToHashSet();

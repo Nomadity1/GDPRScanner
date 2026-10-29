@@ -1,13 +1,12 @@
 ﻿using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Domain.Entities.Findings;
-using GDPRScanner.Domain.Enums;
 using GDPRScanner.Domain.Enums.Findings;
 
 namespace GDPRScanner.Application.Rules.Consent;
 
 
-// First rule: Cookies remaining after cookies are rejected
+// Rule CONSENT-COOKIE-001: Cookies remaining after cookies are rejected
 
 // A cookie has been observed both before and after consent rejection
 // It is a signal to investigate
@@ -21,7 +20,7 @@ public sealed class CookiesRemainingAfterRejectRule
     {
         var comparison = input.RejectComparison;
 
-        // A completed comparison is required.
+        // A completed comparison is required
         if (comparison is null)
             return [];
 

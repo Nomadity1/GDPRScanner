@@ -6,11 +6,16 @@ using GDPRScanner.Domain.Enums.Findings;
 
 namespace GDPRScanner.Application.Rules.Consent;
 
-// These fallback findings compare Accept with the baseline only. They do not
-// claim anything about Reject or whether an observation requires consent.
+// Rule CONSENT-COOKIE-000: Cookies observed before and after Accept (baseline)
+
+// Fallback findings that compare Accept with BeforeConsent 
+// They do not claim whether an observation requires consent
+// They do not claim anything about Reject
+
+
 public sealed class CookiesAddedAfterAcceptBaselineRule : IConsentAnalysisRule
 {
-    public string RuleId => "CONSENT-COOKIE-003";
+    public string RuleId => "CONSENT-COOKIE-000";
 
     public IEnumerable<Finding> Evaluate(ConsentAnalysisInput input)
     {
@@ -36,6 +41,7 @@ public sealed class CookiesAddedAfterAcceptBaselineRule : IConsentAnalysisRule
     }
 }
 
+// NETWORK REQUESTS 
 public sealed class RequestsAddedAfterAcceptBaselineRule : IConsentAnalysisRule
 {
     public string RuleId => "CONSENT-REQUEST-003";

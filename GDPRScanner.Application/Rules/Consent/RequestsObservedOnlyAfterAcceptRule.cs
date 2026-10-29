@@ -2,12 +2,11 @@
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Domain.Entities.Findings;
-using GDPRScanner.Domain.Enums;
 using GDPRScanner.Domain.Enums.Findings;
 
 namespace GDPRScanner.Application.Rules.Consent;
 
-// Fourth rule: Network requests observed only after consent acceptance
+// Rule CONSENT-REQUEST-002: Network requests observed only after consent acceptance
 
 // A network request has been observed after consent acceptance that was not observed in the BeforeConsent or Reject scenarios
 // It is a signal to investigate

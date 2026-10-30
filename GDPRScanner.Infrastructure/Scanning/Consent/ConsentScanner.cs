@@ -1,13 +1,17 @@
-using GDPRScanner.Infrastructure.Abstractions.Consent;
-using GDPRScanner.Domain.Enums.Consent;
-using GDPRScanner.Domain.Entities.Consent;
-using GDPRScanner.Application.Models.Consent;
-using GDPRScanner.Application.Abstractions.Consent;
-using GDPRScanner.Infrastructure.Security;
-using Microsoft.Extensions.Logging;
-using Microsoft.Playwright;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+
+using GDPRScanner.Application.Abstractions.Consent;
+using GDPRScanner.Application.Models.Consent;
+
+using GDPRScanner.Domain.Entities.Consent;
+using GDPRScanner.Domain.Enums.Consent;
+
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Security;
+
+using Microsoft.Extensions.Logging;
+using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
@@ -34,10 +38,14 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
     // Common Swedish and English Accept button names.
     private static readonly Regex AcceptTextPattern = new(
         @"^\s*(" +
-        @"accept( all( cookies)?)?|" +
+        // Match "Accept cookies" as well as "Accept all cookies" in English banners.
+        @"accept( all)?( cookies)?|" +
         @"allow all( cookies)?|" +
         @"agree|i agree|" +
-        @"acceptera( alla( cookies| kakor)?)?|" +
+        // Swedish consent wording used by banners such as Telia's. Keep detection and click verification aligned.
+        @"jag godkänner|" +
+        // Some banners omit "alla", for example Spotify's "Acceptera cookies".
+        @"acceptera( alla)?( cookies| kakor)?|" +
         @"godkänn( alla( cookies| kakor)?)?|" +
         @"tillåt alla( cookies| kakor)?" +
         @")\s*[.!]?\s*$",
@@ -49,6 +57,7 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
         @"reject( all( cookies)?)?|" +
         @"decline( all( cookies)?)?|" +
         @"deny all( cookies)?|" +
+        @"nej tack|" +
         @"avvisa( alla( cookies| kakor)?)?|" +
         @"neka( alla( cookies| kakor)?)?|" +
         @"avböj( alla( cookies| kakor)?)?" +
@@ -57,7 +66,7 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
 
     // A settings-only banner is still a consent mechanism even without Accept or Reject.
     private static readonly Regex SettingsTextPattern = new(
-        @"^\s*(cookie settings|consent settings|manage preferences|settings|inställningar|anpassa|hantera (cookies|samtycke))\s*[.!]?\s*$",
+        @"^\s*(cookie settings|cookieinställningar|consent settings|manage preferences|settings|fler val|inställningar|anpassa|hantera (cookies|samtycke))\s*[.!]?\s*$",
         RegexOptions.IgnoreCase);
 
     private readonly ILogger<ConsentScanner> _logger;
@@ -310,6 +319,11 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            // A banner can render before its buttons. Keep the best visible candidate
+            // while waiting within the existing detection window for both controls.
+            ILocator? bestBanner = null;
+            var bestControlCount = -1;
+
             // Recount because the DOM may have changed.
             var count = await candidates.CountAsync()
                 .WaitAsync(cancellationToken);
@@ -334,7 +348,18 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
                 if (ConsentTextPattern.IsMatch(text) &&
                     await HasBannerContextAsync(candidate, cancellationToken))
                 {
-                    return candidate;
+                    var accept = await FindControlAsync(candidate, AcceptTextPattern, cancellationToken);
+                    var reject = await FindControlAsync(candidate, RejectTextPattern, cancellationToken);
+                    var controlCount = (accept is not null ? 1 : 0) + (reject is not null ? 1 : 0);
+                    if (controlCount == 2)
+                        return candidate;
+
+                    // A nested text container must not hide a later candidate containing buttons.
+                    if (controlCount > bestControlCount)
+                    {
+                        bestBanner = candidate;
+                        bestControlCount = controlCount;
+                    }
                 }
             }
 
@@ -342,7 +367,8 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
 
             if (remaining <= TimeSpan.Zero)
             {
-                return null;
+                // Missing controls are still a valid observation once the wait has finished.
+                return bestBanner;
             }
 
             // Individual browser operations may extend the total duration.

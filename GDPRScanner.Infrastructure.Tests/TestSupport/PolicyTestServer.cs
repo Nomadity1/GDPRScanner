@@ -16,6 +16,8 @@ internal sealed class PolicyTestServer : IAsyncDisposable
     public ConcurrentDictionary<string, string> HtmlPages { get; } = new();
     public ConcurrentDictionary<string, (byte[] Body, string ContentType, int Status)> BinaryPages { get; } = new();
     public ConcurrentDictionary<string, string> RedirectPages { get; } = new();
+    // Allow deterministic non-success HTML responses without relying on a real site's access protection.
+    public ConcurrentDictionary<string, int> HttpStatusCodes { get; } = new();
     public string Origin { get; }
     public string? RedirectDestination { get; set; }
     public ConcurrentBag<string> ReceivedPaths { get; } = new();
@@ -93,7 +95,7 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                     await stream.WriteAsync(binary.Body, _stop.Token);
                     return;
                 }
-                var status = "200 OK";
+                var status = HttpStatusCodes.TryGetValue(path, out var code) ? $"{code} Test" : "200 OK";
                 var extraHeaders = "";
                 string body;
                 if (HtmlPages.TryGetValue(path, out var customBody))

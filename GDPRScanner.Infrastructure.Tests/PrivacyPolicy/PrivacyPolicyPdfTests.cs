@@ -1,10 +1,13 @@
-using GDPRScanner.Infrastructure.Tests.TestSupport;
-using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
-using GDPRScanner.Domain.Enums.PrivacyPolicies;
+using GDPRScanner.Application.Analysis;
+using GDPRScanner.Application.Services.PrivacyPolicy;
+
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
-using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Analysis;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
+
+using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Tests.TestSupport;
+
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
@@ -66,6 +69,44 @@ public class PrivacyPolicyPdfTests
         Assert.Equal(server.Origin + "/privacy.pdf", result.FinalUrl);
         Assert.Contains("radering", result.Text);
         Assert.DoesNotContain("LANDING_NAVIGATION_ONLY", result.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Fetch_SubstantialHtmlPolicy_KeepsHtmlDespiteSupplementaryPdfLinks(bool english)
+    {
+        await using var server = new PolicyTestServer();
+        var content = english
+            ? "We are the data controller. The legal basis for processing is explained for each purpose. Your rights include the right to access and rectification. "
+            : "Vi är personuppgiftsansvarig. Rättslig grund för behandlingen beskrivs för varje ändamål. Dina rättigheter omfattar tillgång och rättelse. ";
+        server.HtmlPages["/policy"] = $"""
+            <html><body><h1>Integritetspolicy / Privacy policy</h1>
+            <p>{string.Concat(Enumerable.Repeat(content, 5))}</p>
+            <a href="/privacy-one.pdf">Privacy policy PDF</a>
+            <a href="/privacy-two.pdf">Privacy policy PDF</a></body></html>
+            """;
+
+        var result = await Fetcher(server).FetchAsync(Guid.NewGuid(), server.Origin + "/policy");
+
+        Assert.Equal(server.Origin + "/policy", result.FinalUrl);
+        Assert.Contains(content, result.Text);
+        Assert.DoesNotContain(server.ReceivedPaths, path => path.EndsWith(".pdf"));
+    }
+
+    [Fact]
+    public async Task Fetch_LongLandingPageWithoutPolicyTopics_StillFollowsPdf()
+    {
+        await using var server = new PolicyTestServer();
+        server.HtmlPages["/landing"] = $"""
+            <html><body><p>{new string('x', 600)}</p>
+            <a href="/privacy.pdf">Privacy policy PDF</a></body></html>
+            """;
+        server.BinaryPages["/privacy.pdf"] = (Fixture("text-policy.pdf"), "application/pdf", 200);
+
+        var result = await Fetcher(server).FetchAsync(Guid.NewGuid(), server.Origin + "/landing");
+
+        Assert.Equal(server.Origin + "/privacy.pdf", result.FinalUrl);
     }
 
     [Theory]

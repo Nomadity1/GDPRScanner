@@ -166,10 +166,16 @@ public class WebsiteScanner : IWebsiteScanner
 
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (response is null || !response.Ok)
+                if (response is null)
+                    throw new HttpRequestException("The scanned page returned no HTTP response.");
+
+                if (!response.Ok)
                 {
+                    // Carry the status as structured exception data so the worker can explain the failure.
+                    // Do not include the response body: it may contain site-specific or sensitive details.
                     throw new HttpRequestException(
-                        "The scanned page could not be retrieved.");
+                        $"The scanned page returned HTTP {response.Status}.", null,
+                        (System.Net.HttpStatusCode)response.Status);
                 }
 
                 finalUrl = BrowserRequestGuard.GetFinalMainPageUrl(page);

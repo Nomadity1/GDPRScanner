@@ -19,10 +19,14 @@ public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifi
 {
     private static readonly Regex AcceptTextPattern = new(
         @"^\s*(" +
-        @"accept( all( cookies)?)?|" +
+        // Match "Accept cookies" as well as "Accept all cookies" in English banners.
+        @"accept( all)?( cookies)?|" +
         @"allow all( cookies)?|" +
         @"agree|i agree|" +
-        @"acceptera( alla( cookies| kakor)?)?|" +
+        // Swedish consent wording used by banners such as Telia's. Keep detection and click verification aligned.
+        @"jag godkänner|" +
+        // Some banners omit "alla", for example Spotify's "Acceptera cookies".
+        @"acceptera( alla)?( cookies| kakor)?|" +
         @"godkänn( alla( cookies| kakor)?)?|" +
         @"tillåt alla( cookies| kakor)?" +
         @")\s*[.!]?\s*$",

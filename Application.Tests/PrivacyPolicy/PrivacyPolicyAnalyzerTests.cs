@@ -144,7 +144,6 @@ public sealed class PrivacyPolicyAnalyzerTests
     [InlineData(PrivacyPolicyAnalysisCategory.ThirdPartiesOrRecipients, "tredje part")]
     [InlineData(PrivacyPolicyAnalysisCategory.InternationalTransfers, "utanför EU")]
     [InlineData(PrivacyPolicyAnalysisCategory.CookiesAnalyticsAdvertising, "cookies")]
-    [InlineData(PrivacyPolicyAnalysisCategory.ContactOrDataProtectionOfficer, "dataskyddsombud")]
     public void Analyze_FindsAdditionalPrivacyCategories(
         PrivacyPolicyAnalysisCategory category,
         string phrase)

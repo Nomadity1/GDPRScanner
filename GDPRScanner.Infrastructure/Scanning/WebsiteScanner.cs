@@ -1,3 +1,6 @@
+using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Infrastructure.Domains;
 // Provides stage timing and shared browser lifetime/cleanup handling.
 using GDPRScanner.Infrastructure.Diagnostics;
 using Microsoft.Extensions.Logging;
@@ -33,6 +36,7 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly float _timeoutMs;
     private readonly IRejectPageScanner _rejectScanner;
     private readonly IAcceptPageScanner _acceptPageScanner;
+    private readonly ICookiePartyClassifier _cookiePartyClassifier;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -46,13 +50,15 @@ public class WebsiteScanner : IWebsiteScanner
         IConsentPageScanner consentScanner,
         IRejectPageScanner rejectScanner,
         IAcceptPageScanner acceptPageScanner,
+        ICookiePartyClassifier cookiePartyClassifier,
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
         : this(
             privacyPolicyLocator,
             UrlSafetyValidator.IsAllowedAsync,
             consentScanner: consentScanner,
             rejectScanner: rejectScanner,
-            acceptPageScanner: acceptPageScanner, logger: logger, progress: progress)
+            acceptPageScanner: acceptPageScanner, logger: logger, progress: progress,
+            cookiePartyClassifier: cookiePartyClassifier)
     {
     }
 
@@ -64,7 +70,8 @@ public class WebsiteScanner : IWebsiteScanner
         IConsentPageScanner? consentScanner = null,
         IRejectPageScanner? rejectScanner = null,
         IAcceptPageScanner? acceptPageScanner = null,
-        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
+        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null,
+        ICookiePartyClassifier? cookiePartyClassifier = null)
     {
         // Allow existing callers/tests without a logger; production supplies one through dependency injection.
         _logger = logger ?? NullLogger<WebsiteScanner>.Instance;
@@ -76,9 +83,11 @@ public class WebsiteScanner : IWebsiteScanner
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
 
-        // Existing tests can use the real Reject scanner without extra setup.
-        _rejectScanner = rejectScanner ?? new RejectPageScanner();
-        _acceptPageScanner = acceptPageScanner ?? new AcceptPageScanner();
+        // Production supplies the shared classifier through DI. Direct test callers use the same offline rules.
+        _cookiePartyClassifier = cookiePartyClassifier
+            ?? new CookiePartyClassifier(new PublicSuffixDomainResolver());
+        _rejectScanner = rejectScanner ?? new RejectPageScanner(_cookiePartyClassifier);
+        _acceptPageScanner = acceptPageScanner ?? new AcceptPageScanner(_cookiePartyClassifier);
     }
 
     // SCAN TASK
@@ -132,7 +141,7 @@ public class WebsiteScanner : IWebsiteScanner
             using var pageDiagnostics = new PlaywrightPageDiagnostics(_logger, scanId, "Baseline", cancellationToken);
             pageDiagnostics.Watch(page);
 
-            var observer = new BeforeConsentObserver();
+            var observer = new BeforeConsentObserver(_cookiePartyClassifier);
             observer.Start(page);
 
             try
@@ -154,7 +163,7 @@ public class WebsiteScanner : IWebsiteScanner
                         "The scanned page could not be retrieved.");
                 }
 
-                finalUrl = page.Url;
+                finalUrl = BrowserRequestGuard.GetFinalMainPageUrl(page);
 
                 if (!await _isAllowed(finalUrl).WaitAsync(cancellationToken))
                 {
@@ -165,6 +174,7 @@ public class WebsiteScanner : IWebsiteScanner
                 cookieObservations =
                     await observer.CaptureCookiesAsync(
                         baselineContext,
+                        finalUrl,
                         cancellationToken);
 
                 networkObservations = observer.GetNetworkObservations();

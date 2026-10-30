@@ -1,3 +1,5 @@
+using GDPRScanner.Infrastructure.Security;
+using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
@@ -13,7 +15,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Consent;
 /// Measures cookies and requests using the existing page and preserves the rejection method even if measurement fails.
 /// Unsupported settings and browser errors become scenario outcomes; cancellation still stops the scan.
 /// </summary>
-public sealed class RejectPageScanner : IRejectPageScanner
+public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifier) : IRejectPageScanner
 {
     // Handle browser errors from the checks performed before the click.
     // Click and observation errors have separate handling below.
@@ -207,6 +209,9 @@ public sealed class RejectPageScanner : IRejectPageScanner
                 var cookies = await page.Context.CookiesAsync()
                     .WaitAsync(cancellationToken);
 
+                // Read the main-page URL after the action and its observation window.
+                // Redirects may change the site; iframe and request URLs must not become the reference.
+                var finalPageUrl = BrowserRequestGuard.GetFinalMainPageUrl(page);
                 var cookieObservations = cookies.Select(cookie =>
                     new CookieObservation(
                         cookie.Name,
@@ -220,7 +225,8 @@ public sealed class RejectPageScanner : IRejectPageScanner
                                 .FromUnixTimeSeconds((long)cookie.Expires)
                                 .UtcDateTime
                             : null,
-                        ConsentState.Rejected))
+                        ConsentState.Rejected,
+                        cookiePartyClassifier.Classify(cookie.Domain, finalPageUrl)))
                     .ToArray();
 
                 cancellationToken.ThrowIfCancellationRequested();

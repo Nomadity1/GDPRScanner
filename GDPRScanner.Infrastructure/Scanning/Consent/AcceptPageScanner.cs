@@ -1,3 +1,5 @@
+using GDPRScanner.Infrastructure.Security;
+using GDPRScanner.Application.Abstractions.Cookies;
 
 using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Domain.Enums.Consent;
@@ -9,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
-public sealed class AcceptPageScanner : IAcceptPageScanner
+public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifier) : IAcceptPageScanner
 {
     private static readonly Regex AcceptTextPattern = new(
         @"^\s*(" +
@@ -56,8 +58,9 @@ public sealed class AcceptPageScanner : IAcceptPageScanner
             };
         }
     }
-
-    private static async Task<AcceptScanResult> ScanCoreAsync(
+    // ScanCoreAsync is a private method that performs the core scanning logic for the Accept scenario. It checks if the consent banner is detected, if the Accept control is present and visible, and if it can be clicked. It also observes network requests and cookies after clicking the Accept control.
+    // The method returns an AcceptScanResult indicating the outcome of the scan.
+    private async Task<AcceptScanResult> ScanCoreAsync(
         IPage page,
         ConsentScanResult consentResult,
         CancellationToken cancellationToken)
@@ -203,6 +206,9 @@ public sealed class AcceptPageScanner : IAcceptPageScanner
                 var cookies = await page.Context.CookiesAsync()
                     .WaitAsync(cancellationToken);
 
+                // Read the main-page URL after the action and its observation window.
+                // Redirects may change the site; iframe and request URLs must not become the reference.
+                var finalPageUrl = BrowserRequestGuard.GetFinalMainPageUrl(page);
                 var cookieObservations = cookies.Select(cookie =>
                     new CookieObservation(
                         cookie.Name,
@@ -216,7 +222,8 @@ public sealed class AcceptPageScanner : IAcceptPageScanner
                                 .FromUnixTimeSeconds((long)cookie.Expires)
                                 .UtcDateTime
                             : null,
-                        ConsentState.Accepted))
+                        ConsentState.Accepted,
+                        cookiePartyClassifier.Classify(cookie.Domain, finalPageUrl)))
                     .ToArray();
 
                 cancellationToken.ThrowIfCancellationRequested();

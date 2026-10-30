@@ -8,9 +8,11 @@ using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
+
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
@@ -23,7 +25,9 @@ using GDPRScanner.Infrastructure.Storage.Scanning;
 using GDPRScanner.Infrastructure.Tests.Consent;
 using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Workers;
+
 using GDPRScanner.Shared.Enums;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
@@ -158,10 +162,10 @@ public class PolicyBrowserIntegrationTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
-        services.AddSingleton<ScanWorker>();
-        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
         services.AddScoped<ConsentAnalyzer>();
         services.AddSingleton<IFindingStore, InMemoryFindingStore>();
+        services.AddSingleton<ScanWorker>();
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
 
         await using var provider = services.BuildServiceProvider();
         var worker = provider.GetRequiredService<ScanWorker>();

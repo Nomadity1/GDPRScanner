@@ -7,12 +7,11 @@ using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Application.Rules.Consent;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
-
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
-
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
@@ -26,7 +25,6 @@ using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Shared.Enums;
 
 using Microsoft.Extensions.DependencyInjection;
-
 using Xunit;
 
 namespace GDPRScanner.Infrastructure.Tests.Scanning;
@@ -444,8 +442,6 @@ public class ScanWorkerTests
         services.AddSingleton<IScanStatusNotifier>(notifier);
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
         services.AddScoped<AcceptComparisonService>();
-        services.AddScoped<ConsentAnalyzer>();
-        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<ScanWorker>();
         services.AddScoped<ConsentAnalyzer>();
         services.AddSingleton<IFindingStore, InMemoryFindingStore>();
@@ -507,6 +503,185 @@ public class ScanWorkerTests
             using var stopTimeout =
                 new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
+            await worker.StopAsync(stopTimeout.Token);
+        }
+    }
+
+    // Integration test for the consent flow 
+    // A useful integration test would exercise the real worker,
+    // comparison services, analyzer, rules, and in-memory stores,
+    // while using a fake scanner so no browser or external website is needed.
+    [Fact]
+    public async Task ScanWorker_WhenConsentScenariosComplete_AnalyzesAndStoresConsentFindings()
+    {
+        // Arrange
+        // Create queue, state store and fake scanner
+        var queue = new InMemoryScanQueue();
+        var store = new InMemoryScanStateStore();
+        var scanner = new Mock<IWebsiteScanner>();
+        var notifier = new RecordingScanStatusNotifier();
+        var scanId = Guid.NewGuid();
+        const string url = "https://example.com";
+
+        var beforeCookie = new CookieObservation("session", "example.com", "/", true, false, "Lax", null, ConsentState.BeforeConsent);
+        var rejectCookie = new CookieObservation("session", "example.com", "/", true, false, "Lax", null, ConsentState.Rejected);
+        var acceptOnlyCookie = new CookieObservation("analytics", "example.com", "/", true, false, "Lax", null, ConsentState.Accepted);
+        var beforeRequest = new NetworkRequestObservation("https://example.com/shared.js", "example.com", "script", ConsentState.BeforeConsent);
+        var rejectRequest = new NetworkRequestObservation("https://example.com/shared.js", "example.com", "script", ConsentState.Rejected);
+        var acceptOnlyRequest = new NetworkRequestObservation("https://example.com/after-accept.js", "example.com", "script", ConsentState.Accepted);
+
+        var scanResult = new WebsiteScanResult
+        {
+            ScanId = scanId,
+            SourcePageUrl = url,
+            ConsentObservation = new ConsentObservation
+            {
+                ScanId = scanId,
+                SourcePageUrl = url,
+                DetectionStatus = ConsentDetectionStatus.Detected,
+                AcceptControlDetected = true,
+                RejectControlDetected = true
+            },
+            PrivacyPolicyObservation = new PrivacyPolicyObservation(PolicyDetectionStatus.NotDetected, true)
+            {
+                ScanId = scanId,
+                SourcePageUrl = url
+            },
+            CookieObservations = [beforeCookie],
+            NetworkRequestObservations = [beforeRequest],
+            RejectResult = new RejectScanResult
+            {
+                Status = RejectScenarioStatus.Completed,
+                Cookies = [rejectCookie],
+                NetworkRequests = [rejectRequest]
+            },
+            AcceptResult = new AcceptScanResult
+            {
+                Status = AcceptScenarioStatus.Completed,
+                Cookies = [acceptOnlyCookie],
+                NetworkRequests = [acceptOnlyRequest]
+            }
+        };
+        scanner.Setup(value => value.ScanAsync(scanId, url, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(scanResult);
+
+        // Register the real services and stores already listed in your draft, plus an InMemoryScanQueue, InMemoryScanStateStore, and RecordingScanStatusNotifier.
+        var services = new ServiceCollection();
+        services.AddLogging();
+
+        // Stores
+        services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
+        services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
+        services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
+        services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
+        services.AddSingleton<IScanQueue>(queue);
+        services.AddSingleton<IScanStateStore>(store);
+
+        // Scanner and notifyer 
+        services.AddSingleton<IWebsiteScanner>(scanner.Object);
+        services.AddSingleton<IScanStatusNotifier>(notifier);
+
+        // Consent rules
+        services.AddScoped<IConsentAnalysisRule, CookiesRemainingAfterRejectRule>();
+        services.AddScoped<IConsentAnalysisRule, CookiesAddedAfterAcceptBaselineRule>();
+        services.AddScoped<IConsentAnalysisRule, CookiesObservedOnlyAfterAcceptRule>();
+        services.AddScoped<IConsentAnalysisRule, RequestsRemainingAfterRejectRule>();
+        services.AddScoped<IConsentAnalysisRule, RequestsAddedAfterAcceptBaselineRule>();
+        services.AddScoped<IConsentAnalysisRule, RequestsObservedOnlyAfterAcceptRule>();
+
+        // Analyzer
+        services.AddScoped<ConsentAnalyzer>();
+
+        // Privacy Policy
+        services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
+        services.AddSingleton<IPrivacyPolicyFetcher, TestPrivacyPolicyFetcher>();
+        services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
+        services.AddScoped<PrivacyPolicyService>();
+        services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
+
+        // The Scan Worker with queue and state storage
+        services.AddSingleton<ScanWorker>();
+
+        // Comparison services 
+        services.AddScoped<RejectComparisonService>();
+        services.AddScoped<AcceptComparisonService>();
+
+        // Add a queued ScanState, enqueue its ScanJob, start the worker, and wait with a timeout for the Completed notification.
+        await using var provider = services.BuildServiceProvider();
+
+        var worker = provider.GetRequiredService<ScanWorker>();
+        store.Add(new ScanState { Id = scanId, Url = url, Status = ScanStatus.Queued });
+        await queue.EnqueueAsync(new ScanJob(scanId, url));
+
+        try
+        {
+            // Limit how long the test waits for notifications
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            // Act: start the worker and wait for the scan to complete
+            await worker.StartAsync(timeout.Token);
+            
+            // Verify the first notification
+            var running = await notifier.ReadNextAsync(timeout.Token);
+            
+            Assert.Equal(ScanStatus.Running, running.Status);
+            Assert.Equal(scanId, running.ScanId);
+
+            var completed = await notifier.ReadNextAsync(timeout.Token);
+            Assert.True(
+                completed.Status == ScanStatus.Completed,
+                $"Scan ended with {completed.Status}: {completed.ErrorMessage}");
+            Assert.Equal(scanId, completed.ScanId);
+
+            // The scenario results should be available after completion
+            var reject = await provider.GetRequiredService<IRejectResultStore>()
+                .GetAsync(scanId, timeout.Token);
+            var accept = await provider.GetRequiredService<IAcceptResultStore>()
+                .GetAsync(scanId, timeout.Token);
+
+            Assert.NotNull(reject);
+            Assert.NotNull(reject.Comparison);
+            Assert.NotNull(accept);
+            Assert.NotNull(accept.Comparison);
+            Assert.Equal(rejectCookie.Id, Assert.Single(reject.Comparison.RemainingCookies).Id);
+            Assert.Equal(rejectRequest.Id, Assert.Single(reject.Comparison.RemainingRequests).Id);
+            Assert.Equal(acceptOnlyCookie.Id, Assert.Single(accept.Comparison.AddedCookies).Id);
+            Assert.Equal(acceptOnlyRequest.Id, Assert.Single(accept.Comparison.AddedRequests).Id);
+
+            // Retrieve findings from IFindingStore 
+            var allFindings = await provider.GetRequiredService<IFindingStore>()
+                .GetAsync(scanId, timeout.Token);
+            // Filter to CONSENT
+            var consentFindings = allFindings
+                .Where(f => f.RuleId.StartsWith("CONSENT-", StringComparison.Ordinal))
+                .ToArray();
+
+            // Assert the rule IDs and their supporting observation IDs
+            Assert.Equal(4, consentFindings.Length);
+
+            var rejectedCookieFinding = Assert.Single(
+                consentFindings, f => f.RuleId == "CONSENT-COOKIE-001");
+            Assert.Equal(rejectCookie.Id, Assert.Single(rejectedCookieFinding.SupportingObservationIds));
+
+            var rejectedRequestFinding = Assert.Single(
+                consentFindings, f => f.RuleId == "CONSENT-REQUEST-001");
+            Assert.Equal(rejectRequest.Id, Assert.Single(rejectedRequestFinding.SupportingObservationIds));
+
+            var acceptedCookieFinding = Assert.Single(
+                consentFindings, f => f.RuleId == "CONSENT-COOKIE-002");
+            Assert.Equal(acceptOnlyCookie.Id, Assert.Single(acceptedCookieFinding.SupportingObservationIds));
+
+            var acceptedRequestFinding = Assert.Single(
+                consentFindings, f => f.RuleId == "CONSENT-REQUEST-002");
+            Assert.Equal(acceptOnlyRequest.Id, Assert.Single(acceptedRequestFinding.SupportingObservationIds));
+        }
+        finally
+        {
+            // Stop the worker even if the test fails
+            using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await worker.StopAsync(stopTimeout.Token);
         }
     }

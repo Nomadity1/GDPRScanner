@@ -1,3 +1,5 @@
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Infrastructure.Domains;
 using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Application.Models.Consent;
@@ -73,7 +75,7 @@ public class CookiebotRejectSettingsTests
     {
         await WithPage(Banner(settingsClosed: closed, saveName: saveName), async page =>
         {
-            var result = await new RejectPageScanner().ScanAsync(page, Detected());
+            var result = await new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected());
             Assert.Equal(RejectScenarioStatus.Completed, result.Status);
             Assert.Equal(RejectionMethod.SettingsFlow, result.RejectionMethod);
             Assert.Equal("rejected", await page.Locator("body").GetAttributeAsync("data-saved"));
@@ -95,7 +97,7 @@ public class CookiebotRejectSettingsTests
     {
         await WithPage(Banner(enabled: false), async page =>
         {
-            var result = await new RejectPageScanner().ScanAsync(page, Detected());
+            var result = await new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected());
             Assert.Equal(RejectScenarioStatus.Completed, result.Status);
             Assert.Equal("0", await page.Locator("body").GetAttributeAsync("data-changes"));
             Assert.Equal("rejected", await page.Locator("body").GetAttributeAsync("data-saved"));
@@ -107,7 +109,7 @@ public class CookiebotRejectSettingsTests
     {
         await WithPage(Banner() + "<button id='direct' onclick=\"document.body.dataset.direct='yes'\">Reject all</button>", async page =>
         {
-            var result = await new RejectPageScanner().ScanAsync(page, Detected("#direct"));
+            var result = await new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected("#direct"));
             Assert.Equal(RejectScenarioStatus.Completed, result.Status);
             Assert.Equal(RejectionMethod.DirectControl, result.RejectionMethod);
             Assert.Equal("yes", await page.Locator("body").GetAttributeAsync("data-direct"));
@@ -132,7 +134,7 @@ public class CookiebotRejectSettingsTests
         if (scenario == "necessary-editable") html = html.Replace("checked disabled", "checked");
         await WithPage(html, async page =>
         {
-            var result = await new RejectPageScanner().ScanAsync(page, Detected());
+            var result = await new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected());
             Assert.Equal(RejectScenarioStatus.SettingsUnsupported, result.Status);
             Assert.Equal(RejectionMethod.None, result.RejectionMethod);
             Assert.Null(await page.Locator("body").GetAttributeAsync("data-saved"));
@@ -153,7 +155,7 @@ public class CookiebotRejectSettingsTests
         if (scenario == "ambiguous-save") html = html.Replace("<button id=\"accept\"", "<button onclick='saveChoice()'>Save selection</button><button id=\"accept\"");
         await WithPage(html, async page =>
         {
-            var result = await new RejectPageScanner().ScanAsync(page, Detected());
+            var result = await new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected());
             Assert.Equal(RejectScenarioStatus.InteractionFailed, result.Status);
             Assert.Equal(RejectionMethod.None, result.RejectionMethod);
             Assert.Null(await page.Locator("body").GetAttributeAsync("data-saved"));
@@ -166,7 +168,7 @@ public class CookiebotRejectSettingsTests
     {
         await WithPage(Banner(settingsClosed: true) + "<div style='position:fixed;inset:0;z-index:999'>Overlay</div>", async page =>
         {
-            var result = await new RejectPageScanner().ScanAsync(page, Detected());
+            var result = await new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected());
             Assert.Equal(RejectScenarioStatus.InteractionFailed, result.Status);
             Assert.Equal(RejectionMethod.None, result.RejectionMethod);
             Assert.Null(await page.Locator("body").GetAttributeAsync("data-saved"));
@@ -186,7 +188,7 @@ public class CookiebotRejectSettingsTests
             html += "<script>document.querySelectorAll('#categories input').forEach(e=>e.addEventListener('change',()=>document.getElementById(e.id+'Inline').checked=e.checked));</script>";
         await WithPage(html, async page =>
         {
-            var result = await new RejectPageScanner().ScanAsync(page, Detected());
+            var result = await new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected());
             Assert.Equal(synchronized ? RejectScenarioStatus.Completed : RejectScenarioStatus.InteractionFailed, result.Status);
             Assert.Equal(synchronized ? "rejected" : null, await page.Locator("body").GetAttributeAsync("data-saved"));
         });
@@ -224,7 +226,7 @@ public class CookiebotRejectSettingsTests
         {
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new RejectPageScanner().ScanAsync(page, Detected(), cancellation.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver())).ScanAsync(page, Detected(), cancellation.Token));
             Assert.Null(await page.Locator("body").GetAttributeAsync("data-saved"));
         });
     }

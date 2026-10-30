@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -31,8 +31,15 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+    <PackageReference Include="Nager.PublicSuffix" Version="3.8.0" />
 	  <PackageReference Include="Microsoft.Playwright" Version="1.63.0" />
 	  <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embed the rules so manual Azure publishing cannot accidentally omit the domain list. -->
+    <EmbeddedResource Include="Domains\public_suffix_list.dat"
+                      LogicalName="GDPRScanner.Infrastructure.Domains.public_suffix_list.dat" />
   </ItemGroup>
 
 </Project>

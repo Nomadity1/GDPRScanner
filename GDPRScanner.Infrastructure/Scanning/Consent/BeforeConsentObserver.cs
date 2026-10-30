@@ -1,10 +1,11 @@
+using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
-public sealed class BeforeConsentObserver
+public sealed class BeforeConsentObserver(ICookiePartyClassifier cookiePartyClassifier)
 {
     private readonly List<NetworkRequestObservation>
         _networkObservations = [];
@@ -39,12 +40,15 @@ public sealed class BeforeConsentObserver
     public async Task<IReadOnlyCollection<CookieObservation>>
         CaptureCookiesAsync(
             IBrowserContext browserContext,
+            string? finalPageUrl,
             CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(browserContext);
         cancellationToken.ThrowIfCancellationRequested();
         var cookies = await browserContext.CookiesAsync();
         cancellationToken.ThrowIfCancellationRequested();
+        // Compare every cookie with the main page after redirects, never with a request or iframe URL.
+        // The classifier returns Unknown when either domain cannot be determined.
         return cookies.Select(cookie =>
             new CookieObservation(
                 cookie.Name,
@@ -58,7 +62,8 @@ public sealed class BeforeConsentObserver
                         .FromUnixTimeSeconds((long)cookie.Expires)
                         .UtcDateTime
                     : null,
-                ConsentState.BeforeConsent))
+                ConsentState.BeforeConsent,
+                cookiePartyClassifier.Classify(cookie.Domain, finalPageUrl)))
             .ToArray();
     }
     public IReadOnlyCollection<NetworkRequestObservation>

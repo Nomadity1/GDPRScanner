@@ -9,8 +9,10 @@ using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
+
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
@@ -20,8 +22,11 @@ using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
 using GDPRScanner.Infrastructure.Workers;
+
 using GDPRScanner.Shared.Enums;
+
 using Microsoft.Extensions.DependencyInjection;
+
 using Xunit;
 
 namespace GDPRScanner.Infrastructure.Tests.Scanning;
@@ -53,6 +58,8 @@ public class ScanWorkerTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddScoped<ConsentAnalyzer>();
         services.AddSingleton<IFindingStore, InMemoryFindingStore>();
@@ -140,12 +147,12 @@ public class ScanWorkerTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
         services.AddScoped<AcceptComparisonService>();
-        services.AddScoped<ConsentAnalyzer>();
-        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<ScanWorker>();
 
         await using var provider = services.BuildServiceProvider();
@@ -241,6 +248,8 @@ public class ScanWorkerTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier, NoOpScanStatusNotifier>();
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
@@ -333,6 +342,8 @@ public class ScanWorkerTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier>(notifier);
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
@@ -427,6 +438,8 @@ public class ScanWorkerTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddScoped<ConsentAnalyzer>();
+        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
         services.AddSingleton<IScanStatusNotifier>(notifier);
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();

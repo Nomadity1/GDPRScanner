@@ -126,10 +126,18 @@ builder.Services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
 // --------------------------------------------------------------
 // COOKIES AND NETWORK REQUEST OBSERVATIONS 
 // --------------------------------------------------------------
-// In-memory stores as singletons
-builder.Services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
-builder.Services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
-// Services to retrieve stored cookie and network request observations without repeating the scan
+// Register in-memory stores as singletons
+builder.Services.AddSingleton<
+    ICookieObservationStore,
+    InMemoryCookieObservationStore>();
+builder.Services.AddSingleton<
+    INetworkObservationStore,
+    InMemoryNetworkObservationStore>();
+// Register cookie and network result services
+// Share the domain classifier across BeforeConsent, Reject and Accept cookie collection.
+builder.Services.AddSingleton<GDPRScanner.Application.Abstractions.Domains.IRegistrableDomainResolver,
+    GDPRScanner.Infrastructure.Domains.PublicSuffixDomainResolver>();
+builder.Services.AddSingleton<ICookiePartyClassifier, CookiePartyClassifier>();
 builder.Services.AddScoped<CookieResultService>();
 builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------

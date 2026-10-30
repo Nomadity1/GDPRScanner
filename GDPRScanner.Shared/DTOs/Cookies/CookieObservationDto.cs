@@ -11,4 +11,6 @@ public sealed class CookieObservationDto
     public string? SameSite { get; init; }
     public DateTime? ExpiresAtUtc { get; init; }
     public string ConsentState { get; init; } = "Unknown";
+    // Describe the domain relationship separately from consent state or tracking purpose.
+    public string PartyType { get; init; } = "Unknown";
 }

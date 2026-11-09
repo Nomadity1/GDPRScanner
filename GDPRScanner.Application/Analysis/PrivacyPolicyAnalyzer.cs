@@ -160,6 +160,20 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
         }
 
         var match = pattern.Match(policy.Text);
+        if (category == PrivacyPolicyAnalysisCategory.InternationalTransfers && match.Success)
+        {
+            // Tables of contents can repeat a section heading before the actual policy text.
+            // Prefer the first statement or heading with an explanatory paragraph.
+            foreach (Match candidate in pattern.Matches(policy.Text))
+            {
+                if (!IsTransferHeading(candidate.Value) ||
+                    TransferEvidenceEnd(policy.Text, candidate) > candidate.Index + candidate.Length)
+                {
+                    match = candidate;
+                    break;
+                }
+            }
+        }
 
         // A readable policy with no match means this category
         // was not found in the available text.
@@ -177,15 +191,57 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
             };
         }
 
+        // A transfer heading may be followed by the actual explanation in a separate paragraph.
+        // Include that paragraph without changing the meaning or losing the original source offsets.
+        var evidenceEnd = category == PrivacyPolicyAnalysisCategory.InternationalTransfers
+            ? TransferEvidenceEnd(policy.Text, match)
+            : match.Index + match.Length;
+
         // Preserve the matching text and its location as evidence.
         return new PrivacyPolicyAnalysisObservation
         {
             PolicyObservationId = policy.ObservationId,
             Category = category,
             Status = PrivacyPolicyAnalysisStatus.Found,
-            EvidenceText = match.Value.Trim(),
+            EvidenceText = policy.Text[match.Index..evidenceEnd].Trim(),
             EvidenceStartIndex = match.Index,
-            EvidenceLength = match.Length
+            EvidenceLength = evidenceEnd - match.Index
         };
     }
+
+    private static int TransferEvidenceEnd(string text, Match match)
+    {
+        var originalEnd = match.Index + match.Length;
+        // Ordinary statements keep their evidence, including negative wording.
+        if (!IsTransferHeading(match.Value))
+            return originalEnd;
+
+        // Only use the next paragraph. Do not crawl into unrelated later sections.
+        var following = Regex.Match(text[originalEnd..],
+            @"\A[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*(?<paragraph>[^\r\n]+)",
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        var paragraph = following.Groups["paragraph"];
+        if (!following.Success || paragraph.Length < 20 ||
+            !Regex.IsMatch(paragraph.Value, @"personuppgift|personal\s+data|överför|transfers?",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)) ||
+            (paragraph.Length < 80 && paragraph.Value.IndexOfAny(['.', '!', '?']) < 0))
+            return originalEnd;
+
+        var end = Math.Min(originalEnd + paragraph.Index + paragraph.Length, match.Index + 700);
+        // Keep long excerpts bounded and avoid cutting the last word in half.
+        if (end < originalEnd + paragraph.Index + paragraph.Length)
+            while (end > originalEnd && !char.IsWhiteSpace(text[end])) end--;
+        return end;
+    }
+
+
+    private static bool IsTransferHeading(string value)
+    {
+        var heading = value.Trim().TrimEnd(':');
+        return heading.Length <= 140 && heading.IndexOfAny(['.', '!', '?']) < 0 &&
+            Regex.IsMatch(heading,
+                @"\A(?:överföring(?:ar)?\b|internationella?\s+överföringar\b|international\s+(?:data\s+)?transfers?\b|transfers?\s+(?:of|to|outside)\b)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    }
+
 }

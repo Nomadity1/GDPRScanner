@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations, getConsentComparisonFindings } from "../api/scanApi";
+import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations, getConsentComparisonFindings, getThirdPartyServices, getAcceptResult } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
 import ScanPage from "./ScanPage";
 
@@ -22,6 +22,11 @@ test("loads consent evidence on the scan page only after completion", async () =
   getNetworkObservations.mockResolvedValue({ observations: [{ id: "request", domain: "cdn.example.com", resourceType: "script", consentState: "BeforeConsent" }] });
   getConsentResult.mockResolvedValue({ consent: { detectionStatus: "Detected", acceptControlDetected: true, rejectControlDetected: false } });
   getConsentComparisonFindings.mockResolvedValue([]);
+  getAcceptResult.mockResolvedValue({ accept: { status: "ControlMissing" } });
+  getThirdPartyServices.mockResolvedValue({ thirdPartyDomainCount: 1, knownServiceCount: 1, observations: [{
+    id: "third-party", domain: "player.vimeo.com", consentState: "BeforeConsent", observationCount: 1,
+    requestCount: 1, serviceName: "Vimeo", serviceCategory: "Video",
+  }] });
 
   render(<ScanPage />);
   fireEvent.change(screen.getByLabelText("Website address"), { target: { value: "https://example.com" } });
@@ -31,6 +36,7 @@ test("loads consent evidence on the scan page only after completion", async () =
   expect(getRejectResult).not.toHaveBeenCalled();
   expect(getCookieObservations).not.toHaveBeenCalled();
   expect(getNetworkObservations).not.toHaveBeenCalled();
+  expect(getThirdPartyServices).not.toHaveBeenCalled();
 
   const handler = connection.on.mock.calls.find(([event]) => event === "ScanStatusChanged")[1];
   await act(async () => handler({ scanId, status: "Completed", errorMessage: null }));
@@ -45,4 +51,7 @@ test("loads consent evidence on the scan page only after completion", async () =
   expect(getCookieObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getNetworkObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getConsentComparisonFindings).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+  expect(await screen.findByRole("heading", { name: "Vimeo" })).toBeInTheDocument();
+  expect(getThirdPartyServices).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+
 });

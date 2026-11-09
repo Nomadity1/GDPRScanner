@@ -61,4 +61,9 @@ also includes ThirdPartyDomainCount and KnownServiceCount: each distinct hostnam
 or service name counts once across all consent states. Both totals are null when
 the summary is unavailable, and zero for a saved empty summary.
 
-Frontend presentation follows in a separate task.
+The scan page loads Third Party Overview after scan completion. It shows distinct
+domain/service totals, groups identified services and lists unidentified domains
+separately. Expandable tables preserve each consent state and its observation and
+request counts. Loading, missing, empty and failed responses are displayed separately;
+late responses from previous scans are ignored. The frontend uses saved service
+labels and does not infer a service from the hostname.

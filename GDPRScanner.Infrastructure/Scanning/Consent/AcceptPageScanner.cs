@@ -25,6 +25,8 @@ public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifi
         @"agree|i agree|" +
         // Swedish consent wording used by banners such as Telia's. Keep detection and click verification aligned.
         @"jag godkänner|" +
+        // The explicit yes/all wording distinguishes this from necessary-only consent.
+        @"ja,\s*jag godkänner alla (cookies|kakor)|" +
         // Some banners omit "alla", for example Spotify's "Acceptera cookies".
         @"acceptera( alla)?( cookies| kakor)?|" +
         @"godkänn( alla( cookies| kakor)?)?|" +

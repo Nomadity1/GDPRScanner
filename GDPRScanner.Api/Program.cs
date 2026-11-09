@@ -6,6 +6,7 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Rules.Consent;
 using GDPRScanner.Application.Rules.PrivacyPolicy;
@@ -13,7 +14,8 @@ using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Application.Services.PrivacyPolicy;
-using GDPRScanner.Application.Services.Scanning; 
+using GDPRScanner.Application.Services.Scanning;
+using GDPRScanner.Application.Services.ThirdParties;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Scanning;
@@ -64,6 +66,10 @@ builder.Services.AddScoped<IScanProgressReporter, GDPRScanner.Infrastructure.Dia
 // Share one consent detector within the scan's dependency-injection scope.
 // The page-based interface stays in Infrastructure because it uses Playwright.
 builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
+// Build a fresh third-party summary in the worker's per-scan scope.
+// The curated registry is read-only and can be shared between scans.
+builder.Services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+builder.Services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
 // Finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();
 // --------------------------------------------------------------

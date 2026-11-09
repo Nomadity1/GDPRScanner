@@ -1,26 +1,30 @@
-// Provides Stopwatch for measuring how long scans and scan steps take.
 using System.Diagnostics;
-// Provides our scan timing and browser-cleanup helpers.
-using GDPRScanner.Infrastructure.Diagnostics;
-using GDPRScanner.Domain.Enums.Consent;
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
-using GDPRScanner.Domain.Entities.Scanning;
+
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.Scanning;
+
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.Scanning;
+using GDPRScanner.Domain.Enums.Consent;
+
+using GDPRScanner.Infrastructure.Diagnostics;
 using GDPRScanner.Infrastructure.Storage.Findings;
+
 using GDPRScanner.Shared.Enums;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using GDPRScanner.Application.Services.Scanning;
 
 namespace GDPRScanner.Infrastructure.Workers;
 
@@ -264,6 +268,13 @@ public class ScanWorker : BackgroundService
                                 acceptResult.NetworkRequests);
                         }
                     }
+
+                    // Summarize only the measurements admitted to this context above.
+                    // Failed or unsupported scenarios cannot supply after-consent evidence.
+                    var thirdPartyAggregator = scope.ServiceProvider
+                        .GetRequiredService<IThirdPartyDomainAggregator>();
+                    context.AddThirdPartyDomainObservations(thirdPartyAggregator.Aggregate(
+                        context.CookieObservations, context.NetworkRequestObservations));
 
                     // Continue with Privacy Policy processing 
                     using (new ScanStage(_logger, job.ScanId, "Policy analysis and retrieval"))

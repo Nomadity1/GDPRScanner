@@ -24,5 +24,8 @@ matching intentionally preserves distinct observed hostnames in the summary.
 
 ThirdPartyDomainAggregator uses this registry only after filtering observations
 to their existing ThirdParty classification. The registry never changes party
-classification or consent state. Scan-flow, storage and API integration follow
-in a separate task.
+classification or consent state. ScanWorker builds the summary after assembling
+BeforeConsent and the completed Reject/Accept measurements, before analysis rules
+run. The summary is available in ScanAnalysisContext. Each scan gets its own
+summary; incomplete scenarios contribute no derived domains. Storage and API
+exposure follow in a separate task.

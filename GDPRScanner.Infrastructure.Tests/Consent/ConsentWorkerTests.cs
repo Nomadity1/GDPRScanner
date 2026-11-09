@@ -4,10 +4,12 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.ThirdParties;
 
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Findings;
@@ -87,6 +89,8 @@ public class ConsentWorkerTests
         var states = new InMemoryScanStateStore();
         var notifier = new RecordingScanStatusNotifier();
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();

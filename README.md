@@ -87,6 +87,24 @@ After restoring/building the project, install the Chromium browser:
     pwsh .\bin\Debug\net10.0\playwright.ps1 install chromium
 ```
 
+##### Publishing the API to Windows Azure App Service
+
+Publish the API from Windows, using Visual Studio or `dotnet publish`.
+The project imports `Build/PlaywrightPublish.targets`, which installs and packages
+Chromium Headless Shell under `ms-playwright` and verifies the exact revision
+required by the build's Playwright package. Installation failures stop publishing.
+This shared target also runs in GitHub Actions; no custom target in a local
+`.pubxml` profile is needed. Keep Azure account details in your local profile.
+
+If a previous local profile contains `IncludePackagedPlaywrightBrowsers`, remove
+that old target once, keeping the rest of the profile's deployment settings.
+Publishing can download browser binaries and requires access to Playwright's CDN
+when the required revision is not already cached. See the
+[Playwright browser installation documentation](https://playwright.dev/dotnet/docs/browsers).
+
+After pulling this change, publish the API again. Restarting Azure alone cannot
+install a missing `chromium_headless_shell` executable. The frontend is published separately.
+
 ##### Verify browser installation
 
 To list installed Playwright browsers:

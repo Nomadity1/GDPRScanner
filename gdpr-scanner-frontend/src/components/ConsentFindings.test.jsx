@@ -1,10 +1,14 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { getConsentComparisonFindings } from "../api/scanApi";
+import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "../api/scanApi";
 import ConsentFindings from "./ConsentFindings";
 
 vi.mock("../api/scanApi");
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  getRejectResult.mockResolvedValue({ reject: { status: "Completed", comparison: {} } });
+  getAcceptResult.mockResolvedValue({ accept: { status: "Completed", comparison: { addedCookies: [] } } });
+});
 
 test("loads and displays consent findings for the scan", async () => {
   getConsentComparisonFindings.mockResolvedValue([
@@ -38,7 +42,7 @@ test("shows the empty message only after the API returns no findings", async () 
   render(<ConsentFindings scanId="one" />);
 
   expect(
-    await screen.findByText("No consent-related findings were returned."),
+    await screen.findByText("No consent-related findings were returned for the completed comparisons. This does not confirm that the website meets consent requirements."),
   ).toBeInTheDocument();
 });
 
@@ -53,7 +57,7 @@ test("shows an API error rather than an empty result", async () => {
     "Could not load consent findings.",
   );
   expect(
-    screen.queryByText("No consent-related findings were returned."),
+    screen.queryByText("No consent-related findings were returned for the completed comparisons. This does not confirm that the website meets consent requirements."),
   ).not.toBeInTheDocument();
 });
 
@@ -69,7 +73,7 @@ test("aborts obsolete requests and ignores late responses", async () => {
 
   expect(firstSignal.aborted).toBe(true);
   expect(
-    await screen.findByText("No consent-related findings were returned."),
+    await screen.findByText("No consent-related findings were returned for the completed comparisons. This does not confirm that the website meets consent requirements."),
   ).toBeInTheDocument();
   await act(async () => resolveFirst([
     {
@@ -81,4 +85,56 @@ test("aborts obsolete requests and ignores late responses", async () => {
     },
   ]));
   expect(screen.queryByText("Stale finding")).not.toBeInTheDocument();
+});
+
+test("explains an unsupported Reject flow and preserves the observed Accept changes", async () => {
+  getConsentComparisonFindings.mockResolvedValue([]);
+  getRejectResult.mockResolvedValue({ reject: { status: "SettingsUnsupported" } });
+  getAcceptResult.mockResolvedValue({ accept: {
+    status: "Completed", comparison: { addedCookies: [{ id: "a" }, { id: "b" }] },
+  } });
+  render(<ConsentFindings scanId="slu" />);
+
+  expect(await screen.findByText("Limited consent analysis")).toBeInTheDocument();
+  expect(screen.getByText(/rejection step was not completed/)).toBeInTheDocument();
+  expect(screen.getByText(/2 cookies were added after acceptance/)).toHaveTextContent("need manual review");
+  expect(screen.queryByText(/No consent-related findings were returned for the completed/)).not.toBeInTheDocument();
+});
+
+test("shows incomplete coverage alongside actual findings", async () => {
+  getConsentComparisonFindings.mockResolvedValue([{
+    ruleId: "CONSENT-COOKIE-001", title: "Observed change", description: "Review the observation.",
+    type: "Observed", supportingObservationIds: ["cookie-a"],
+  }]);
+  getAcceptResult.mockResolvedValue({ accept: { status: "InteractionFailed", comparison: { addedCookies: [{ id: "unusable" }] } } });
+  render(<ConsentFindings scanId="partial" />);
+  expect(await screen.findByText("Observed change")).toBeInTheDocument();
+  expect(screen.getByText("Limited consent analysis")).toBeInTheDocument();
+  expect(screen.getByText(/acceptance step was not completed/)).toBeInTheDocument();
+  expect(screen.queryByText(/cookie was added/)).not.toBeInTheDocument();
+});
+
+test("a missing saved comparison does not imply zero changes", async () => {
+  getConsentComparisonFindings.mockResolvedValue([]);
+  getAcceptResult.mockResolvedValue({ accept: { status: "Completed", comparison: null } });
+  render(<ConsentFindings scanId="missing-comparison" />);
+  expect(await screen.findByText("Limited consent analysis")).toBeInTheDocument();
+  expect(screen.getByText(/Accept measurement completed, but its comparison/)).toBeInTheDocument();
+  expect(screen.queryByText(/cookies were added/)).not.toBeInTheDocument();
+});
+
+test("unavailable scenario data keeps findings and explains the unknown coverage", async () => {
+  getConsentComparisonFindings.mockResolvedValue([]);
+  getRejectResult.mockRejectedValue(new Error("Network unavailable"));
+  render(<ConsentFindings scanId="network-error" />);
+  expect(await screen.findByText(/Some scenario results could not be loaded/)).toBeInTheDocument();
+  expect(screen.getByText("Limited consent analysis")).toBeInTheDocument();
+});
+
+test("a completed comparison with zero added cookies does not invent changes", async () => {
+  getConsentComparisonFindings.mockResolvedValue([]);
+  render(<ConsentFindings scanId="no-changes" />);
+  expect(await screen.findByText(/No consent-related findings were returned for the completed/)).toBeInTheDocument();
+  expect(screen.queryByText("Limited consent analysis")).not.toBeInTheDocument();
+  expect(screen.queryByText(/cookies were added/)).not.toBeInTheDocument();
 });

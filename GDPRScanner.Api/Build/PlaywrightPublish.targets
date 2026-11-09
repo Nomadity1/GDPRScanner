@@ -1,0 +1,21 @@
+<Project>
+  <!-- This belongs to the project, not a developer's ignored .pubxml profile.
+       Visual Studio and CI must package the browser required by the same build. -->
+  <Target Name="PackagePlaywrightBrowsers" AfterTargets="ComputeFilesToPublish">
+    <Error Condition="!$([MSBuild]::IsOSPlatform('Windows'))"
+           Text="This deployment targets Windows Azure App Service. Build its publish package on Windows so Chromium matches the server OS." />
+    <PropertyGroup>
+      <PackagedPlaywrightBrowserRoot>$(MSBuildProjectDirectory)\obj\playwright-publish</PackagedPlaywrightBrowserRoot>
+    </PropertyGroup>
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
+          Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\InstallPublishBrowser.ps1&quot; -BuildOutput &quot;$(TargetDir).&quot; -BrowserRoot &quot;$(PackagedPlaywrightBrowserRoot)&quot;" />
+    <ItemGroup>
+      <_PublishBrowserFile Include="$(PackagedPlaywrightBrowserRoot)\**\*"
+                           Exclude="$(PackagedPlaywrightBrowserRoot)\.links\**\*" />
+      <ResolvedFileToPublish Include="@(_PublishBrowserFile)">
+        <RelativePath>ms-playwright\%(_PublishBrowserFile.RecursiveDir)%(_PublishBrowserFile.Filename)%(_PublishBrowserFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

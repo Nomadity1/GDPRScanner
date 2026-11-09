@@ -25,6 +25,7 @@ using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
 using GDPRScanner.Infrastructure.Workers;
 
@@ -91,6 +92,7 @@ public class ConsentWorkerTests
         var services = new ServiceCollection();
         services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();

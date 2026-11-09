@@ -364,6 +364,12 @@ public class ScanWorker : BackgroundService
                         }, timeoutCts.Token);
                     }
 
+                    // Publish completion only after the derived third-party summary is saved.
+                    // Result requests read this snapshot and never repeat the browser scan.
+                    var thirdPartyStore = scope.ServiceProvider.GetRequiredService<IThirdPartyDomainStore>();
+                    await thirdPartyStore.SaveAsync(job.ScanId, context.ThirdPartyDomainObservations,
+                        timeoutCts.Token);
+
                     // Do not mark a cancelled scan as successful.
                     timeoutCts.Token.ThrowIfCancellationRequested();
 

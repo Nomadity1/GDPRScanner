@@ -27,8 +27,9 @@ to their existing ThirdParty classification. The registry never changes party
 classification or consent state. ScanWorker builds the summary after assembling
 BeforeConsent and the completed Reject/Accept measurements, before analysis rules
 run. The summary is available in ScanAnalysisContext. Each scan gets its own
-summary; incomplete scenarios contribute no derived domains. Storage and API
-exposure follow in a separate task.
+summary; incomplete scenarios contribute no derived domains. Before announcing
+Completed, the worker saves a snapshot in the shared in-memory third-party store.
+Like the existing scan stores, it does not survive an application restart.
 
 ## Domain models and counts
 
@@ -46,3 +47,18 @@ Counts are calculated separately for each observed hostname and ConsentState:
 For example, two cookie observations and one network observation representing ten
 requests give ObservationCount=3 and RequestCount=10. The domain is still shown once
 in that consent scenario. Raw observations and their counts are unchanged.
+
+## Saved API results
+
+`GET /api/scans/{scanId}/third-parties` reads the saved snapshot without scanning
+or remapping a service. Unknown scan IDs return 404. Existing scans return scan
+metadata and an observations array, or null if no summary has been saved yet.
+An empty array is a saved summary containing no confirmed third-party domains.
+
+Each row exposes its ID, domain, ConsentState, ObservationCount, RequestCount,
+ServiceName and ServiceCategory. Unknown service fields remain null. The response
+also includes ThirdPartyDomainCount and KnownServiceCount: each distinct hostname
+or service name counts once across all consent states. Both totals are null when
+the summary is unavailable, and zero for a saved empty summary.
+
+Frontend presentation follows in a separate task.

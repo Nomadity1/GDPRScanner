@@ -27,6 +27,7 @@ using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Workers;
 using System.Text.Json.Serialization;
 
@@ -70,6 +71,8 @@ builder.Services.AddScoped<IWebsiteScanner, WebsiteScanner>();
 // The curated registry is read-only and can be shared between scans.
 builder.Services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
 builder.Services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+builder.Services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
+builder.Services.AddScoped<ThirdPartyResultService>();
 // Finding store as a singleton
 builder.Services.AddSingleton<IFindingStore, InMemoryFindingStore>();
 // --------------------------------------------------------------

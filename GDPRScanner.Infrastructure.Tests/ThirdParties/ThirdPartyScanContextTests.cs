@@ -31,6 +31,7 @@ using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
 using GDPRScanner.Infrastructure.Workers;
 
@@ -119,6 +120,7 @@ public class ThirdPartyScanContextTests
         services.AddSingleton<IConsentAnalysisRule>(consentRule.Object);
         services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
@@ -194,6 +196,9 @@ public class ThirdPartyScanContextTests
             Assert.Empty(contexts[emptyScanId].ThirdPartyDomainObservations);
             Assert.NotSame(context, contexts[emptyScanId]);
             Assert.Equal(expected.Count, context.ThirdPartyDomainObservations.Count);
+            var firstSaved = await provider.GetRequiredService<IThirdPartyDomainStore>().GetAsync(scanId, timeout.Token);
+            Assert.NotNull(firstSaved);
+            Assert.Equal(expected.Count, firstSaved.Count);
         }
         finally
         {
@@ -211,6 +216,15 @@ public class ThirdPartyScanContextTests
             var completed = await notifier.ReadNextAsync(timeout.Token);
             Assert.True(completed.Status == ScanStatus.Completed, completed.ErrorMessage);
             Assert.Equal(id, completed.ScanId);
+            // Simulate a result request in a later DI scope, immediately after Completed.
+            // Both nonempty and empty summaries must already be saved at that point.
+            using var resultScope = provider.CreateScope();
+            var saved = await resultScope.ServiceProvider.GetRequiredService<IThirdPartyDomainStore>()
+                .GetAsync(id, timeout.Token);
+            Assert.NotNull(saved);
+            Assert.Equal(contexts[id].ThirdPartyDomainObservations.Count, saved.Count);
+            foreach (var observation in contexts[id].ThirdPartyDomainObservations)
+                Assert.Same(observation, Assert.Single(saved, item => item.Id == observation.Id));
         }
 
         static PrivacyPolicyObservation Policy(Guid id) => new(PolicyDetectionStatus.NotDetected, true)

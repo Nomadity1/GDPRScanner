@@ -26,5 +26,8 @@ public class ThirdPartyServiceRegistrationTests
         Assert.Equal(ConsentState.Accepted, observed.ConsentState);
         Assert.Equal("Vimeo", observed.ServiceName);
         Assert.Equal("Video", observed.ServiceCategory);
+        Assert.Equal(1, observed.ObservationCount);
+        Assert.Equal(1, observed.RequestCount);
+        Assert.NotNull(observed.KnownService);
     }
 }

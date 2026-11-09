@@ -22,37 +22,43 @@ public sealed class ThirdPartyDomainAggregator(IKnownThirdPartyServiceRegistry s
         ArgumentNullException.ThrowIfNull(cookies);
         ArgumentNullException.ThrowIfNull(requests);
 
-        var domains = new HashSet<(string Domain, ConsentState ConsentState)>();
+        var domains = new Dictionary<(string Domain, ConsentState ConsentState), (int Observations, int Requests)>();
         foreach (var cookie in cookies)
         {
             if (cookie.PartyType == CookiePartyType.ThirdParty)
-                AddDomain(cookie.Domain, cookie.ConsentState);
+                AddDomain(cookie.Domain, cookie.ConsentState, requestCount: 0);
         }
         foreach (var request in requests)
         {
             if (request.PartyType == NetworkPartyType.ThirdParty)
-                AddDomain(request.Domain, request.ConsentState);
+                AddDomain(request.Domain, request.ConsentState, request.OccurrenceCount);
         }
 
         // Keep distinct subdomains: they can identify different external services.
         // Sorting makes summaries predictable regardless of the order requests arrived in.
-        return domains.OrderBy(item => item.Domain, StringComparer.Ordinal)
-            .ThenBy(item => item.ConsentState)
+        return domains.OrderBy(item => item.Key.Domain, StringComparer.Ordinal)
+            .ThenBy(item => item.Key.ConsentState)
             .Select(item =>
             {
                 // Enrich the confirmed third-party hostname only. A registry match
                 // never changes the observed domain, consent state or party classification.
-                var service = services.Find(item.Domain);
-                return new ThirdPartyDomainObservation(item.Domain, item.ConsentState,
-                    service?.Name, service?.Category);
+                var service = services.Find(item.Key.Domain);
+                return new ThirdPartyDomainObservation(item.Key.Domain, item.Key.ConsentState,
+                    item.Value.Observations, item.Value.Requests, service);
             })
             .ToArray();
 
-        void AddDomain(string domain, ConsentState state)
+        void AddDomain(string domain, ConsentState state, int requestCount)
         {
             var hostname = ThirdPartyHostname.Normalize(domain);
-            if (hostname is not null)
-                domains.Add((hostname, state));
+            if (hostname is null)
+                return;
+
+            var key = (hostname, state);
+            domains.TryGetValue(key, out var previous);
+            // Count each input observation once, but preserve every request occurrence
+            // represented by a grouped network observation. Never wrap overflowing counts.
+            domains[key] = (checked(previous.Observations + 1), checked(previous.Requests + requestCount));
         }
     }
 }

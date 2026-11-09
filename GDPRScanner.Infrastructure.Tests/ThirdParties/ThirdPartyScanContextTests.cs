@@ -166,11 +166,28 @@ public class ThirdPartyScanContextTests
                 item => item.Domain == "www.google-analytics.com" && item.ConsentState == ConsentState.BeforeConsent);
             Assert.Equal("Google Analytics", known.ServiceName);
             Assert.Equal("Analytics", known.ServiceCategory);
+            Assert.Equal(2, known.ObservationCount);
+            Assert.Equal(5, known.RequestCount);
+            Assert.NotNull(known.KnownService);
+            Assert.Contains("google-analytics.com", known.KnownService.Domains);
             Assert.All(context.ThirdPartyDomainObservations.Where(item => item.Domain.EndsWith(".example")), item =>
             {
+                Assert.Null(item.KnownService);
                 Assert.Null(item.ServiceName);
                 Assert.Null(item.ServiceCategory);
             });
+            if (rejectStatus == RejectScenarioStatus.Completed)
+            {
+                var rejectedCookie = Assert.Single(context.ThirdPartyDomainObservations,
+                    item => item.Domain == "www.google-analytics.com" && item.ConsentState == ConsentState.Rejected);
+                Assert.Equal((1, 0), (rejectedCookie.ObservationCount, rejectedCookie.RequestCount));
+            }
+            if (acceptStatus == AcceptScenarioStatus.Completed)
+            {
+                var acceptedRequest = Assert.Single(context.ThirdPartyDomainObservations,
+                    item => item.Domain == "unknown-source.example" && item.ConsentState == ConsentState.Accepted);
+                Assert.Equal((1, 5), (acceptedRequest.ObservationCount, acceptedRequest.RequestCount));
+            }
             // A later scan on the same worker must not inherit the previous scan's summary.
             var emptyScanId = Guid.NewGuid();
             await RunScan(emptyScanId);

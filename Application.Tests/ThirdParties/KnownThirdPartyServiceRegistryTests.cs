@@ -51,4 +51,17 @@ public class KnownThirdPartyServiceRegistryTests
     {
         Assert.Null(new KnownThirdPartyServiceRegistry().Find(hostname));
     }
+
+    [Fact]
+    public void MultipleYouTubeDomains_ResolveToTheSameServiceDefinition()
+    {
+        var registry = new KnownThirdPartyServiceRegistry();
+        var standard = registry.Find("www.youtube.com");
+        var privacyEnhanced = registry.Find("www.youtube-nocookie.com");
+
+        Assert.NotNull(standard);
+        Assert.Same(standard, privacyEnhanced);
+        Assert.Equal(new[] { "youtube.com", "youtube-nocookie.com" }, standard.Domains);
+    }
+
 }

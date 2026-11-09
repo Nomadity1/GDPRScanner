@@ -44,6 +44,8 @@ public class ThirdPartyDomainAggregatorTests
         var domain = Assert.Single(result);
         Assert.Equal("vendor.example", domain.Domain);
         Assert.Equal(ConsentState.BeforeConsent, domain.ConsentState);
+        Assert.Equal(4, domain.ObservationCount);
+        Assert.Equal(21, domain.RequestCount);
         Assert.Equal(".VENDOR.example", cookie.Domain);
         Assert.Equal(20, repeated.OccurrenceCount);
     }
@@ -59,6 +61,12 @@ public class ThirdPartyDomainAggregatorTests
         Assert.Equal(new[] { ConsentState.BeforeConsent, ConsentState.Rejected, ConsentState.Accepted },
             result.Select(item => item.ConsentState));
         Assert.All(result, item => Assert.Equal("vendor.example", item.Domain));
+        var before = Assert.Single(result, item => item.ConsentState == ConsentState.BeforeConsent);
+        var rejected = Assert.Single(result, item => item.ConsentState == ConsentState.Rejected);
+        var accepted = Assert.Single(result, item => item.ConsentState == ConsentState.Accepted);
+        Assert.Equal((1, 0), (before.ObservationCount, before.RequestCount));
+        Assert.Equal((2, 1), (rejected.ObservationCount, rejected.RequestCount));
+        Assert.Equal((1, 1), (accepted.ObservationCount, accepted.RequestCount));
     }
 
     [Fact]
@@ -126,6 +134,10 @@ public class ThirdPartyDomainAggregatorTests
         Assert.Equal(state, domain.ConsentState);
         Assert.Equal("Google Analytics", domain.ServiceName);
         Assert.Equal("Analytics", domain.ServiceCategory);
+        Assert.NotNull(domain.KnownService);
+        Assert.Contains("google-analytics.com", domain.KnownService.Domains);
+        Assert.Equal(2, domain.ObservationCount);
+        Assert.Equal(10, domain.RequestCount);
     }
 
     [Fact]
@@ -151,6 +163,50 @@ public class ThirdPartyDomainAggregatorTests
         var request = Request("youtube.com", party: unknown ? NetworkPartyType.Unknown : NetworkPartyType.FirstParty);
 
         Assert.Empty(CreateAggregator().Aggregate([cookies], [request]));
+    }
+
+    [Fact]
+    public void CookieOnlyDomain_HasObservationsButNoRequests()
+    {
+        var result = CreateAggregator().Aggregate(
+            [Cookie("vendor.example", name: "one"), Cookie(".vendor.example", name: "two")], []);
+
+        var domain = Assert.Single(result);
+        Assert.Equal(2, domain.ObservationCount);
+        Assert.Equal(0, domain.RequestCount);
+        Assert.Null(domain.KnownService);
+    }
+
+    [Fact]
+    public void NetworkOnlyDomain_PreservesRepeatedRequestTotalsAcrossResourceTypes()
+    {
+        var result = CreateAggregator().Aggregate([], [
+            Request("vendor.example", count: 20, resource: "fetch"),
+            Request("vendor.example", count: 7, resource: "script")]);
+
+        var domain = Assert.Single(result);
+        Assert.Equal(2, domain.ObservationCount);
+        Assert.Equal(27, domain.RequestCount);
+    }
+
+    [Fact]
+    public void FirstPartyAndUnknownObservations_DoNotInflateThirdPartyCounts()
+    {
+        var result = CreateAggregator().Aggregate(
+            [Cookie("vendor.example"), Cookie("vendor.example", party: CookiePartyType.Unknown)],
+            [Request("vendor.example", count: 3),
+                Request("vendor.example", party: NetworkPartyType.FirstParty, count: 100)]);
+
+        var domain = Assert.Single(result);
+        Assert.Equal(2, domain.ObservationCount);
+        Assert.Equal(3, domain.RequestCount);
+    }
+
+    [Fact]
+    public void RequestCountOverflow_IsRejectedRatherThanWrappingToANegativeTotal()
+    {
+        Assert.Throws<OverflowException>(() => CreateAggregator().Aggregate([], [
+            Request("vendor.example", count: int.MaxValue), Request("vendor.example")]));
     }
 
 }

@@ -1,8 +1,8 @@
-using GDPRScanner.Application.Models.ThirdParties;
+using GDPRScanner.Domain.Entities.ThirdParties;
 
 namespace GDPRScanner.Application.Abstractions.ThirdParties;
 
 public interface IKnownThirdPartyServiceRegistry
 {
-    KnownThirdPartyService? Find(string? hostname);
+    KnownService? Find(string? hostname);
 }

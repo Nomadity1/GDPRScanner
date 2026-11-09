@@ -53,6 +53,7 @@
 .analysis-status[data-status="Found"] { background: #CDF3DF; color: #126B41; }
 .analysis-status[data-status="NotFound"] { background: #FFEFC7; color: #9F4C00; }
 .analysis-status[data-status="ManualReviewRequired"] { background: #f3ecfb; color: #694092; }
+.transfer-assessment-note { flex-basis: 100%; margin: 0; color: var(--muted); }
 .analysis-evidence { color: var(--muted); overflow-wrap: anywhere; }
 .analysis-evidence-link { margin-left: 8px; color: var(--brand); font-size: .85rem; font-weight: 700; white-space: nowrap; }
 @media (max-width: 600px) { .result-heading { align-items: flex-start; flex-direction: column; gap: 12px; } }

@@ -1,14 +1,20 @@
-// Reuse the same stage logging and browser cleanup rules as the main website scan.
-using GDPRScanner.Infrastructure.Diagnostics;
-using Microsoft.Extensions.Logging;
-using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Shared.Enums;
-using Microsoft.Extensions.Logging.Abstractions;
-using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using System.Text.RegularExpressions;
+
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Scanning;
+
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+
+using GDPRScanner.Infrastructure.Diagnostics;
 using GDPRScanner.Infrastructure.Security;
+
+using GDPRScanner.Shared.Enums;
+
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
+
+using PolicyDocument = GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy;
 
 namespace GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 
@@ -161,35 +167,37 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         if (requirePdf)
             throw new HttpRequestException("The linked policy document did not return application/pdf.");
 
-        // A policy landing page can link to the actual PDF instead of containing policy text.
-        // Resolve browser hrefs so relative links respect redirects and the document's base URL.
-        var pdfLinks = await page.Locator("a[href]").EvaluateAllAsync<string[]>(
-            """
-            elements => elements.filter(element => {
-                try {
-                    const url = new URL(element.href);
-                    return url.pathname.toLowerCase().endsWith('.pdf') &&
-                        /integritet|privacy|personuppgift|dataskydd|data.?protection/i.test(
-                            `${element.innerText || ''} ${url.pathname}`);
-                } catch { return false; }
-            }).map(element => element.href)
-            """);
-        var distinctLinks = pdfLinks.Distinct(StringComparer.Ordinal).ToArray();
-        if (distinctLinks.Length > 1)
-            throw new HttpRequestException("Multiple policy PDFs were found. Manual selection is required.");
-        if (distinctLinks.Length == 1)
+        var text = (await page.Locator("body").InnerTextAsync()).Trim();
+
+        // A full HTML policy can also link to supplementary policies or downloadable copies.
+        // Only look for a PDF when the HTML lacks substantial policy text. This is a retrieval
+        // heuristic, not an assessment of whether the information meets legal requirements.
+        if (!HasSubstantialPolicyText(text))
         {
-            var pdfUrl = distinctLinks[0];
-            if (!await _isAllowed(pdfUrl).WaitAsync(cancellationToken))
-                throw new HttpRequestException("The linked policy PDF URL is not allowed.");
+            var pdfLinks = await page.Locator("a[href]").EvaluateAllAsync<string[]>(
+                """
+                elements => elements.filter(element => {
+                    try {
+                        const url = new URL(element.href);
+                        return url.pathname.toLowerCase().endsWith('.pdf') &&
+                            /integritet|privacy|personuppgift|dataskydd|data.?protection/i.test(
+                                `${element.innerText || ''} ${url.pathname}`);
+                    } catch { return false; }
+                }).map(element => element.href)
+                """);
+            var distinctLinks = pdfLinks.Distinct(StringComparer.Ordinal).ToArray();
+            if (distinctLinks.Length > 1)
+                throw new HttpRequestException("Multiple policy PDFs were found. Manual selection is required.");
+            if (distinctLinks.Length == 1)
+            {
+                var pdfUrl = distinctLinks[0];
+                if (!await _isAllowed(pdfUrl).WaitAsync(cancellationToken))
+                    throw new HttpRequestException("The linked policy PDF URL is not allowed.");
 
-            // The second call must be a PDF; do not recursively crawl further landing pages.
-            return await ReadPolicyAsync(context, observationId, pdfUrl, cancellationToken, requirePdf: true);
+                // The second call must be a PDF; do not recursively crawl further landing pages.
+                return await ReadPolicyAsync(context, observationId, pdfUrl, cancellationToken, requirePdf: true);
+            }
         }
-
-        // Extract visible text when this is an HTML policy without a linked PDF.
-        var text =
-            (await page.Locator("body").InnerTextAsync()).Trim();
 
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -208,5 +216,24 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
             Text = text,
             RetrievedAtUtc = DateTimeOffset.UtcNow
         };
+    }
+
+    private static bool HasSubstantialPolicyText(string text)
+    {
+        // Require both length and two different policy topics so a short landing page or
+        // a navigation menu still follows its linked PDF. Support Swedish and English.
+        if (text.Length < 500)
+            return false;
+
+        string[] topics =
+        [
+            @"personuppgiftsansvarig|data controller",
+            @"rättslig grund|legal basis|lawful basis",
+            @"lagringstid|sparar.{0,60}personuppgifter|retention|retain.{0,60}personal data",
+            @"dina rättigheter|rätt att.{0,60}(radera|rättelse|begära)|your rights|right to.{0,60}(access|erasure|rectification)"
+        ];
+        return topics.Count(pattern => Regex.IsMatch(text, pattern,
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1))) >= 2;
     }
 }

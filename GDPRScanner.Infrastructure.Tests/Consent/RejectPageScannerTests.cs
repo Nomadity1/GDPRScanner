@@ -1,12 +1,18 @@
-using GDPRScanner.Application.Services.Cookies;
-using GDPRScanner.Infrastructure.Domains;
-using GDPRScanner.Infrastructure.Tests.TestSupport;
-using GDPRScanner.Infrastructure.Scanning.Consent;
-using GDPRScanner.Domain.Enums.Consent;
-using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Application.Models.Consent;
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Domains;
+using GDPRScanner.Application.Services.Network;
+
+using GDPRScanner.Domain.Entities.Consent;
+using GDPRScanner.Domain.Enums.Consent;
+
+using GDPRScanner.Infrastructure.Domains;
+using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Tests.TestSupport;
+
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;
+
 using Moq;
 
 namespace GDPRScanner.Infrastructure.Tests.Consent;
@@ -95,7 +101,7 @@ public class RejectPageScannerTests
             RejectSelector = selector
         };
 
-        var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+        var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
         var result = await scanner.ScanAsync(
             page.Object,
@@ -164,7 +170,7 @@ public class RejectPageScannerTests
                 Assert.True(
                     consentResult.Observation.RejectControlDetected);
 
-                var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+                var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
                 using var timeout = new CancellationTokenSource(
                     TimeSpan.FromSeconds(30));
@@ -244,7 +250,7 @@ public class RejectPageScannerTests
             """,
             async (page, _) =>
             {
-                var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+                var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
                 var result = await scanner.ScanAsync(
                     page,
@@ -288,7 +294,7 @@ public class RejectPageScannerTests
             """,
             async (page, _) =>
             {
-                var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+                var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
                 using var timeout = new CancellationTokenSource(
                     TimeSpan.FromSeconds(30));
@@ -321,7 +327,7 @@ public class RejectPageScannerTests
             "<button id='reject'>Reject all</button>",
             async (page, _) =>
             {
-                var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+                var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
                 var result = await scanner.ScanAsync(
                     page,
@@ -349,7 +355,7 @@ public class RejectPageScannerTests
             .Throws(new PlaywrightException(
                 "Simulated page failure."));
 
-        var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+        var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
         var result = await scanner.ScanAsync(
             page.Object,
@@ -410,7 +416,7 @@ public class RejectPageScannerTests
             .ThrowsAsync(new PlaywrightException(
                 "Simulated cookie capture failure."));
 
-        var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+        var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
         var result = await scanner.ScanAsync(
             page.Object,
@@ -444,7 +450,7 @@ public class RejectPageScannerTests
     public async Task ScanAsync_AlreadyCancelled_DoesNotUsePage()
     {
         var page = new Mock<IPage>(MockBehavior.Strict);
-        var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+        var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -470,7 +476,7 @@ public class RejectPageScannerTests
             """,
             async (page, _) =>
             {
-                var scanner = new RejectPageScanner(new CookiePartyClassifier(new PublicSuffixDomainResolver()));
+                var scanner = new RejectPageScanner(new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())), new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver())));
 
                 using var cancellation = new CancellationTokenSource(
                     TimeSpan.FromSeconds(30));

@@ -10,8 +10,15 @@ using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Rules.Consent;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+
+using GDPRScanner.Domain.Entities.Consent;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
+using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
+
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
@@ -25,6 +32,9 @@ using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Shared.Enums;
 
 using Microsoft.Extensions.DependencyInjection;
+
+using Moq;
+
 using Xunit;
 
 namespace GDPRScanner.Infrastructure.Tests.Scanning;

@@ -1,10 +1,14 @@
-using GDPRScanner.Infrastructure.Security;
 using GDPRScanner.Application.Abstractions.Cookies;
-using GDPRScanner.Infrastructure.Abstractions.Consent;
-using GDPRScanner.Domain.Enums.Consent;
-using GDPRScanner.Domain.Entities.Cookies;
-using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Models.Consent;
+
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Enums.Consent;
+
+using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Scanning.Network;
+using GDPRScanner.Infrastructure.Security;
+
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
@@ -15,7 +19,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Consent;
 /// Measures cookies and requests using the existing page and preserves the rejection method even if measurement fails.
 /// Unsupported settings and browser errors become scenario outcomes; cancellation still stops the scan.
 /// </summary>
-public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifier) : IRejectPageScanner
+public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifier, INetworkPartyClassifier networkPartyClassifier) : IRejectPageScanner
 {
     // Handle browser errors from the checks performed before the click.
     // Click and observation errors have separate handling below.
@@ -139,30 +143,10 @@ public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifi
 
         }
 
-        var networkObservations =
-            new List<NetworkRequestObservation>();
+        var networkObserver = new NetworkRequestObserver(networkPartyClassifier, ConsentState.Rejected);
+        // Observe requests from this page and its frames during the consent action and bounded window.
+        void OnRequest(object? sender, IRequest request) => networkObserver.Observe(request);
 
-        // Collect requests during the click attempt and observation window.
-        // These observations are returned only if the scenario completes.
-        void OnRequest(object? sender, IRequest request)
-        {
-            if (!Uri.TryCreate(
-                request.Url,
-                UriKind.Absolute,
-                out var uri))
-            {
-                return;
-            }
-
-            networkObservations.Add(
-                new NetworkRequestObservation(
-                    request.Url,
-                    uri.Host,
-                    request.ResourceType,
-                    ConsentState.Rejected));
-        }
-
-        // Subscribe before clicking to capture immediately triggered requests.
         page.Request += OnRequest;
 
         try
@@ -238,7 +222,7 @@ public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifi
                     Status = RejectScenarioStatus.Completed,
                     RejectionMethod = method,
                     Cookies = cookieObservations,
-                    NetworkRequests = networkObservations.ToArray()
+                    NetworkRequests = networkObserver.GetObservations(finalPageUrl)
                 };
             }
             catch (Exception exception)

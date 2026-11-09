@@ -1,6 +1,11 @@
 using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Domains;
+using GDPRScanner.Application.Services.Network;
+
 using GDPRScanner.Infrastructure.Domains;
+
 // Provides stage timing and shared browser lifetime/cleanup handling.
 using GDPRScanner.Infrastructure.Diagnostics;
 using Microsoft.Extensions.Logging;
@@ -37,6 +42,7 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly IRejectPageScanner _rejectScanner;
     private readonly IAcceptPageScanner _acceptPageScanner;
     private readonly ICookiePartyClassifier _cookiePartyClassifier;
+    private readonly INetworkPartyClassifier _networkPartyClassifier;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -51,6 +57,7 @@ public class WebsiteScanner : IWebsiteScanner
         IRejectPageScanner rejectScanner,
         IAcceptPageScanner acceptPageScanner,
         ICookiePartyClassifier cookiePartyClassifier,
+        INetworkPartyClassifier networkPartyClassifier,
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
         : this(
             privacyPolicyLocator,
@@ -58,7 +65,7 @@ public class WebsiteScanner : IWebsiteScanner
             consentScanner: consentScanner,
             rejectScanner: rejectScanner,
             acceptPageScanner: acceptPageScanner, logger: logger, progress: progress,
-            cookiePartyClassifier: cookiePartyClassifier)
+            cookiePartyClassifier: cookiePartyClassifier, networkPartyClassifier: networkPartyClassifier)
     {
     }
 
@@ -71,7 +78,8 @@ public class WebsiteScanner : IWebsiteScanner
         IRejectPageScanner? rejectScanner = null,
         IAcceptPageScanner? acceptPageScanner = null,
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null,
-        ICookiePartyClassifier? cookiePartyClassifier = null)
+        ICookiePartyClassifier? cookiePartyClassifier = null,
+        INetworkPartyClassifier? networkPartyClassifier = null)
     {
         // Allow existing callers/tests without a logger; production supplies one through dependency injection.
         _logger = logger ?? NullLogger<WebsiteScanner>.Instance;
@@ -84,10 +92,11 @@ public class WebsiteScanner : IWebsiteScanner
         _timeoutMs = timeoutMs;
 
         // Production supplies the shared classifier through DI. Direct test callers use the same offline rules.
-        _cookiePartyClassifier = cookiePartyClassifier
-            ?? new CookiePartyClassifier(new PublicSuffixDomainResolver());
-        _rejectScanner = rejectScanner ?? new RejectPageScanner(_cookiePartyClassifier);
-        _acceptPageScanner = acceptPageScanner ?? new AcceptPageScanner(_cookiePartyClassifier);
+        var domainClassifier = new DomainPartyClassifier(new PublicSuffixDomainResolver());
+        _cookiePartyClassifier = cookiePartyClassifier ?? new CookiePartyClassifier(domainClassifier);
+        _networkPartyClassifier = networkPartyClassifier ?? new NetworkPartyClassifier(domainClassifier);
+        _rejectScanner = rejectScanner ?? new RejectPageScanner(_cookiePartyClassifier, _networkPartyClassifier);
+        _acceptPageScanner = acceptPageScanner ?? new AcceptPageScanner(_cookiePartyClassifier, _networkPartyClassifier);
     }
 
     // SCAN TASK
@@ -141,7 +150,7 @@ public class WebsiteScanner : IWebsiteScanner
             using var pageDiagnostics = new PlaywrightPageDiagnostics(_logger, scanId, "Baseline", cancellationToken);
             pageDiagnostics.Watch(page);
 
-            var observer = new BeforeConsentObserver(_cookiePartyClassifier);
+            var observer = new BeforeConsentObserver(_cookiePartyClassifier, _networkPartyClassifier);
             observer.Start(page);
 
             try
@@ -157,10 +166,16 @@ public class WebsiteScanner : IWebsiteScanner
 
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (response is null || !response.Ok)
+                if (response is null)
+                    throw new HttpRequestException("The scanned page returned no HTTP response.");
+
+                if (!response.Ok)
                 {
+                    // Carry the status as structured exception data so the worker can explain the failure.
+                    // Do not include the response body: it may contain site-specific or sensitive details.
                     throw new HttpRequestException(
-                        "The scanned page could not be retrieved.");
+                        $"The scanned page returned HTTP {response.Status}.", null,
+                        (System.Net.HttpStatusCode)response.Status);
                 }
 
                 finalUrl = BrowserRequestGuard.GetFinalMainPageUrl(page);
@@ -177,7 +192,7 @@ public class WebsiteScanner : IWebsiteScanner
                         finalUrl,
                         cancellationToken);
 
-                networkObservations = observer.GetNetworkObservations();
+                networkObservations = observer.GetNetworkObservations(finalUrl);
             }
             finally
             {

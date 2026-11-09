@@ -562,3 +562,15 @@ test("a delayed snapshot of the same phase cannot move the running timer backwar
   act(() => handler({ scanId, status: "Running", phase: "Reject", revision: 3, elapsedSeconds: 10 }));
   expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 25 s");
 });
+
+
+test("shows the website access denial message from scan status", async () => {
+  const scanId = "11111111-1111-1111-1111-111111111111";
+  const errorMessage = "The website denied the scanner access (HTTP 403). Automated visits may be restricted.";
+  getScanStatus.mockResolvedValue({ scanId, status: "Failed", errorMessage });
+
+  render(<ScanStatus scanId={scanId} />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(errorMessage);
+  expect(screen.queryByText("The scan could not be completed.")).not.toBeInTheDocument();
+});

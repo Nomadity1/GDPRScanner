@@ -166,6 +166,30 @@ public class PrivacyPolicyEndpointTests
         Assert.Equal(observation.SourcePageUrl, evidence.GetProperty("sourceUrl").GetString());
         Assert.Equal(JsonValueKind.Null, evidence.GetProperty("text").ValueKind);
     }
+    [Fact]
+    public async Task Get_TransferInformationAbsent_PreservesAssessmentStatus()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = Client(factory);
+        var id = SeedScan(factory, ScanStatus.Completed);
+        var observation = new PrivacyPolicyObservation(PolicyDetectionStatus.Found, true,
+            "https://example.com/privacy", PolicyRetrievalStatus.Succeeded)
+            { ScanId = id, SourcePageUrl = "https://example.com" };
+        var content = new GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy
+            { ObservationId = observation.Id, Text = "We process personal data to answer questions." };
+        content.AnalysisObservations = new GDPRScanner.Application.Analysis.PrivacyPolicyAnalyzer().Analyze(content);
+        factory.Services.GetRequiredService<IPrivacyPolicyStore>().Save(new PrivacyPolicyResult
+            { Observation = observation, Content = content });
+
+        using var response = await client.GetAsync($"/api/scans/{id}/privacy-policy");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var transfer = Assert.Single(body.GetProperty("policy").GetProperty("analysis").EnumerateArray(),
+            item => item.GetProperty("category").GetString() == "InternationalTransfers");
+        Assert.Equal("ManualReviewRequired", transfer.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, transfer.GetProperty("evidenceText").ValueKind);
+    }
+
     private static Guid SeedScan(WebApplicationFactory<Program> factory, ScanStatus status)
     {
         var id = Guid.NewGuid();

@@ -117,8 +117,10 @@ public class ScanStatusEndpointTests
             body.GetProperty("errorMessage").ValueKind);
     }
 
-    [Fact]
-    public async Task GetStatus_WhenScanFailed_ReturnsStatusAndErrorMessage()
+    [Theory]
+    [InlineData("The scan exceeded the time limit.")]
+    [InlineData("The website denied the scanner access (HTTP 403). Automated visits may be restricted.")]
+    public async Task GetStatus_WhenScanFailed_ReturnsStatusAndErrorMessage(string errorMessage)
     {
         // Arrange: start the API in an isolated test environment.
         await using var factory = new WebApplicationFactory<Program>();
@@ -131,7 +133,6 @@ public class ScanStatusEndpointTests
             });
 
         var scanId = Guid.NewGuid();
-        const string errorMessage = "The scan exceeded the time limit.";
 
         var store = factory.Services
             .GetRequiredService<IScanStateStore>();

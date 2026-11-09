@@ -1,31 +1,20 @@
 using GDPRScanner.Application.Abstractions.Cookies;
-using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Application.Abstractions.Network;
+
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Domain.Enums.Consent;
+
+using GDPRScanner.Infrastructure.Scanning.Network;
+
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
-public sealed class BeforeConsentObserver(ICookiePartyClassifier cookiePartyClassifier)
+public sealed class BeforeConsentObserver(ICookiePartyClassifier cookiePartyClassifier, INetworkPartyClassifier networkPartyClassifier)
 {
-    private readonly List<NetworkRequestObservation>
-        _networkObservations = [];
+    private readonly NetworkRequestObserver _networkObserver = new(networkPartyClassifier, ConsentState.BeforeConsent);
     private bool _started;
-    private void OnRequest(object? sender, IRequest request)
-    {
-        if (!Uri.TryCreate(
-                request.Url,
-                UriKind.Absolute,
-                out var uri))
-        {
-            return;
-        }
-        _networkObservations.Add(
-            new NetworkRequestObservation(
-                request.Url,
-                uri.Host,
-                request.ResourceType,
-                ConsentState.BeforeConsent));
-    }
+    private void OnRequest(object? sender, IRequest request) => _networkObserver.Observe(request);
     public void Start(IPage page)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -67,9 +56,9 @@ public sealed class BeforeConsentObserver(ICookiePartyClassifier cookiePartyClas
             .ToArray();
     }
     public IReadOnlyCollection<NetworkRequestObservation>
-        GetNetworkObservations()
+        GetNetworkObservations(string? finalPageUrl = null)
     {
-        return _networkObservations.ToArray();
+        return _networkObserver.GetObservations(finalPageUrl);
     }
     public void Stop(IPage page)
     {

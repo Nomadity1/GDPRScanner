@@ -1,3 +1,4 @@
+using GDPRScanner.Application.Services.Domains;
 using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Domain.Enums.Cookies;
 using GDPRScanner.Infrastructure.Domains;
@@ -7,7 +8,7 @@ namespace GDPRScanner.Infrastructure.Tests.Cookies;
 // Exercise the classifier against the real embedded list, not a hand-written suffix table.
 public class CookiePartyClassifierTests
 {
-    private readonly CookiePartyClassifier _classifier = new(new PublicSuffixDomainResolver());
+    private readonly CookiePartyClassifier _classifier = new(new DomainPartyClassifier(new PublicSuffixDomainResolver()));
 
     [Theory]
     [InlineData("example.com", "https://example.com/", CookiePartyType.FirstParty)]

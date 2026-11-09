@@ -1,16 +1,22 @@
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Domains;
+using GDPRScanner.Application.Services.Network;
+
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Domain.Enums.Cookies;
+
 using GDPRScanner.Infrastructure.Domains;
 using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Infrastructure.Scanning.Consent;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Tests.TestSupport;
+
 using Microsoft.Playwright;
+
 using Moq;
 
 namespace GDPRScanner.Infrastructure.Tests.Cookies;
@@ -126,7 +132,7 @@ public class CookieCollectionPartyTests
 
     private static async Task<IReadOnlyCollection<CookieObservation>> CollectAsync(IPage page, ConsentState state)
     {
-        var classifier = new CookiePartyClassifier(new PublicSuffixDomainResolver());
+        var classifier = new CookiePartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver()));
         var consent = new ConsentScanResult
         {
             Observation = new ConsentObservation
@@ -140,14 +146,14 @@ public class CookieCollectionPartyTests
         };
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         if (state == ConsentState.BeforeConsent)
-            return await new BeforeConsentObserver(classifier).CaptureCookiesAsync(page.Context, page.Url, timeout.Token);
+            return await new BeforeConsentObserver(classifier, new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver()))).CaptureCookiesAsync(page.Context, page.Url, timeout.Token);
         if (state == ConsentState.Rejected)
         {
-            var result = await new RejectPageScanner(classifier).ScanAsync(page, consent, timeout.Token);
+            var result = await new RejectPageScanner(classifier, new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver()))).ScanAsync(page, consent, timeout.Token);
             Assert.Equal(RejectScenarioStatus.Completed, result.Status);
             return result.Cookies;
         }
-        var accepted = await new AcceptPageScanner(classifier).ScanAsync(page, consent, timeout.Token);
+        var accepted = await new AcceptPageScanner(classifier, new NetworkPartyClassifier(new DomainPartyClassifier(new PublicSuffixDomainResolver()))).ScanAsync(page, consent, timeout.Token);
         Assert.Equal(AcceptScenarioStatus.Completed, accepted.Status);
         return accepted.Cookies;
     }

@@ -117,10 +117,22 @@ Completed. Run `dotnet test` from the repository root to include these tests wit
 the rest of the backend suite. A missing Chromium installation causes a test
 failure rather than silently skipping browser coverage.
 
+##### Local HTTPS certificate trust
+
+The API's http and https development launch profiles set NODE_OPTIONS=--use-system-ca.
+Playwright's Node driver then uses the operating system's trusted certificate authorities
+when the request guard fetches HTTPS resources. Restart the API after changing the profile.
+Certificate verification remains enabled. This setting applies to local launch profiles;
+deployment environments must configure their own certificate trust as needed.
+See the [Node.js system CA documentation](https://nodejs.org/api/cli.html#--use-system-ca).
+
 ##### PDF privacy policies
 
 PrivacyPolicyFetcher supports text-based PDFs served as application/pdf using PdfPig.
 It also follows a single distinct policy-PDF link from an HTML landing page.
+HTML with at least 500 characters and two recognized policy topics is read directly,
+even when it links to supplementary PDFs. This Swedish/English retrieval heuristic
+does not determine legal completeness and may miss differently worded HTML policies.
 Every linked URL and redirect uses the existing URL safety checks. Extracted text
 is passed to the existing PrivacyPolicyAnalyzer without format-specific changes.
 

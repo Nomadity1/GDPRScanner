@@ -392,6 +392,22 @@ public class ScanWorker : BackgroundService
                     state.ErrorMessage =
                         "The scan exceeded the time limit.";
                 }
+                catch (HttpRequestException ex) when (ex.StatusCode is not null)
+                {
+                    state.Status = ScanStatus.Failed;
+                    var statusCode = (int)ex.StatusCode.Value;
+                    // Explain common website responses without claiming to know why access was refused.
+                    // Never expose arbitrary exception text or remote HTML in the user-facing message.
+                    state.ErrorMessage = statusCode switch
+                    {
+                        403 => "The website denied the scanner access (HTTP 403). Automated visits may be restricted.",
+                        401 => "The website requires authentication (HTTP 401). The scanner could not access the page.",
+                        404 => "The requested page was not found (HTTP 404). Check the website address.",
+                        429 => "The website is limiting requests (HTTP 429). Try again later.",
+                        _ => $"The website returned HTTP {statusCode}, so the scan could not be completed."
+                    };
+                    _logger.LogWarning(ex, "Scan {ScanId}: website returned HTTP {StatusCode}.", job.ScanId, statusCode);
+                }
                 catch (Exception ex)
                 {
                     // Mark this scan as failed and allow subsequent jobs.

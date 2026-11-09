@@ -73,6 +73,8 @@ public sealed class RejectController(RejectResultService results, IScanStateStor
     private static NetworkRequestObservationDto MapRequest(NetworkRequestObservation request) => new()
     {
         Id = request.Id, RequestUrl = request.RequestUrl, Domain = request.Domain,
-        ResourceType = request.ResourceType, ConsentState = request.ConsentState.ToString()
+        ResourceType = request.ResourceType, ConsentState = request.ConsentState.ToString(),
+        PartyType = request.PartyType.ToString(),
+        OccurrenceCount = request.OccurrenceCount
     };
 }

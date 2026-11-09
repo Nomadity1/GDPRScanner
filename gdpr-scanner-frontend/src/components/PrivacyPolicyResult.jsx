@@ -9,7 +9,7 @@ export default function PrivacyPolicyResult({ policy }) {
     LegalBases: "Legal basis",
     RetentionPeriod: "Retention period",
     ThirdPartiesOrRecipients: "Third parties and recipients",
-    InternationalTransfers: "International transfers",
+    InternationalTransfers: "Transfers outside the EU/EEA",
     CookiesAnalyticsAdvertising: "Cookies, analytics and advertising",
     ContactOrDataProtectionOfficer: "Contact or DPO",
   };
@@ -20,28 +20,45 @@ export default function PrivacyPolicyResult({ policy }) {
     ManualReviewRequired: "Manual review required",
   };
 
+  // Old saved results may still contain NotFound. Present those neutrally too.
+  function assessmentStatus(item) {
+    return item.category === "InternationalTransfers" && item.status === "NotFound"
+      ? "ManualReviewRequired" : item.status;
+  }
+
+  function assessmentLabel(item) {
+    if (item.category === "InternationalTransfers") {
+      if (item.status === "Found") return "Information identified";
+      if (assessmentStatus(item) === "ManualReviewRequired") return "Needs assessment";
+    }
+    return statusLabels[item.status] ?? item.status;
+  }
+
   // Creates a browser text-fragment link for the evidence when possible.
   function evidenceUrl(text) {
     const baseUrl = policy.finalUrl || policy.policyUrl;
+    if (!baseUrl || !text?.trim()) return null;
 
-    if (!baseUrl || !text || !/^https?:\/\//i.test(baseUrl)) {
+    let source;
+    try {
+      source = new URL(baseUrl);
+    } catch {
       return null;
     }
+    if (!["http:", "https:"].includes(source.protocol)) return null;
 
-    // Long extracted fragments often contain line breaks or punctuation that
-    // differs from the rendered page. A short sequence of words is more stable.
-    const phrase = text
-      .trim()
-      .split(/\s+/)
-      .slice(0, 4)
-      .join(" ")
-      .replace(/[,:;.!?]+$/, "");
+    // A text-fragment selector must fit inside one rendered text block.
+    // Skip short list introductions (e.g. right to:) and use words from an actual list item instead.
+    const lines = text.split(/\r?\n/).map((line) => line.trim().replace(/^[-•*]\s+/, ""));
+    const line = lines.find((value) => value.split(/\s+/).length >= 3 && !value.endsWith(":"))
+      || lines.find((value) => value && !value.endsWith(":"));
+    if (!line) return null;
+    const phrase = line.split(/\s+/).slice(0, 6).join(" ").replace(/[,:;.!?]+$/, "");
+    if (!phrase) return null;
 
-    if (!phrase) {
-      return null;
-    }
-
-    return `${baseUrl}#:~:text=${encodeURIComponent(phrase)}`;
+    // Replace an existing anchor and encode hyphens too: they have special meaning in text fragments.
+    source.hash = "";
+    return `${source.href}#:~:text=${encodeURIComponent(phrase).replace(/-/g, "%2D")}`;
   }
 
   // No result has been provided yet.
@@ -109,6 +126,10 @@ export default function PrivacyPolicyResult({ policy }) {
       {policy.analysis?.length > 0 && (
         <section className="policy-analysis" aria-label="Policy analysis">
           <h3>Policy analysis</h3>
+          <p>
+            The captured excerpt is shown here. Highlighting on the source page
+            depends on your browser and the website.
+          </p>
           <ul>
             {policy.analysis.map((item) => (
               <li key={item.category}>
@@ -117,13 +138,20 @@ export default function PrivacyPolicyResult({ policy }) {
                 </strong>
                 <span
                   className="analysis-status"
-                  data-status={item.status}
+                  data-status={assessmentStatus(item)}
                 >
-                  {statusLabels[item.status] ?? item.status}
+                  {assessmentLabel(item)}
                 </span>
+                {item.category === "InternationalTransfers" && (
+                  <p className="transfer-assessment-note">
+                    {item.status === "Found"
+                      ? "Information about transfers was identified. This may also state that no transfers take place. Review the excerpt; it does not establish whether transfers occur or meet legal requirements."
+                      : "We could not identify information about transfers outside the EU/EEA. This is not necessarily a deficiency. Check whether your organisation transfers personal data outside the EU/EEA and whether information needs to be provided."}
+                  </p>
+                )}
                 {item.evidenceText && (
                   <span className="analysis-evidence">
-                    <span> — {item.evidenceText}</span>
+                    <span> — <span>{item.evidenceText}</span></span>
                     {evidenceUrl(item.evidenceText) && (
                       <a
                         className="analysis-evidence-link"

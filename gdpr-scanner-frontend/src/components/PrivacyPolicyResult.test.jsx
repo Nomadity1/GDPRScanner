@@ -122,3 +122,98 @@ test("explains that detecting a policy does not confirm legal sufficiency", () =
     ),
   ).toBeInTheDocument();
 });
+
+
+function renderEvidence(evidenceText, finalUrl = "https://example.com/privacy") {
+  render(<PrivacyPolicyResult policy={{
+    detectionStatus: "Found",
+    policyUrl: "https://example.com/old-policy",
+    finalUrl,
+    analysis: [{ category: "DataSubjectRights", status: "Found", evidenceText }],
+  }} />);
+}
+
+test("evidence links target a single list item instead of crossing an introduction and list block", () => {
+  const evidence = "rätt att:\n\n• få veta vilka personuppgifter vi behandlar om dig";
+  renderEvidence(evidence);
+
+  const link = screen.getByRole("link", { name: "Open evidence ↗" });
+  expect(link).toHaveAttribute("href", `https://example.com/privacy#:~:text=${encodeURIComponent("få veta vilka personuppgifter vi behandlar")}`);
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(screen.getByText(/rätt att:/).tagName).toBe("SPAN");
+});
+
+test("English evidence links skip list introductions too", () => {
+  renderEvidence("right to:\n- Access the personal data we process about them");
+  expect(screen.getByRole("link", { name: "Open evidence ↗" })).toHaveAttribute("href",
+    `https://example.com/privacy#:~:text=${encodeURIComponent("Access the personal data we process")}`);
+});
+
+test("evidence links replace old anchors and encode text-fragment punctuation", () => {
+  renderEvidence("receive machine-readable personal data, when requested", "https://example.com/privacy#old-anchor");
+  const phrase = "receive machine-readable personal data, when requested";
+  expect(screen.getByRole("link", { name: "Open evidence ↗" })).toHaveAttribute("href",
+    `https://example.com/privacy#:~:text=${encodeURIComponent(phrase).replace(/-/g, "%2D")}`);
+});
+
+test("evidence links normalize nonbreaking spaces within one line", () => {
+  renderEvidence("Access\u00a0the\u00a0personal\u00a0data we process about you");
+  expect(screen.getByRole("link", { name: "Open evidence ↗" })).toHaveAttribute("href",
+    `https://example.com/privacy#:~:text=${encodeURIComponent("Access the personal data we process")}`);
+});
+
+test.each(["javascript:alert(1)", "https://", "not a URL"])(
+  "keeps evidence visible without a source link for an invalid final URL: %s", (url) => {
+    renderEvidence("Access the personal data we process", url);
+    expect(screen.queryByRole("link", { name: "Open evidence ↗" })).not.toBeInTheDocument();
+    expect(screen.getByText("Access the personal data we process").tagName).toBe("SPAN");
+    expect(screen.getByText(/Highlighting on the source page/)).toBeInTheDocument();
+  },
+);
+
+
+test("evidence stays readable without yellow mark elements", () => {
+  const { container } = render(<PrivacyPolicyResult policy={{
+    detectionStatus: "Found", policyUrl: "https://example.com/privacy",
+    analysis: [{ category: "ContactOrDataProtectionOfficer", status: "Found",
+      evidenceText: "For privacy questions, contact us at privacy@example.com." }],
+  }} />);
+  expect(container.querySelector("mark")).not.toBeInTheDocument();
+  expect(screen.getByText("For privacy questions, contact us at privacy@example.com.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open evidence ↗" })).toHaveAttribute("href",
+    `https://example.com/privacy#:~:text=${encodeURIComponent("For privacy questions, contact us at")}`);
+});
+
+
+test.each(["ManualReviewRequired", "NotFound"])(
+  "transfer status %s is shown as a neutral applicability assessment", (status) => {
+    render(<PrivacyPolicyResult policy={{ detectionStatus: "Found", analysis: [
+      { category: "InternationalTransfers", status },
+    ] }} />);
+    expect(screen.getByText("Transfers outside the EU/EEA")).toBeInTheDocument();
+    expect(screen.getByText("Needs assessment")).toHaveAttribute("data-status", "ManualReviewRequired");
+    expect(screen.queryByText("Not found")).not.toBeInTheDocument();
+    expect(screen.getByText(/This is not necessarily a deficiency/)).toBeInTheDocument();
+    expect(screen.getByText(/Check whether your organisation transfers personal data/)).toBeInTheDocument();
+  },
+);
+
+test("a policy stating no transfers is information, not a not-applicable or legal approval result", () => {
+  render(<PrivacyPolicyResult policy={{ detectionStatus: "Found", policyUrl: "https://example.com/privacy", analysis: [
+    { category: "InternationalTransfers", status: "Found", evidenceText: "We do not transfer personal data outside the EEA." },
+  ] }} />);
+  expect(screen.getByText("Information identified")).toBeInTheDocument();
+  expect(screen.getByText("We do not transfer personal data outside the EEA.")).toBeInTheDocument();
+  expect(screen.getByText(/This may also state that no transfers take place/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open evidence ↗" })).toBeInTheDocument();
+  expect(screen.queryByText("Not applicable")).not.toBeInTheDocument();
+});
+
+test("other categories retain their Not found presentation", () => {
+  render(<PrivacyPolicyResult policy={{ detectionStatus: "Found", analysis: [
+    { category: "LegalBases", status: "NotFound" },
+  ] }} />);
+  expect(screen.getByText("Not found")).toHaveAttribute("data-status", "NotFound");
+  expect(screen.queryByText("Needs assessment")).not.toBeInTheDocument();
+});

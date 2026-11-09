@@ -10,6 +10,8 @@ namespace GDPRScanner.Application.Tests.ThirdParties;
 
 public class ThirdPartyDomainAggregatorTests
 {
+    private static ThirdPartyDomainAggregator CreateAggregator() => new(new KnownThirdPartyServiceRegistry());
+
     private static CookieObservation Cookie(string domain, ConsentState state = ConsentState.BeforeConsent,
         CookiePartyType party = CookiePartyType.ThirdParty, string name = "cookie") =>
         new(name, domain, "/", true, true, "Lax", null, state, party);
@@ -21,7 +23,7 @@ public class ThirdPartyDomainAggregatorTests
     [Fact]
     public void OnlyConfirmedThirdPartyObservations_AreIncludedFromBothSources()
     {
-        var result = new ThirdPartyDomainAggregator().Aggregate(
+        var result = CreateAggregator().Aggregate(
             [Cookie("cookie.vendor.example"), Cookie("first.example", party: CookiePartyType.FirstParty),
                 Cookie("uncertain.example", party: CookiePartyType.Unknown)],
             [Request("api.vendor.example"), Request("other-first.example", party: NetworkPartyType.FirstParty),
@@ -35,7 +37,7 @@ public class ThirdPartyDomainAggregatorTests
     {
         var cookie = Cookie(".VENDOR.example", name: "session");
         var repeated = Request("vendor.example", count: 20);
-        var result = new ThirdPartyDomainAggregator().Aggregate(
+        var result = CreateAggregator().Aggregate(
             [cookie, Cookie("vendor.example", name: "preferences")],
             [repeated, Request("VENDOR.EXAMPLE.", resource: "script")]);
 
@@ -49,7 +51,7 @@ public class ThirdPartyDomainAggregatorTests
     [Fact]
     public void SameDomainInDifferentScenarios_PreservesEachConsentState()
     {
-        var result = new ThirdPartyDomainAggregator().Aggregate(
+        var result = CreateAggregator().Aggregate(
             [Cookie("vendor.example", ConsentState.BeforeConsent), Cookie("vendor.example", ConsentState.Rejected)],
             [Request("vendor.example", ConsentState.Accepted), Request("vendor.example", ConsentState.Rejected)]);
 
@@ -62,7 +64,7 @@ public class ThirdPartyDomainAggregatorTests
     [Fact]
     public void UnknownService_IsKeptWithoutInventingNameOrCategory()
     {
-        var result = new ThirdPartyDomainAggregator().Aggregate([], [Request("unknown-vendor.example")]);
+        var result = CreateAggregator().Aggregate([], [Request("unknown-vendor.example")]);
 
         var domain = Assert.Single(result);
         Assert.Equal("unknown-vendor.example", domain.Domain);
@@ -73,7 +75,7 @@ public class ThirdPartyDomainAggregatorTests
     [Fact]
     public void DistinctSubdomains_AreNotCollapsedToOneRegistrableDomain()
     {
-        var result = new ThirdPartyDomainAggregator().Aggregate(
+        var result = CreateAggregator().Aggregate(
             [Cookie("analytics.vendor.example")], [Request("cdn.vendor.example")]);
 
         Assert.Equal(2, result.Count);
@@ -84,7 +86,7 @@ public class ThirdPartyDomainAggregatorTests
     [Fact]
     public void UnicodeAndPunycodeSpellings_AreTheSameHostname()
     {
-        var result = new ThirdPartyDomainAggregator().Aggregate(
+        var result = CreateAggregator().Aggregate(
             [Cookie(".BÜCHER.example")], [Request("xn--bcher-kva.example")]);
 
         Assert.Equal("xn--bcher-kva.example", Assert.Single(result).Domain);
@@ -98,14 +100,57 @@ public class ThirdPartyDomainAggregatorTests
     [InlineData(".")]
     public void UnusableHostnames_DoNotProduceGuessedDomains(string hostname)
     {
-        var result = new ThirdPartyDomainAggregator().Aggregate([Cookie(hostname)], []);
+        var result = CreateAggregator().Aggregate([Cookie(hostname)], []);
         Assert.Empty(result);
     }
 
     [Fact]
     public void NoThirdPartyObservations_ProducesAnEmptySummary()
     {
-        var result = new ThirdPartyDomainAggregator().Aggregate([], []);
+        var result = CreateAggregator().Aggregate([], []);
         Assert.Empty(result);
     }
+
+    [Theory]
+    [InlineData(ConsentState.BeforeConsent)]
+    [InlineData(ConsentState.Rejected)]
+    [InlineData(ConsentState.Accepted)]
+    public void KnownService_IsEnrichedAfterDeduplication_WithoutChangingScenario(ConsentState state)
+    {
+        var result = CreateAggregator().Aggregate(
+            [Cookie(".WWW.GOOGLE-ANALYTICS.COM", state)],
+            [Request("www.google-analytics.com", state, count: 10)]);
+
+        var domain = Assert.Single(result);
+        Assert.Equal("www.google-analytics.com", domain.Domain);
+        Assert.Equal(state, domain.ConsentState);
+        Assert.Equal("Google Analytics", domain.ServiceName);
+        Assert.Equal("Analytics", domain.ServiceCategory);
+    }
+
+    [Fact]
+    public void KnownAndUnknownServices_AreBothRetained()
+    {
+        var result = CreateAggregator().Aggregate([], [Request("player.vimeo.com"), Request("unknown-vendor.example")]);
+
+        Assert.Equal(2, result.Count);
+        var known = Assert.Single(result, item => item.Domain == "player.vimeo.com");
+        Assert.Equal("Vimeo", known.ServiceName);
+        Assert.Equal("Video", known.ServiceCategory);
+        var unknown = Assert.Single(result, item => item.Domain == "unknown-vendor.example");
+        Assert.Null(unknown.ServiceName);
+        Assert.Null(unknown.ServiceCategory);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RegistryEntry_DoesNotOverrideFirstPartyOrUnknownClassification(bool unknown)
+    {
+        var cookies = Cookie("youtube.com", party: unknown ? CookiePartyType.Unknown : CookiePartyType.FirstParty);
+        var request = Request("youtube.com", party: unknown ? NetworkPartyType.Unknown : NetworkPartyType.FirstParty);
+
+        Assert.Empty(CreateAggregator().Aggregate([cookies], [request]));
+    }
+
 }

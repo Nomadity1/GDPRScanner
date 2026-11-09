@@ -1,0 +1,28 @@
+# Known third-party services
+
+This MVP registry contains three services and four domain roots. It uses exact
+hostname matches or subdomain matches with a dot boundary. Unknown services keep
+their original domain and have null service name/category. No network lookup or
+general service classification is performed.
+
+| Domain root (including subdomains) | Name | Category | Provider documentation |
+| --- | --- | --- | --- |
+| google-analytics.com | Google Analytics | Analytics | [Google Analytics endpoints](https://developers.google.com/analytics/devguides/collection/protocol/ga4/reference) |
+| youtube.com | YouTube | Video | [YouTube embedding](https://support.google.com/youtube/answer/171780?hl=en) |
+| youtube-nocookie.com | YouTube | Video | [YouTube privacy-enhanced embedding](https://support.google.com/youtube/answer/171780?hl=en) |
+| vimeo.com | Vimeo | Video | [Vimeo player embedding](https://developer.vimeo.com/player/sdk/basics) |
+
+Sources checked on 2026-11-09. Categories describe service types; they do not
+establish what data an individual request sends, whether tracking occurs, or
+whether consent is required. In particular, recognizing youtube-nocookie.com does
+not establish that no personal data is processed.
+
+The registry does not map broad Google domains, shared hosting/CDNs or custom
+customer domains to a specific product. Add entries only with supporting provider
+documentation and tests for valid subdomains and lookalike domains. Domain-level
+matching intentionally preserves distinct observed hostnames in the summary.
+
+ThirdPartyDomainAggregator uses this registry only after filtering observations
+to their existing ThirdParty classification. The registry never changes party
+classification or consent state. Scan-flow, storage and API integration follow
+in a separate task.

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using GDPRScanner.Application.Abstractions.ThirdParties;
 
 using GDPRScanner.Domain.Entities.Cookies;
@@ -15,7 +13,7 @@ namespace GDPRScanner.Application.Services.ThirdParties;
 /// Summarizes already classified observations without repeating the US15/US16 domain comparison.
 /// Each hostname appears once per consent state, even when both cookies and requests reference it.
 /// </summary>
-public sealed class ThirdPartyDomainAggregator : IThirdPartyDomainAggregator
+public sealed class ThirdPartyDomainAggregator(IKnownThirdPartyServiceRegistry services) : IThirdPartyDomainAggregator
 {
     public IReadOnlyCollection<ThirdPartyDomainObservation> Aggregate(
         IEnumerable<CookieObservation> cookies,
@@ -40,33 +38,21 @@ public sealed class ThirdPartyDomainAggregator : IThirdPartyDomainAggregator
         // Sorting makes summaries predictable regardless of the order requests arrived in.
         return domains.OrderBy(item => item.Domain, StringComparer.Ordinal)
             .ThenBy(item => item.ConsentState)
-            .Select(item => new ThirdPartyDomainObservation(item.Domain, item.ConsentState))
+            .Select(item =>
+            {
+                // Enrich the confirmed third-party hostname only. A registry match
+                // never changes the observed domain, consent state or party classification.
+                var service = services.Find(item.Domain);
+                return new ThirdPartyDomainObservation(item.Domain, item.ConsentState,
+                    service?.Name, service?.Category);
+            })
             .ToArray();
 
         void AddDomain(string domain, ConsentState state)
         {
-            var hostname = NormalizeHostname(domain);
+            var hostname = ThirdPartyHostname.Normalize(domain);
             if (hostname is not null)
                 domains.Add((hostname, state));
-        }
-    }
-
-    private static string? NormalizeHostname(string domain)
-    {
-        // A cookie's leading dot and a hostname's trailing DNS dot do not identify
-        // different hosts. IDN normalization also combines Unicode and punycode spellings.
-        var hostname = domain.Trim().TrimStart('.').TrimEnd('.');
-        if (hostname.Length == 0)
-            return null;
-        try
-        {
-            hostname = new IdnMapping().GetAscii(hostname).ToLowerInvariant();
-            return Uri.CheckHostName(hostname) == UriHostNameType.Dns ? hostname : null;
-        }
-        catch (ArgumentException)
-        {
-            // Invalid hostnames cannot support a domain observation; never guess a replacement.
-            return null;
         }
     }
 }

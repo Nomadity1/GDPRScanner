@@ -1,6 +1,5 @@
+using GDPRScanner.Api.Mapping;
 using GDPRScanner.Shared.Responses.Network;
-using GDPRScanner.Shared.DTOs.Network;
-using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
@@ -40,17 +39,7 @@ public sealed class NetworkController(
         {
             ScanId = scanId,
 
-            Observations = observations.Select(request =>
-                new NetworkRequestObservationDto
-                {
-                    Id = request.Id,
-                    RequestUrl = request.RequestUrl,
-                    Domain = request.Domain,
-                    ResourceType = request.ResourceType,
-                    ConsentState = request.ConsentState.ToString(),
-                    PartyType = request.PartyType.ToString(),
-                    OccurrenceCount = request.OccurrenceCount
-                }).ToArray()
+            Observations = observations.Select(TrackingObservationMapper.MapRequest).ToArray()
         });
     }
 }

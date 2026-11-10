@@ -93,13 +93,14 @@ export default function ScanPage() {
             <ScanStatus key={scanId} scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
               <CookieInformationOverview scanId={scanId} />
-              {/* Consent evidence follows the scan order: detection, BeforeConsent, then Reject. */}
+              {/* Group the consent measurements, findings and external services together. */}
               <section
                 className="result-group"
-                aria-label="Cookie consent results"
+                aria-label="Tracking overview"
               >
                 <header className="result-group-heading">
-                  <h2>Cookie consent results</h2>
+                  <h2>Tracking overview</h2>
+                  <p>See which cookies, requests and external services were observed in each consent scenario.</p>
                 </header>
                 <ConsentResultLoader scanId={scanId} />
                 <div className="result-phase">
@@ -110,8 +111,8 @@ export default function ScanPage() {
                 <RejectResultLoader scanId={scanId} />
                 <AcceptResultLoader scanId={scanId} />
                 <ConsentFindings scanId={scanId} />
+                <ThirdPartyOverviewLoader scanId={scanId} />
               </section>
-              <ThirdPartyOverviewLoader scanId={scanId} />
             </ScanStatus>
           )}
 

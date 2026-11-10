@@ -4,11 +4,12 @@ const labels = {
   BeforeConsent: "Before consent",
   Rejected: "Rejected",
   Accepted: "Accepted",
-  Unknown: "Unknown",
+  NotAttempted: "Consent not attempted",
+  Unknown: "Consent state unknown",
 };
 
 export default function ConsentStateBadge({ consentState }) {
-  const state = labels[consentState] ? consentState : "Unknown";
+  const state = Object.hasOwn(labels, consentState) ? consentState : "Unknown";
 
   return (
     <span

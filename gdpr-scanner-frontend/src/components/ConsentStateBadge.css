@@ -22,6 +22,7 @@
   background: #dcfce7;
 }
 
+.consent-state--NotAttempted,
 .consent-state--Unknown {
   color: #475569;
   background: #f1f5f9;

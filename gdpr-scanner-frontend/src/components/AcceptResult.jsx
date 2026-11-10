@@ -1,4 +1,6 @@
 import ConsentStateBadge from "./ConsentStateBadge";
+import ScenarioTrackingObservations from "./ScenarioTrackingObservations";
+import { countNetworkRequests } from "./countNetworkRequests";
 import "./AcceptResult.css";
 
 const statusLabels = {
@@ -72,10 +74,15 @@ export default function AcceptResult({ accept }) {
             </div>
             <div>
               <dt>Requests during Accept</dt>
-              <dd>{accept.networkRequests?.length ?? 0}</dd>
+              <dd>{countNetworkRequests(accept.networkRequests ?? [])}</dd>
             </div>
           </dl>
 
+          <ScenarioTrackingObservations
+            cookies={accept.cookies}
+            requests={accept.networkRequests}
+            scenario="Accept"
+          />
           {accept.comparison ? (
             <AcceptDifferences comparison={accept.comparison} />
           ) : (
@@ -170,12 +177,7 @@ function AcceptDifferences({ comparison }) {
                       </>
                     )}
 
-                    {item.consentState && (
-                      <>
-                        {" "}
-                        <ConsentStateBadge consentState={item.consentState} />
-                      </>
-                    )}
+                    {" "}<ConsentStateBadge consentState={item.consentState} />
                   </li>
                 ))}
               </ul>

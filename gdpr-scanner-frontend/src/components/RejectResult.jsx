@@ -1,4 +1,6 @@
 import ConsentStateBadge from "./ConsentStateBadge";
+import ScenarioTrackingObservations from "./ScenarioTrackingObservations";
+import { countNetworkRequests } from "./countNetworkRequests";
 import "./RejectResult.css";
 
 /** Displays the Reject attempt separately from the overall scan status.
@@ -47,8 +49,13 @@ export default function RejectResult({ reject }) {
             : "Reject was clicked and the observation window completed."}</p>
           <dl className="reject-totals">
             <div><dt>Cookies after Reject</dt><dd>{reject.cookies?.length ?? 0}</dd></div>
-            <div><dt>Requests during Reject</dt><dd>{reject.networkRequests?.length ?? 0}</dd></div>
+            <div><dt>Requests during Reject</dt><dd>{countNetworkRequests(reject.networkRequests ?? [])}</dd></div>
           </dl>
+          <ScenarioTrackingObservations
+            cookies={reject.cookies}
+            requests={reject.networkRequests}
+            scenario="Reject"
+          />
           {reject.comparison ? <RejectDifferences comparison={reject.comparison} /> : (
             <p>The comparison with Before consent is not available.</p>
           )}

@@ -98,3 +98,11 @@
 /* Keep elapsed time readable without announcing every second to screen readers. */
 .scan-status .scan-progress-time, .scan-status .scan-progress-detail { color: #d9def4; font-size: .875rem; margin: -4px 0 16px; }
 .scan-progress-time { font-variant-numeric: tabular-nums; }
+
+.network-request-details + section { margin-top: 16px; }
+.tracking-cookie summary { cursor: pointer; overflow-wrap: anywhere; }
+.tracking-cookie dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin: 12px 0; padding: 12px; background: #f4f6fc; border-radius: 8px; }
+.tracking-cookie dt { font-weight: 650; }
+.tracking-cookie dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.result-group > .third-party-overview { margin: 24px 0 0; background: white; }
+.result-group-heading > p { margin: 8px 0 0; }

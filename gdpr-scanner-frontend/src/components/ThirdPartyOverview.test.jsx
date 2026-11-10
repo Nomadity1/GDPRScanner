@@ -70,7 +70,7 @@ test("an unknown-only result still displays the domain", () => {
   expect(screen.getByText("No services were identified.")).toBeInTheDocument();
   fireEvent.click(screen.getByText(/View domains and measurements/));
   expect(screen.getByText("vendor.example")).toBeVisible();
-  expect(screen.getByText("Unknown")).toBeVisible();
+  expect(screen.getByText("Consent state unknown")).toBeVisible();
 });
 
 test("known-only results do not invent unknown domains", () => {

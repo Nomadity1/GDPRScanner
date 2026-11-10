@@ -1,4 +1,4 @@
-import ConsentStateBadge from "./ConsentStateBadge";
+import CookieDetails from "./CookieDetails";
 
 export default function CookieObservations({ observations = [] }) {
   return (
@@ -11,10 +11,7 @@ export default function CookieObservations({ observations = [] }) {
         <ul>
           {observations.map((cookie) => (
             <li key={cookie.id}>
-              <strong>{cookie.name}</strong>
-              {" — "}
-              {cookie.domain}{" "}
-              <ConsentStateBadge consentState={cookie.consentState} />
+              <CookieDetails cookie={cookie} />
             </li>
           ))}
         </ul>

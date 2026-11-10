@@ -29,6 +29,9 @@ public sealed class WebsiteScanResult
     // Observations about the privacy policy found on the scanned page.
     public PrivacyPolicyObservation? PrivacyPolicyObservation { get; init; }
 
+    // Cookie information is a separate result from the privacy policy and the consent banner.
+    public CookieInformationObservation? CookieInformationObservation { get; init; }
+
     // Collections for cookie & network request observations
     public IReadOnlyCollection<CookieObservation> CookieObservations
     { get; init; } = Array.Empty<CookieObservation>();

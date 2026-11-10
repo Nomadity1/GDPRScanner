@@ -23,6 +23,8 @@ public class ScanAnalysisContext
     //      May be further developed as list and collection
     public PrivacyPolicyObservation? PolicyObservation { get; set; }
 
+    public CookieInformationObservation? CookieInformationObservation { get; init; }
+
     // Stores retrieved policy content when retrieval succeeds.
     public PrivacyPolicy? PolicyContent { get; set; }
 

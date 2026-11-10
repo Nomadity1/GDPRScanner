@@ -11,7 +11,9 @@ using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Services.ThirdParties;
 
+using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Enums.Cookies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 
@@ -55,6 +57,12 @@ public class PolicyBrowserIntegrationTests
         Assert.Equal(PolicyDetectionStatus.Found, observation.DetectionStatus);
         Assert.Equal(server.Origin + "/redirect-policy", observation.PolicyUrl);
         Assert.Equal("Personuppgiftspolicy - Privacy Policy", observation.MatchedLinkText);
+
+        var cookieInformation = Assert.IsType<CookieInformationObservation>(
+            result.CookieInformationObservation);
+        Assert.Equal(CookieInformationDetectionStatus.Found, cookieInformation.DetectionStatus);
+        Assert.Equal(server.Origin + "/cookie-policy", cookieInformation.InformationUrl);
+        Assert.Equal("Cookie Policy", cookieInformation.MatchedLinkText);
     }
 
     [Fact]

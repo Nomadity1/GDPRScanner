@@ -22,6 +22,7 @@ using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Infrastructure.Scanning.Consent;
+using GDPRScanner.Infrastructure.Scanning.Cookies;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Security;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -252,6 +253,8 @@ public class WebsiteScanner : IWebsiteScanner
             SourcePageUrl = finalUrl,
             PolicyLinkCandidates = candidates,
             PrivacyPolicyObservation = policyObservation,
+            // Reuse the baseline links without navigating away from the scanned page.
+            CookieInformationObservation = new CookieInformationLocator().Locate(finalUrl, candidates),
             CookieObservations = cookieObservations,
             NetworkRequestObservations = networkObservations,
             ConsentObservation = consentObservation,

@@ -234,6 +234,7 @@ public class ScanWorker : BackgroundService
                             AllowedHost = targetUri.Host
                         },
                         Status = ScanStatus.Running,
+                        CookieInformationObservation = scanResult.CookieInformationObservation,
                         // Carry the scanner's consent result into analysis unchanged.
                         // Failed means detection failed; null means no result was supplied.
                         ConsentObservation = scanResult.ConsentObservation

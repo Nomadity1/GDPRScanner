@@ -1,4 +1,4 @@
-﻿using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Domain.Entities.Scanning;
 
@@ -9,6 +9,7 @@ public sealed class ConsentAnalysisInput
 {
     public required ScanAnalysisContext Context { get; init; }
 
+    public string? BeforePageUrl { get; init; }
     public required IReadOnlyCollection<CookieObservation>BeforeCookies { get; init; }
 
     public required IReadOnlyCollection<NetworkRequestObservation>BeforeRequests { get; init; }

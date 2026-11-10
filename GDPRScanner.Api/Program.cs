@@ -97,6 +97,7 @@ builder.Services.AddScoped<IAcceptPageScanner, AcceptPageScanner>();
 // Analyser service to compare the results of the Accept and Reject scenarios
 builder.Services.AddScoped<ConsentAnalyzer>();
 // Rules for the consent analysis engine are registered in the worker's per-scan scope
+builder.Services.AddScoped<IConsentAnalysisRule, CookiesWithoutSecureRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, CookiesRemainingAfterRejectRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, RequestsRemainingAfterRejectRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, CookiesObservedOnlyAfterAcceptRule>();

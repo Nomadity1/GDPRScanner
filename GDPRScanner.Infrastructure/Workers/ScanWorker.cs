@@ -300,6 +300,7 @@ public class ScanWorker : BackgroundService
                     {
                         Context = context,
 
+                        BeforePageUrl = scanResult.SourcePageUrl,
                         BeforeCookies = scanResult.CookieObservations,
                         BeforeRequests = scanResult.NetworkRequestObservations,
 

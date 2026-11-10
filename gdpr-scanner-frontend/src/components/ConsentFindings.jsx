@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "../api/scanApi";
 
+import ConsentStateBadge from "./ConsentStateBadge";
+
 export default function ConsentFindings({ scanId }) {
   const [snapshot, setSnapshot] = useState(null);
 
@@ -113,26 +115,78 @@ export default function ConsentFindings({ scanId }) {
           : "No consent-related findings were returned for the completed comparisons. This does not confirm that the website meets consent requirements."}</p>
       )}
 
-      {consentFindings.map((finding) => (
-        <article
-          key={finding.ruleId + finding.supportingObservationIds.join("-")}
-        >
-          <h3>{finding.title}</h3>
-          <p>{finding.description}</p>
-          <p>Type: {finding.type}</p>
+      {consentFindings.length > 0 && (
+        <p>Use these findings to decide what to review. GDPR compliance requires a separate assessment.</p>
+      )}
 
-          {finding.supportingObservationIds.length > 0 && (
-            <details>
-              <summary>Supporting observations</summary>
-              <ul>
-                {finding.supportingObservationIds.map((id) => (
-                  <li key={id}>{id}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </article>
+      {consentFindings.map((finding) => (
+        <ConsentFinding
+          key={finding.ruleId + finding.supportingObservationIds.join("-")}
+          finding={finding}
+        />
       ))}
     </section>
+  );
+}
+
+const findingLabels = {
+  Observed: "Observed",
+  PotentialIssue: "Potential issue",
+  ManualReviewRequired: "Manual review required",
+};
+
+function ConsentFinding({ finding }) {
+  // Older responses may contain only observation IDs. Keep those references available.
+  const evidenceById = new Map(
+    (finding.evidence ?? []).map((evidence) => [evidence.observationId, evidence]),
+  );
+
+  return (
+    <article className="finding-card consent-finding" data-type={finding.type}>
+      <h3>{finding.title}</h3>
+      <p><strong>{findingLabels[finding.type] ?? "Finding"}</strong></p>
+      <p>{finding.description}</p>
+
+      {finding.supportingObservationIds.length > 0 && (
+        <details className="finding-evidence">
+          <summary>Supporting observations ({finding.supportingObservationIds.length})</summary>
+          <ul>
+            {finding.supportingObservationIds.map((id) => (
+              <li key={id}>
+                <ObservationEvidence evidence={evidenceById.get(id)} id={id} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </article>
+  );
+}
+
+function ObservationEvidence({ evidence, id }) {
+  if (!evidence) {
+    return <>Observation details unavailable (reference <code>{id}</code>)</>;
+  }
+
+  return (
+    <>
+      {evidence.kind === "Cookie" && (
+        <>
+          <strong>Cookie {evidence.cookieName}</strong> ({evidence.domain})
+          {evidence.cookiePath && <> · Path {evidence.cookiePath}</>}
+          {typeof evidence.secure === "boolean" && (
+            <> · {evidence.secure ? "Secure attribute present" : "Secure attribute missing"}</>
+          )}
+        </>
+      )}
+      {evidence.kind === "NetworkRequest" && (
+        <>
+          <strong>Request to {evidence.domain}</strong>
+          {evidence.resourceType && <> ({evidence.resourceType})</>}
+          <div>{evidence.requestUrl}</div>
+        </>
+      )}
+      {" "}<ConsentStateBadge consentState={evidence.consentState} />
+    </>
   );
 }

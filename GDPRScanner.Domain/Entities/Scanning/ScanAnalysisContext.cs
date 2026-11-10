@@ -5,6 +5,7 @@ using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Shared.Enums;
 using GDPRScanner.Domain.Entities.Findings;
+using GDPRScanner.Domain.Entities.Forms;
 
 namespace GDPRScanner.Domain.Entities.Scanning;
 
@@ -17,6 +18,9 @@ public class ScanAnalysisContext
 
     public ScanStatus Status { get; set; }
 
+
+    ///========================= POLICY OBSERVATION =========================
+
     // Stores the outcome of searching for a privacy-policy link.
     //      May be further developed as list and collection
     public PrivacyPolicyObservation? PolicyObservation { get; set; }
@@ -24,10 +28,13 @@ public class ScanAnalysisContext
     // Stores retrieved policy content when retrieval succeeds.
     public PrivacyPolicy? PolicyContent { get; set; }
 
+
+    ///========================= COOKIE AND NETWORK REQUEST OBSERVATION =========================
+
     // Properties to hold observations of cookies and network requests
     private readonly List<CookieObservation> _cookieObservations = [];
     private readonly List<NetworkRequestObservation>
-        _networkRequestObservations = [];
+        _networkRequestObservations = []; 
     public IReadOnlyCollection<CookieObservation> CookieObservations =>
         _cookieObservations.AsReadOnly();
     public IReadOnlyCollection<NetworkRequestObservation>
@@ -48,22 +55,6 @@ public class ScanAnalysisContext
         _networkRequestObservations.AddRange(observations);
     }
 
-    // Make several findings possible by list 
-    private readonly List<Finding> _findings = [];
-
-    // Read-only collections to expose findings
-    public IReadOnlyCollection<Finding> Findings =>
-        _findings.AsReadOnly();
-
-    // Method to add multiple findings to the context
-    public void AddFindings(IEnumerable<Finding> findings)
-    {
-        ArgumentNullException.ThrowIfNull(findings);
-
-        _findings.AddRange(findings);
-    }
-
-
     ///========================= CONSENT OBSERVATION =========================
 
     // Stores the outcome of searching for a consent banner.
@@ -82,7 +73,34 @@ public class ScanAnalysisContext
     // Explains a missing control, failed interaction or failed observation.
     public string? RejectErrorMessage { get; set; }
 
-    // To be further developed 
-    // What is the scan working with? What did it find?
-    // Observations, Classifications, Evidence, Findings 
+
+    ///========================= FORM and FORM FIELD OBSERVATION =========================
+    
+    // Collects form and form field observations in the scanning context
+    private readonly List<FormObservation> _formObservations = new();
+    public IReadOnlyCollection<FormObservation> FormObservations => _formObservations.AsReadOnly();
+
+    // Method to add multiple form observations to the context
+    public void AddFormObservations(IEnumerable<FormObservation> formObservations)
+    {
+        ArgumentNullException.ThrowIfNull(formObservations);
+        _formObservations.AddRange(formObservations);
+    }
+
+    ///========================= LIST FINDINGS =========================
+
+    // Make several findings possible by list 
+    private readonly List<Finding> _findings = [];
+
+    // Read-only collections to expose findings 
+    public IReadOnlyCollection<Finding> Findings =>
+        _findings.AsReadOnly();
+
+    // Method to add multiple findings to the context
+    public void AddFindings(IEnumerable<Finding> findings)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+
+        _findings.AddRange(findings);
+    }
 }

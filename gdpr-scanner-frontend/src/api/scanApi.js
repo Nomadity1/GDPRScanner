@@ -213,3 +213,14 @@ export async function getThirdPartyServices(scanId, signal) {
   }
   return await response.json();
 }
+
+// Read the saved cookie information independently of the privacy policy result.
+export async function getCookieInformation(scanId, signal) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/cookie-information`,
+    { signal },
+  );
+  if (!response.ok) throw new Error("Could not load the cookie information result.");
+  return await response.json();
+}

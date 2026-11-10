@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations, getConsentComparisonFindings, getThirdPartyServices, getAcceptResult } from "../api/scanApi";
+import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations, getConsentComparisonFindings, getThirdPartyServices, getAcceptResult, getCookieInformation } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
 import ScanPage from "./ScanPage";
 
@@ -22,6 +22,13 @@ test("loads consent evidence on the scan page only after completion", async () =
   getNetworkObservations.mockResolvedValue({ observations: [{ id: "request", domain: "cdn.example.com", resourceType: "script", consentState: "BeforeConsent" }] });
   getConsentResult.mockResolvedValue({ consent: { detectionStatus: "Detected", acceptControlDetected: true, rejectControlDetected: false } });
   getConsentComparisonFindings.mockResolvedValue([]);
+  getCookieInformation.mockResolvedValue({
+    cookieInformation: {
+      detectionStatus: "Found",
+      informationUrl: "https://example.com/cookies",
+      matchedLinkText: "Om kakor",
+    },
+  });
   getAcceptResult.mockResolvedValue({ accept: { status: "ControlMissing" } });
   getThirdPartyServices.mockResolvedValue({ thirdPartyDomainCount: 1, knownServiceCount: 1, observations: [{
     id: "third-party", domain: "player.vimeo.com", consentState: "BeforeConsent", observationCount: 1,
@@ -37,10 +44,17 @@ test("loads consent evidence on the scan page only after completion", async () =
   expect(getCookieObservations).not.toHaveBeenCalled();
   expect(getNetworkObservations).not.toHaveBeenCalled();
   expect(getThirdPartyServices).not.toHaveBeenCalled();
+  expect(getCookieInformation).not.toHaveBeenCalled();
 
   const handler = connection.on.mock.calls.find(([event]) => event === "ScanStatusChanged")[1];
   await act(async () => handler({ scanId, status: "Completed", errorMessage: null }));
 
+  const cookieInformation = await screen.findByRole("region", { name: "Cookie information" });
+  const cookieLink = await within(cookieInformation).findByRole("link", { name: "Om kakor" });
+  expect(cookieLink).toHaveAttribute("href", "https://example.com/cookies");
+  expect(within(cookieInformation).getByText("https://example.com/cookies")).toBeInTheDocument();
+  expect(cookieInformation.closest('[aria-label="Privacy policy results"]')).toBeNull();
+  expect(getCookieInformation).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(await screen.findByRole("region", { name: "Cookie consent result" })).toBeInTheDocument();
   expect(screen.getByText("A cookie or consent banner was detected.")).toBeInTheDocument();
   expect(getConsentResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));

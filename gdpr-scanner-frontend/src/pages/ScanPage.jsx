@@ -9,6 +9,7 @@ import "./ScanPage.css";
 import "../components/ResultGroups.css";
 import ScanStatus from "../components/ScanStatus";
 import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
+import CookieInformationOverview from "../components/CookieInformationOverview";
 import RejectResultLoader from "../components/RejectResultLoader";
 import ConsentResultLoader from "../components/ConsentResultLoader";
 import ObservationResultsLoader from "../components/ObservationResultsLoader";
@@ -91,6 +92,7 @@ export default function ScanPage() {
           {scanId && (
             <ScanStatus key={scanId} scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
+              <CookieInformationOverview scanId={scanId} />
               {/* Consent evidence follows the scan order: detection, BeforeConsent, then Reject. */}
               <section
                 className="result-group"

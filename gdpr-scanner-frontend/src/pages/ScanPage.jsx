@@ -14,6 +14,7 @@ import ConsentResultLoader from "../components/ConsentResultLoader";
 import ObservationResultsLoader from "../components/ObservationResultsLoader";
 import AcceptResultLoader from "../components/AcceptResultLoader";
 import ConsentFindings from "../components/ConsentFindings";
+import ThirdPartyOverviewLoader from "../components/ThirdPartyOverviewLoader";
 
 export default function ScanPage() {
   const [url, setUrl] = useState("");
@@ -108,6 +109,7 @@ export default function ScanPage() {
                 <AcceptResultLoader scanId={scanId} />
                 <ConsentFindings scanId={scanId} />
               </section>
+              <ThirdPartyOverviewLoader scanId={scanId} />
             </ScanStatus>
           )}
 

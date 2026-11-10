@@ -6,11 +6,13 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.ThirdParties;
 
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Findings;
@@ -28,6 +30,7 @@ using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
 using GDPRScanner.Infrastructure.Workers;
 
@@ -103,6 +106,9 @@ public class NetworkObservationPreservationTests
         var states = new InMemoryScanStateStore();
         var notifier = new RecordingScanStatusNotifier();
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();

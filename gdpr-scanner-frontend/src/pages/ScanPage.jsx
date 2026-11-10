@@ -9,13 +9,7 @@ import "./ScanPage.css";
 import "../components/ResultGroups.css";
 import ScanStatus from "../components/ScanStatus";
 import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
-import CookieInformationOverview from "../components/CookieInformationOverview";
-import RejectResultLoader from "../components/RejectResultLoader";
-import ConsentResultLoader from "../components/ConsentResultLoader";
-import ObservationResultsLoader from "../components/ObservationResultsLoader";
-import AcceptResultLoader from "../components/AcceptResultLoader";
-import ConsentFindings from "../components/ConsentFindings";
-import ThirdPartyOverviewLoader from "../components/ThirdPartyOverviewLoader";
+import TrackingOverview from "../components/TrackingOverview";
 
 export default function ScanPage() {
   const [url, setUrl] = useState("");
@@ -92,27 +86,7 @@ export default function ScanPage() {
           {scanId && (
             <ScanStatus key={scanId} scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
-              <CookieInformationOverview scanId={scanId} />
-              {/* Group the consent measurements, findings and external services together. */}
-              <section
-                className="result-group"
-                aria-label="Tracking overview"
-              >
-                <header className="result-group-heading">
-                  <h2>Tracking overview</h2>
-                  <p>See which cookies, requests and external services were observed in each consent scenario.</p>
-                </header>
-                <ConsentResultLoader scanId={scanId} />
-                <div className="result-phase">
-                  <h3>Before consent</h3>
-                  <ObservationResultsLoader scanId={scanId} kind="cookies" />
-                  <ObservationResultsLoader scanId={scanId} kind="network" />
-                </div>
-                <RejectResultLoader scanId={scanId} />
-                <AcceptResultLoader scanId={scanId} />
-                <ConsentFindings scanId={scanId} />
-                <ThirdPartyOverviewLoader scanId={scanId} />
-              </section>
+              <TrackingOverview scanId={scanId} />
             </ScanStatus>
           )}
 

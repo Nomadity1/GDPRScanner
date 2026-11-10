@@ -1,0 +1,24 @@
+.tracking-summary {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: clamp(14px, 4vw, 24px);
+}
+.tracking-summary table { width: 100%; border-collapse: collapse; margin-bottom: 24px; text-align: left; }
+.tracking-summary th, .tracking-summary td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
+.tracking-summary tbody th { font-weight: 500; }
+.tracking-summary td { font-variant-numeric: tabular-nums; }
+.tracking-note { color: var(--muted); font-size: .9rem; margin-bottom: 0; }
+.tracking-policy { margin: 16px 0; overflow-wrap: anywhere; }
+.tracking-disclosures > details {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-top: 12px;
+  padding: 14px clamp(12px, 3vw, 20px);
+  overflow-wrap: anywhere;
+}
+.tracking-disclosures > details > summary { cursor: pointer; font-weight: 650; color: #171766; }
+.tracking-disclosures > details[open] > summary { margin-bottom: 16px; }
+.tracking-disclosures .third-party-overview { margin-bottom: 0; }
+.tracking-disclosures .tracking-cookie summary { margin: 8px 0; }

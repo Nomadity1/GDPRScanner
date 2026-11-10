@@ -3,7 +3,7 @@ import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "
 
 import ConsentStateBadge from "./ConsentStateBadge";
 
-export default function ConsentFindings({ scanId }) {
+export default function ConsentFindings({ scanId, scenarioResults }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -14,12 +14,11 @@ export default function ConsentFindings({ scanId }) {
 
     async function loadFindings() {
       try {
-        // Findings alone cannot tell us which comparisons were possible.
-        // Load the saved scenario outcomes too, without repeating any browser interaction.
+        // Reuse the overview's scenario results when the caller has already loaded them.
         const [findingsResponse, rejectResponse, acceptResponse] = await Promise.allSettled([
           getConsentComparisonFindings(scanId, controller.signal),
-          getRejectResult(scanId, controller.signal),
-          getAcceptResult(scanId, controller.signal),
+          scenarioResults ? undefined : getRejectResult(scanId, controller.signal),
+          scenarioResults ? undefined : getAcceptResult(scanId, controller.signal),
         ]);
         if (findingsResponse.status === "rejected") throw findingsResponse.reason;
         const findings = findingsResponse.value;
@@ -29,9 +28,11 @@ export default function ConsentFindings({ scanId }) {
         if (isActive) setSnapshot({
           scanId,
           findings,
-          reject: rejectResponse.value?.reject,
-          accept: acceptResponse.value?.accept,
-          scenarioLoadFailed: rejectResponse.status === "rejected" || acceptResponse.status === "rejected",
+          ...(scenarioResults ?? {
+            reject: rejectResponse.value?.reject,
+            accept: acceptResponse.value?.accept,
+            scenarioLoadFailed: rejectResponse.status === "rejected" || acceptResponse.status === "rejected",
+          }),
           error: null,
         });
       } catch (error) {
@@ -52,7 +53,7 @@ export default function ConsentFindings({ scanId }) {
       isActive = false;
       controller.abort();
     };
-  }, [scanId]);
+  }, [scanId, scenarioResults]);
 
   if (!scanId) return null;
 
@@ -104,7 +105,7 @@ export default function ConsentFindings({ scanId }) {
         </div>
       )}
 
-      {addedCookies !== null && addedCookies > 0 && (
+      {!scenarioResults && addedCookies !== null && addedCookies > 0 && (
         <p>{addedCookies} {addedCookies === 1 ? "cookie was" : "cookies were"} added after acceptance compared with Before consent.
           {" "}Their purposes and whether they require consent need manual review.</p>
       )}
@@ -146,6 +147,9 @@ function ConsentFinding({ finding }) {
       <h3>{finding.title}</h3>
       <p><strong>{findingLabels[finding.type] ?? "Finding"}</strong></p>
       <p>{finding.description}</p>
+      {finding.ruleId === "CONSENT-COOKIE-002" && (
+        <p>This count compares “Yes” with both “Before the choice” and “No”. The overview compares “Yes” only with “Before the choice”.</p>
+      )}
 
       {finding.supportingObservationIds.length > 0 && (
         <details className="finding-evidence">

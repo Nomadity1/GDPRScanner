@@ -16,7 +16,7 @@ function getWebUrl(value) {
   }
 }
 
-export default function CookieInformationOverview({ scanId }) {
+export default function CookieInformationOverview({ scanId, compact = false }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -43,6 +43,19 @@ export default function CookieInformationOverview({ scanId }) {
     ? statuses[status]
     : ["Unavailable", "No cookie information result is available for this scan."];
   const informationUrl = status === "Found" ? getWebUrl(observation.informationUrl) : null;
+
+  if (compact) {
+    if (!current) return <p role="status" className="tracking-policy">Loading cookie information…</p>;
+
+    return (
+      <p className="tracking-policy">
+        {current.error ? "Could not load the cookie information result." : description}
+        {informationUrl && (
+          <>{" "}<a href={informationUrl} target="_blank" rel="noopener noreferrer">Open cookie information</a></>
+        )}
+      </p>
+    );
+  }
 
   return (
     <section className="result-group" aria-label="Cookie information">

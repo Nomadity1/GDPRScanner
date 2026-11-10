@@ -16,12 +16,26 @@ test("groups cookies, network requests and third-party services after scan compl
   createScanHubConnection.mockReturnValue(connection);
   startScan.mockResolvedValue({ scanId });
   getScanStatus.mockResolvedValue({ scanId, status: "Running" });
-  getRejectResult.mockResolvedValue({ reject: { status: "Completed", cookies: [], networkRequests: [], comparison: { addedCookies: [], removedCookies: [], remainingCookies: [], addedRequests: [], removedRequests: [], remainingRequests: [] } } });
+  const baselineCookie = { id: "cookie", name: "session-cookie", domain: "example.com", consentState: "BeforeConsent", partyType: "FirstParty", path: "/account", expiresAtUtc: null, secure: false, httpOnly: true, sameSite: "Lax" };
+  const rejectedCookie = { ...baselineCookie, id: "rejected", consentState: "Rejected" };
+  const newRejectedCookie = { ...rejectedCookie, id: "new-rejected", name: "consent-choice" };
+  getRejectResult.mockResolvedValue({ reject: {
+    status: "Completed",
+    cookies: [rejectedCookie, newRejectedCookie],
+    networkRequests: [],
+    comparison: { addedCookies: [newRejectedCookie], remainingCookies: [rejectedCookie] },
+  } });
   getPrivacyPolicyResult.mockResolvedValue({ status: "Completed", policy: null, findings: [] });
-  getCookieObservations.mockResolvedValue({ observations: [{ id: "cookie", name: "session-cookie", domain: "example.com", consentState: "BeforeConsent", partyType: "FirstParty", path: "/account", expiresAtUtc: null, secure: false, httpOnly: true, sameSite: "Lax" }] });
+  getCookieObservations.mockResolvedValue({ observations: [baselineCookie] });
   getNetworkObservations.mockResolvedValue({ observations: [{ id: "request", domain: "cdn.example.com", resourceType: "script", requestUrl: "https://cdn.example.com/script.js", partyType: "ThirdParty", occurrenceCount: 3 }] });
   getConsentResult.mockResolvedValue({ consent: { detectionStatus: "Detected", acceptControlDetected: true, rejectControlDetected: false } });
-  getConsentComparisonFindings.mockResolvedValue([]);
+  getConsentComparisonFindings.mockResolvedValue([{
+    ruleId: "CONSENT-COOKIE-002",
+    title: "Cookies observed only after consent acceptance",
+    description: "One cookie was observed only after Accept.",
+    type: "Observed",
+    supportingObservationIds: [],
+  }]);
   getCookieInformation.mockResolvedValue({
     cookieInformation: {
       detectionStatus: "Found",
@@ -29,9 +43,13 @@ test("groups cookies, network requests and third-party services after scan compl
       matchedLinkText: "Om kakor",
     },
   });
+  const acceptedCookies = ["preferences", "consent-choice", "session-cookie"].map((name, index) => ({
+    id: "accepted-" + index, name, domain: "example.com", consentState: "Accepted",
+  }));
   getAcceptResult.mockResolvedValue({ accept: {
     status: "Completed",
-    cookies: [{ id: "accepted", name: "preferences", domain: "example.com", consentState: "Accepted" }],
+    cookies: acceptedCookies,
+    comparison: { addedCookies: acceptedCookies.slice(0, 2) },
   } });
   getThirdPartyServices.mockResolvedValue({ thirdPartyDomainCount: 1, knownServiceCount: 1, observations: [{
     id: "third-party", domain: "player.vimeo.com", consentState: "BeforeConsent", observationCount: 1,
@@ -52,19 +70,29 @@ test("groups cookies, network requests and third-party services after scan compl
   const handler = connection.on.mock.calls.find(([event]) => event === "ScanStatusChanged")[1];
   await act(async () => handler({ scanId, status: "Completed", errorMessage: null }));
 
-  const cookieInformation = await screen.findByRole("region", { name: "Cookie information" });
-  const cookieLink = await within(cookieInformation).findByRole("link", { name: "Om kakor" });
+  const region = await screen.findByRole("region", { name: "Cookies and external services" });
+  const tracking = within(region);
+  const cookieLink = await tracking.findByRole("link", { name: "Open cookie information" });
   expect(cookieLink).toHaveAttribute("href", "https://example.com/cookies");
-  expect(within(cookieInformation).getByText("https://example.com/cookies")).toBeInTheDocument();
-  expect(cookieInformation.closest('[aria-label="Privacy policy results"]')).toBeNull();
+  expect(region.closest('[aria-label="Privacy policy results"]')).toBeNull();
   expect(getCookieInformation).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
-  expect(await screen.findByRole("region", { name: "Cookie consent result" })).toBeInTheDocument();
-  expect(screen.getByText("A cookie or consent banner was detected.")).toBeInTheDocument();
-  expect(getConsentResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
-  expect(getRejectResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
-  expect(await screen.findByRole("region", { name: "Reject comparison" })).toBeInTheDocument();
-  const tracking = within(screen.getByRole("region", { name: "Tracking overview" }));
-  const cookieSummary = (await tracking.findByText("session-cookie")).closest("summary");
+
+  const table = within(await tracking.findByRole("table", { name: "Cookie counts by visitor choice" }));
+  expect(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling).toHaveTextContent(/^1$/);
+  expect(table.getByRole("rowheader", { name: "After the visitor said no" }).nextElementSibling).toHaveTextContent(/^2$/);
+  expect(table.getByRole("rowheader", { name: "After the visitor said yes" }).nextElementSibling).toHaveTextContent(/^3$/);
+  expect(tracking.getByText(/The scanner saw 1 cookie both before and after “No”, and 1 cookie only after “No”/)).toBeVisible();
+  expect(tracking.getByText(/observed requests to 1 external domain/)).toBeVisible();
+  expect(tracking.getByText(/The scanner saw 2 cookies after “Yes” that it did not see before the choice/)).toBeVisible();
+  expect(tracking.getByText("Cookies observed only after consent acceptance")).not.toBeVisible();
+
+  for (const label of ["View cookies", "View external services", "View network requests and comparisons"]) {
+    expect(tracking.getByText(label).closest("details")).not.toHaveAttribute("open");
+  }
+
+  fireEvent.click(tracking.getByText("View cookies"));
+  const before = within(tracking.getByRole("region", { name: "Before the visitor chose" }));
+  const cookieSummary = before.getByText("session-cookie").closest("summary");
   expect(cookieSummary).toHaveTextContent("Before consent");
   const cookieDetails = within(cookieSummary.parentElement);
   expect(cookieDetails.getByText("/account")).not.toBeVisible();
@@ -76,11 +104,18 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(cookieDetails.getByText("HttpOnly").nextElementSibling).toHaveTextContent("Yes");
   expect(cookieDetails.getByText("Lax")).toBeVisible();
 
-  fireEvent.click(await tracking.findByText("View cookies after Accept (1)"));
-  const acceptedCookie = tracking.getByText("preferences").closest("summary");
+  const accepted = within(tracking.getByRole("region", { name: "After the visitor said yes" }));
+  const acceptedCookie = accepted.getByText("preferences").closest("summary");
   expect(acceptedCookie).toBeVisible();
   expect(acceptedCookie).toHaveTextContent("Accepted");
 
+  fireEvent.click(tracking.getByText("View network requests and comparisons"));
+  expect(await tracking.findByRole("region", { name: "Cookie consent result" })).toBeVisible();
+  expect(await tracking.findByRole("region", { name: "Reject comparison" })).toBeVisible();
+  expect(tracking.getByText(/This count compares “Yes” with both/)).toBeVisible();
+  expect(getConsentResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+  expect(getRejectResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
+  expect(getAcceptResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
   fireEvent.click(await tracking.findByText("View all network requests (3)"));
   expect(tracking.getByText("cdn.example.com")).toBeVisible();
   expect(tracking.getByText("https://cdn.example.com/script.js")).toBeVisible();
@@ -88,6 +123,7 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(getCookieObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getNetworkObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getConsentComparisonFindings).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
+  fireEvent.click(tracking.getByText("View external services"));
   const externalServices = within(await tracking.findByRole("region", { name: "Third-party overview" }));
   expect(await externalServices.findByRole("heading", { name: "Vimeo" })).toBeInTheDocument();
   expect(externalServices.getByText("Third-party domains").nextElementSibling).toHaveTextContent("1");

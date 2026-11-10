@@ -26,7 +26,7 @@ const methodLabels = {
   SettingsFlow: "Cookie settings",
 };
 
-export default function AcceptResult({ accept }) {
+export default function AcceptResult({ accept, showCookies = true }) {
   const status = accept?.status;
   const completed = status === "Completed";
   const failed = ["InteractionFailed", "ObservationFailed"].includes(status);
@@ -79,7 +79,7 @@ export default function AcceptResult({ accept }) {
           </dl>
 
           <ScenarioTrackingObservations
-            cookies={accept.cookies}
+            cookies={showCookies ? accept.cookies : undefined}
             requests={accept.networkRequests}
             scenario="Accept"
           />

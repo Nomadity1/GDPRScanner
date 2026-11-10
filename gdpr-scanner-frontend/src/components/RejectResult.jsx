@@ -6,7 +6,7 @@ import "./RejectResult.css";
 /** Displays the Reject attempt separately from the overall scan status.
  * Only completed measurements show differences; request differences describe observation windows.
  */
-export default function RejectResult({ reject }) {
+export default function RejectResult({ reject, showCookies = true }) {
   const labels = {
     NotAttempted: "Not attempted",
     ControlMissing: "Direct Reject unavailable",
@@ -52,7 +52,7 @@ export default function RejectResult({ reject }) {
             <div><dt>Requests during Reject</dt><dd>{countNetworkRequests(reject.networkRequests ?? [])}</dd></div>
           </dl>
           <ScenarioTrackingObservations
-            cookies={reject.cookies}
+            cookies={showCookies ? reject.cookies : undefined}
             requests={reject.networkRequests}
             scenario="Reject"
           />

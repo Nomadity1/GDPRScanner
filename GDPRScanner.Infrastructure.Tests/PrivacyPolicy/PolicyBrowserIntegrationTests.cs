@@ -198,6 +198,11 @@ public class PolicyBrowserIntegrationTests
             var finalState = states.Get(id);
         Assert.Equal(ScanStatus.Completed, finalState!.Status);
             Assert.Equal(ScanStatus.Completed, states.Get(id)!.Status);
+            Assert.NotNull(finalState.CookieInformationObservation);
+            Assert.Equal(path == "/" ? CookieInformationDetectionStatus.Found : CookieInformationDetectionStatus.NotDetected,
+                finalState.CookieInformationObservation.DetectionStatus);
+            Assert.Equal(path == "/" ? server.Origin + "/kakor" : null,
+                finalState.CookieInformationObservation.InformationUrl);
             // This snapshot was taken inside the terminal status notification.
             Assert.NotNull(result);
             Assert.Equal(id, result.Observation.ScanId);

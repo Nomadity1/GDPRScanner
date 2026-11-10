@@ -1,3 +1,4 @@
+using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Shared.Enums;
 
 namespace GDPRScanner.Domain.Entities.Scanning
@@ -29,5 +30,7 @@ namespace GDPRScanner.Domain.Entities.Scanning
 
         // Property setting and carrying the error message if the scan failed, otherwise it can be null
         public string? ErrorMessage { get; set; }
+
+        public CookieInformationObservation? CookieInformationObservation { get; set; }
     }
 }

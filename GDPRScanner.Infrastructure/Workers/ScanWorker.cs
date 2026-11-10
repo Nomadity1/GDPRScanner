@@ -375,6 +375,8 @@ public class ScanWorker : BackgroundService
                     // Do not mark a cancelled scan as successful.
                     timeoutCts.Token.ThrowIfCancellationRequested();
 
+                    // Store the immutable observation in the same snapshot as scan completion.
+                    state.CookieInformationObservation = context.CookieInformationObservation;
                     state.Status = ScanStatus.Completed;
                 }
                 // Unfinished browser work is different from a normal scan failure: do not run another job.

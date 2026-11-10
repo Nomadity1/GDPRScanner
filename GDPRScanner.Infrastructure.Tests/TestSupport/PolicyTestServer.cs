@@ -105,7 +105,8 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                 else switch (path)
                 {
                     case "/":
-                        body = "<html><body><a href='/redirect-policy'>Integritetspolicy</a></body></html>";
+                        body = "<html><body><a href='/redirect-policy'>Integritetspolicy</a>" +
+                            "<a href='/kakor'>Om kakor</a></body></html>";
                         break;
                     case "/english":
                         body = "<html><body><a href='/redirect-policy'>Privacy Policy</a></body></html>";

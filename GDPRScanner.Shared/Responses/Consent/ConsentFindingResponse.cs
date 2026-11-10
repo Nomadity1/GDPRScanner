@@ -1,4 +1,6 @@
-﻿namespace GDPRScanner.Shared.Responses.Consent;
+using GDPRScanner.Shared.DTOs.Consent;
+
+namespace GDPRScanner.Shared.Responses.Consent;
 
 // Response DTO to return FINDINGS from consent analysis rules
 public sealed class ConsentFindingResponse
@@ -13,4 +15,6 @@ public sealed class ConsentFindingResponse
 
     public IReadOnlyCollection<Guid> SupportingObservationIds
     { get; init; } = Array.Empty<Guid>();
+
+    public IReadOnlyCollection<ConsentFindingEvidenceDto> Evidence { get; init; } = [];
 }

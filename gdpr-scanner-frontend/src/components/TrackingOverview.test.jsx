@@ -20,6 +20,8 @@ test("distinguishes a completed empty measurement from missing or failed measure
   const table = within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" }));
   expect(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling).toHaveTextContent(/^0$/);
   expect(table.getAllByText("No measurement available")).toHaveLength(2);
+  expect(table.getByText("0").closest("details")).toBeNull();
+  expect(table.getAllByText("No measurement available").every(cell => !cell.querySelector("details"))).toBe(true);
   expect(screen.getByText(/The scanner has no cookie measurement for “No”/)).toBeVisible();
   expect(screen.getByText("No link to cookie information was detected on the scanned page.")).toBeVisible();
   expect(screen.queryByText(/The scanner observed requests to/)).not.toBeInTheDocument();

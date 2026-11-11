@@ -1,6 +1,8 @@
 using GDPRScanner.Api.Mapping;
 using GDPRScanner.Shared.Responses.Cookies;
 using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Network;
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,6 +12,7 @@ namespace GDPRScanner.Api.Controllers.Cookies;
 [Route("api/scans/{scanId:guid}/cookies")]
 public sealed class CookieController(
     CookieResultService results,
+    NetworkResultService networkResults,
     IScanStateStore scanStateStore) : ControllerBase
 {
     [HttpGet]
@@ -35,11 +38,15 @@ public sealed class CookieController(
             scanId,
             cancellationToken);
 
+        var requests = observations.Count > 0
+            ? await networkResults.GetAsync(scanId, cancellationToken)
+            : [];
+
         return Ok(new CookieObservationsResponse
         {
             ScanId = scanId,
 
-            Observations = observations.Select(TrackingObservationMapper.MapCookie).ToArray()
+            Observations = TrackingObservationMapper.MapMeasuredCookies(observations, requests, ConsentState.BeforeConsent)
         });
     }
 }

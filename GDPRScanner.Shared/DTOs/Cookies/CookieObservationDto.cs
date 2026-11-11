@@ -13,4 +13,7 @@ public sealed class CookieObservationDto
     public string ConsentState { get; init; } = "Unknown";
     // Describe the domain relationship separately from consent state or tracking purpose.
     public string PartyType { get; init; } = "Unknown";
+
+    // A derived assessment is available on the measured scenario’s cookie list.
+    public CookiePurposeAssessmentDto? Assessment { get; init; }
 }

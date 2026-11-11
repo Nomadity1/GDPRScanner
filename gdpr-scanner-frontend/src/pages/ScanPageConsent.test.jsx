@@ -17,17 +17,38 @@ test("groups cookies, network requests and third-party services after scan compl
   startScan.mockResolvedValue({ scanId });
   getScanStatus.mockResolvedValue({ scanId, status: "Running" });
   const baselineCookie = { id: "cookie", name: "session-cookie", domain: "example.com", consentState: "BeforeConsent", partyType: "FirstParty", path: "/account", expiresAtUtc: null, secure: false, httpOnly: true, sameSite: "Lax" };
-  const rejectedCookie = { ...baselineCookie, id: "rejected", consentState: "Rejected" };
-  const newRejectedCookie = { ...rejectedCookie, id: "new-rejected", name: "consent-choice" };
+  const rejectedCookie = { ...baselineCookie, id: "rejected", consentState: "Rejected",
+    assessment: {
+      purpose: "unknown", kind: "manualReview", label: "Possible purpose · Manual review",
+      reason: "The registry suggests a purpose.",
+      catalogHint: { service: "Example provider", category: "Functional", domainMatched: false, sourceUrl: "https://github.com/jkwakman/Open-Cookie-Database" },
+    } };
+  const newRejectedCookie = { ...rejectedCookie, id: "new-rejected", name: "wp_consent_statistics",
+    assessment: {
+      purpose: "consentManagement", kind: "savesChoice", label: "Likely consent preference",
+      consentCategory: "statistics", sourceUrl: "https://wordpress.org/plugins/wp-consent-api/",
+      reason: "The name matches a WP Consent API cookie, and it belongs to this website’s domain. The scanner observed it after the visitor chose.",
+    } };
+  const analyticsCookie = { ...rejectedCookie, id: "analytics", name: "_ga",
+    assessment: { purpose: "analytics", kind: "possibleIssue", label: "Possible issue" } };
   getRejectResult.mockResolvedValue({ reject: {
     status: "Completed",
-    cookies: [rejectedCookie, newRejectedCookie],
-    networkRequests: [],
-    comparison: { addedCookies: [newRejectedCookie], remainingCookies: [rejectedCookie] },
+    cookies: [rejectedCookie, newRejectedCookie, analyticsCookie],
+    networkRequests: [{
+      id: "analytics-request", domain: "www.google-analytics.com", resourceType: "fetch",
+      requestUrl: "https://www.google-analytics.com/g/collect", consentState: "Rejected", occurrenceCount: 2,
+      assessment: { kind: "analytics" },
+    }],
+    comparison: { addedCookies: [newRejectedCookie, analyticsCookie], remainingCookies: [rejectedCookie] },
   } });
   getPrivacyPolicyResult.mockResolvedValue({ status: "Completed", policy: null, findings: [] });
   getCookieObservations.mockResolvedValue({ observations: [baselineCookie] });
-  getNetworkObservations.mockResolvedValue({ observations: [{ id: "request", domain: "cdn.example.com", resourceType: "script", requestUrl: "https://cdn.example.com/script.js", partyType: "ThirdParty", occurrenceCount: 3 }] });
+  getNetworkObservations.mockResolvedValue({ observations: [
+    { id: "request", domain: "cdn.example.com", resourceType: "script", requestUrl: "https://cdn.example.com/script.js", partyType: "ThirdParty", occurrenceCount: 3,
+      assessment: { kind: "unknown", label: "Purpose unknown · Manual review", path: "/script.js", reason: "Purpose could not be identified.", reviewFirst: false } },
+    { id: "analytics-before", domain: "www.google-analytics.com", resourceType: "fetch", requestUrl: "https://www.google-analytics.com/g/collect?private=example", partyType: "ThirdParty",
+      assessment: { kind: "analytics", label: "Likely analytics", path: "/g/collect", reason: "Matches an Analytics collection endpoint.", reviewFirst: true } },
+  ] });
   getConsentResult.mockResolvedValue({ consent: { detectionStatus: "Detected", acceptControlDetected: true, rejectControlDetected: false } });
   getConsentComparisonFindings.mockResolvedValue([{
     ruleId: "CONSENT-COOKIE-002",
@@ -45,6 +66,7 @@ test("groups cookies, network requests and third-party services after scan compl
   });
   const acceptedCookies = ["preferences", "consent-choice", "session-cookie"].map((name, index) => ({
     id: "accepted-" + index, name, domain: "example.com", consentState: "Accepted",
+    assessment: name === "preferences" ? { kind: "observed", label: "Likely used for analytics" } : null,
   }));
   getAcceptResult.mockResolvedValue({ accept: {
     status: "Completed",
@@ -78,21 +100,55 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(getCookieInformation).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
 
   const table = within(await tracking.findByRole("table", { name: "Cookie counts by visitor choice" }));
-  expect(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling).toHaveTextContent(/^1$/);
-  expect(table.getByRole("rowheader", { name: "After the visitor said no" }).nextElementSibling).toHaveTextContent(/^2$/);
-  expect(table.getByRole("rowheader", { name: "After the visitor said yes" }).nextElementSibling).toHaveTextContent(/^3$/);
-  expect(tracking.getByText(/The scanner saw 1 cookie both before and after “No”, and 1 cookie only after “No”/)).toBeVisible();
-  expect(tracking.getByText(/observed requests to 1 external domain/)).toBeVisible();
-  expect(tracking.getByText(/The scanner saw 2 cookies after “Yes” that it did not see before the choice/)).toBeVisible();
+  expect(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling.querySelector("summary")).toHaveTextContent(/^1$/);
+  expect(table.getByRole("rowheader", { name: "After the visitor said no" }).nextElementSibling.querySelector("summary")).toHaveTextContent(/^3$/);
+  expect(table.getByRole("rowheader", { name: "After the visitor said yes" }).nextElementSibling.querySelector("summary")).toHaveTextContent(/^3$/);
+  expect(tracking.getByText("After “No” · 3 cookies total.").parentElement).toHaveTextContent(
+    "Of those, the scanner saw 1 before the choice and 2 only after “No”.",
+  );
+  const review = within(tracking.getByRole("list", { name: "Cookie review after No" }));
+  expect(review.getByText("1 identified as analytics or marketing · Review these cookies")).toBeVisible();
+  expect(review.getByText("1 listed as Functional in the registry · Manual review")).toBeVisible();
+  expect(review.getByText("1 likely used to remember the visitor’s choices")).toBeVisible();
+  expect(tracking.getByText(/observed 2 likely analytics or advertising requests after “No”/)).toBeVisible();
+  expect(tracking.getByText(/observed requests to 2 external domains/)).toHaveTextContent(
+    "The table above counts cookies separately.",
+  );
+  const networkHeading = tracking.getByRole("heading", { name: "Network requests before the choice" });
+  const yesSummary = tracking.getByText("After “Yes” · 3 cookies total.");
+  expect(yesSummary.compareDocumentPosition(networkHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const externalDomainSummary = tracking.getByText("View 2 external domains");
+  const externalDomainDetails = within(externalDomainSummary.closest("details"));
+  expect(externalDomainDetails.getByText("cdn.example.com")).not.toBeVisible();
+  fireEvent.click(externalDomainSummary);
+  expect(externalDomainDetails.getByText("cdn.example.com")).toBeVisible();
+  expect(externalDomainDetails.getByText("Review first")).toBeVisible();
+  expect(externalDomainDetails.getByText("Likely analytics")).toBeVisible();
+  expect(externalDomainDetails.getByText("/g/collect")).toBeVisible();
+  expect(externalDomainDetails.getByText("Matches an Analytics collection endpoint.")).toBeVisible();
+  expect(externalDomainDetails.queryByText(/private=example/)).not.toBeInTheDocument();
+  const analyticsDomain = externalDomainDetails.getByText("www.google-analytics.com");
+  const cdnDomain = externalDomainDetails.getByText("cdn.example.com");
+  expect(analyticsDomain.compareDocumentPosition(cdnDomain) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(cdnDomain.closest("summary"));
+  expect(externalDomainDetails.getByText("Purpose unknown · Manual review")).toBeVisible();
+  fireEvent.click(externalDomainSummary);
+  expect(tracking.getByText("After “Yes” · 3 cookies total.").parentElement).toHaveTextContent(
+    "Of those, the scanner saw 2 only after “Yes” when compared with the measurement before the choice.",
+  );
   expect(tracking.getByText("Cookies observed only after consent acceptance")).not.toBeVisible();
 
-  for (const label of ["View cookies", "View external services", "View network requests and comparisons"]) {
+  expect(tracking.queryByText("View cookies")).not.toBeInTheDocument();
+  for (const label of ["View external services", "View network requests and comparisons"]) {
     expect(tracking.getByText(label).closest("details")).not.toHaveAttribute("open");
   }
 
-  fireEvent.click(tracking.getByText("View cookies"));
-  const before = within(tracking.getByRole("region", { name: "Before the visitor chose" }));
-  const cookieSummary = before.getByText("session-cookie").closest("summary");
+  const beforeCell = within(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling);
+  const beforeCount = beforeCell.getByText("1");
+  const cookieSummary = beforeCell.getByText("session-cookie").closest("summary");
+  expect(cookieSummary).not.toBeVisible();
+  fireEvent.click(beforeCount);
+  expect(cookieSummary).toBeVisible();
   expect(cookieSummary).toHaveTextContent("Before consent");
   const cookieDetails = within(cookieSummary.parentElement);
   expect(cookieDetails.getByText("/account")).not.toBeVisible();
@@ -104,10 +160,39 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(cookieDetails.getByText("HttpOnly").nextElementSibling).toHaveTextContent("Yes");
   expect(cookieDetails.getByText("Lax")).toBeVisible();
 
-  const accepted = within(tracking.getByRole("region", { name: "After the visitor said yes" }));
+  const rejected = within(table.getByRole("rowheader", { name: "After the visitor said no" }).nextElementSibling);
+  const consentCookie = rejected.getByText("wp_consent_statistics").closest("summary");
+  expect(consentCookie).not.toBeVisible();
+  fireEvent.click(rejected.getByText("3"));
+  expect(consentCookie).toHaveTextContent("Likely consent preference");
+  expect(rejected.getByText("_ga").closest("summary")).toHaveTextContent("Possible issue");
+  const manualReviewCookie = rejected.getByText("session-cookie").closest("summary");
+  expect(manualReviewCookie).toHaveTextContent("Possible purpose · Manual review");
+  fireEvent.click(manualReviewCookie);
+  expect(rejected.getByText(/registry lists Example provider under Functional/)).toBeVisible();
+  expect(rejected.getByRole("link", { name: "Open Cookie Database" })).toBeVisible();
+  const registryDetails = within(manualReviewCookie.parentElement);
+  expect(registryDetails.getByText("The registry suggests a purpose.")).toBeVisible();
+  expect(registryDetails.getByText("Registry category").nextElementSibling).toHaveTextContent("Functional");
+  expect(registryDetails.getByText("Observed").nextElementSibling).toHaveTextContent("After the visitor said no");
+  expect(rejected.queryByText("Rejected")).not.toBeInTheDocument();
+  fireEvent.click(consentCookie);
+  const preferenceDetails = within(consentCookie.parentElement);
+  expect(preferenceDetails.getByText(/name matches a WP Consent API cookie/)).toBeVisible();
+  expect(preferenceDetails.getByText("Likely purpose").nextElementSibling)
+    .toHaveTextContent("Remembers the visitor’s consent setting for the Statistics category");
+  expect(preferenceDetails.getByRole("link", { name: "Provider documentation" }))
+    .toHaveAttribute("href", "https://wordpress.org/plugins/wp-consent-api/");
+  expect(rejected.queryByText("preferences")).not.toBeInTheDocument();
+
+  const accepted = within(table.getByRole("rowheader", { name: "After the visitor said yes" }).nextElementSibling);
+  const acceptedCount = accepted.getByText("3");
+  fireEvent.click(acceptedCount);
   const acceptedCookie = accepted.getByText("preferences").closest("summary");
   expect(acceptedCookie).toBeVisible();
-  expect(acceptedCookie).toHaveTextContent("Accepted");
+  expect(acceptedCookie).toHaveTextContent("Likely used for analytics");
+  fireEvent.click(acceptedCount);
+  expect(acceptedCookie).not.toBeVisible();
 
   fireEvent.click(tracking.getByText("View network requests and comparisons"));
   expect(await tracking.findByRole("region", { name: "Cookie consent result" })).toBeVisible();
@@ -116,10 +201,11 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(getConsentResult).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getRejectResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
   expect(getAcceptResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
-  fireEvent.click(await tracking.findByText("View all network requests (3)"));
-  expect(tracking.getByText("cdn.example.com")).toBeVisible();
+  fireEvent.click(await tracking.findByText("View all network requests (4)"));
+  const requestDetails = within(tracking.getByText("View all network requests (4)").closest("details"));
+  expect(requestDetails.getByText("cdn.example.com")).toBeVisible();
   expect(tracking.getByText("https://cdn.example.com/script.js")).toBeVisible();
-  expect(tracking.getByText("Consent state unknown")).toBeVisible();
+  expect(requestDetails.getAllByText("Consent state unknown")[0]).toBeVisible();
   expect(getCookieObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getNetworkObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getConsentComparisonFindings).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));

@@ -25,7 +25,7 @@ public sealed class Sprint4TrackingResultsTests
         const string url = "https://example.com/";
         var expiry = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         CookieObservation Cookie(ConsentState state) =>
-            new("session", "example.com", "/", false, true, "Lax", expiry, state, CookiePartyType.FirstParty);
+            new("wp_consent_statistics", "example.com", "/", false, true, "Lax", expiry, state, CookiePartyType.FirstParty);
         NetworkRequestObservation Request(ConsentState state) =>
             new("https://player.vimeo.com/video", "player.vimeo.com", "iframe", state, NetworkPartyType.ThirdParty, 2);
 
@@ -135,7 +135,7 @@ public sealed class Sprint4TrackingResultsTests
 
     private static void AssertTrackingPair(JsonElement cookie, JsonElement request, string state, DateTime expiry)
     {
-        Assert.Equal("session", cookie.GetProperty("name").GetString());
+        Assert.Equal("wp_consent_statistics", cookie.GetProperty("name").GetString());
         Assert.Equal("example.com", cookie.GetProperty("domain").GetString());
         Assert.Equal("/", cookie.GetProperty("path").GetString());
         Assert.False(cookie.GetProperty("secure").GetBoolean());
@@ -144,6 +144,10 @@ public sealed class Sprint4TrackingResultsTests
         Assert.Equal(expiry, cookie.GetProperty("expiresAtUtc").GetDateTime());
         Assert.Equal("FirstParty", cookie.GetProperty("partyType").GetString());
         Assert.Equal(state, cookie.GetProperty("consentState").GetString());
+        var expectedAssessment = state == "BeforeConsent" ? "manualReview" : "savesChoice";
+        var assessment = cookie.GetProperty("assessment");
+        Assert.Equal(expectedAssessment, assessment.GetProperty("kind").GetString());
+        Assert.Equal("statistics", assessment.GetProperty("consentCategory").GetString());
 
         Assert.Equal("https://player.vimeo.com/video", request.GetProperty("requestUrl").GetString());
         Assert.Equal("player.vimeo.com", request.GetProperty("domain").GetString());

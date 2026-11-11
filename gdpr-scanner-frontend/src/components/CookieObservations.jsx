@@ -1,15 +1,13 @@
 import { useId } from "react";
 import CookieDetails from "./CookieDetails";
 
-export default function CookieObservations({ observations = [], title }) {
+export default function CookieObservations({ observations = [] }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}>
-      {title ? <h3 id={headingId}>{title}</h3> : <h2 id={headingId}>Cookies</h2>}
+      <h2 id={headingId}>Cookies</h2>
 
-      {observations === null ? (
-        <p>No cookie measurement is available for this scenario.</p>
-      ) : observations.length === 0 ? (
+      {observations.length === 0 ? (
         <p>No cookies were observed.</p>
       ) : (
         <ul>

@@ -47,6 +47,7 @@ public class ScanWorker : BackgroundService
     // Extra time allowed for scan work and cleanup to finish after cancellation.
     // The worker must wait for this before deciding whether another job can start.
     private readonly TimeSpan _cleanupGrace;
+    private readonly TimeProvider _timeProvider;
 
     // Production uses a 60-second processing budget and allows 15 more seconds for cleanup.
     public ScanWorker(
@@ -66,7 +67,7 @@ public class ScanWorker : BackgroundService
     internal ScanWorker(IScanQueue scanQueue, IScanStateStore scanStateStore,
         IServiceScopeFactory scopeFactory, ILogger<ScanWorker> logger, IScanStatusNotifier statusNotifier,
         TimeSpan scanBudget, TimeSpan cleanupGrace, IHostApplicationLifetime? applicationLifetime = null,
-        ScanCancellationService? cancellation = null)
+        ScanCancellationService? cancellation = null, TimeProvider? timeProvider = null)
     {
         _scanQueue = scanQueue;
         _scopeFactory = scopeFactory;
@@ -76,6 +77,7 @@ public class ScanWorker : BackgroundService
         _applicationLifetime = applicationLifetime;
         _scanBudget = scanBudget;
         _cleanupGrace = cleanupGrace;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     protected override async Task ExecuteAsync(
@@ -119,12 +121,10 @@ public class ScanWorker : BackgroundService
 
                 // Request cancellation when the application stops
                 // or the scan exceeds its time limit.
-                using var timeoutCts =
-                    CancellationTokenSource.CreateLinkedTokenSource(
-                        stoppingToken, userCancellation);
-
-                // This is one shared processing limit, not a fresh limit for each scan stage.
-                timeoutCts.CancelAfter(_scanBudget);
+                // Use one processing deadline across all stages of this job.
+                using var scanDeadline = new CancellationTokenSource(_scanBudget, _timeProvider);
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(
+                    stoppingToken, userCancellation, scanDeadline.Token);
 
                 try
                 {
@@ -485,7 +485,7 @@ public class ScanWorker : BackgroundService
         {
             // Cancellation requests closure inside the scanner; do not start another job
             // until its task has actually finished, including browser/driver cleanup.
-            try { await operation.WaitAsync(_cleanupGrace); }
+            try { await operation.WaitAsync(_cleanupGrace, _timeProvider); }
             catch (TimeoutException) when (!operation.IsCompleted)
             {
                 // Read any later exception so a task that outlives this wait cannot leave an unobserved fault.

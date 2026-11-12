@@ -3,6 +3,8 @@
 // - keeps track of the UI scan state: frontend scanId and error
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { changeReportLanguage } from "../i18n";
 import ScanForm from "../components/ScanForm";
 import { startScan } from "../api/scanApi";
 import "./ScanPage.css";
@@ -12,6 +14,7 @@ import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
 import TrackingOverview from "../components/TrackingOverview";
 
 export default function ScanPage() {
+  const { t, i18n } = useTranslation();
   const [url, setUrl] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const [scanId, setScanId] = useState(null);
@@ -35,7 +38,7 @@ export default function ScanPage() {
 
     // Validate the URL before starting the scan
     if (!isValidUrl(url)) {
-      setError("Please enter a valid HTTP or HTTPS URL.");
+      setError({ key: "scan.invalidUrl" });
       return;
     }
 
@@ -48,7 +51,7 @@ export default function ScanPage() {
 
       setScanId(result.scanId);
     } catch (error) {
-      setError(error.message);
+      setError({ message: error.message });
     } finally {
       setIsStarting(false);
     }
@@ -59,25 +62,31 @@ export default function ScanPage() {
     <>
       <section className="scan-page-main">
         <div className="scan-page-content">
-          <h1>GDPR Scanner</h1>
-          <p className="scan-page-intro">
-            Find privacy information on your website and see what needs a closer
-            look.
-          </p>
+          <header className="scan-page-title">
+            <h1>GDPR Scanner</h1>
+            <label className="report-language">
+              <span>{t("language.label")}</span>
+              <select value={i18n.resolvedLanguage ?? "en"} onChange={event => changeReportLanguage(event.target.value)}>
+                <option value="en" lang="en">English</option>
+                <option value="sv" lang="sv">Svenska</option>
+              </select>
+            </label>
+          </header>
+          <p className="scan-page-intro">{t("scan.intro")}</p>
           <div className="scan-page-main__scan-pageform">
-            <label htmlFor="website-url">Website address</label>
+            <label htmlFor="website-url">{t("scan.address")}</label>
             <ScanForm
               url={url}
               setUrl={setUrl}
               onStartScan={handleStartScan}
               isStarting={isStarting}
             />
-            {error && <p>{error}</p>}
+            {error && <p>{error.key ? t(error.key) : error.message}</p>}
 
             {scanId && (
               <div className="scan-reference">
-                <p>Scan started.</p>
-                <p>Scan ID: {scanId}</p>
+                <p>{t("scan.started")}</p>
+                <p>{t("scan.id", { id: scanId })}</p>
               </div>
             )}
           </div>
@@ -90,17 +99,9 @@ export default function ScanPage() {
             </ScanStatus>
           )}
 
-          <p className="scan-page-assist">
-            Ensure your website is publicly accessible for the scan to work
-            correctly.
-          </p>
-          <p className="scan-page-assist">
-            This tool provides a preliminary assessment and may not cover all
-            aspects of GDPR compliance.
-          </p>
-          <p className="scan-page-assist">
-            Results are stored temporarily while the server is running.
-          </p>
+          <p className="scan-page-assist">{t("scan.access")}</p>
+          <p className="scan-page-assist">{t("scan.preliminary")}</p>
+          <p className="scan-page-assist">{t("scan.retention")}</p>
         </div>
       </section>
     </>

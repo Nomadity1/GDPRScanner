@@ -4,9 +4,11 @@
 // - shows a loading state while the scan is starting
 // - Takes parameters from parent component (StartPage)
 
+import { useTranslation } from "react-i18next";
 import "./ScanForm.css";
 
 export default function ScanForm({ url, setUrl, onStartScan, isStarting }) {
+  const { t } = useTranslation();
   return (
     <>
       <div className="scan-form">
@@ -27,7 +29,7 @@ export default function ScanForm({ url, setUrl, onStartScan, isStarting }) {
           onClick={onStartScan}
           disabled={isStarting}
         >
-          {isStarting ? "Starting..." : "Start scan"}
+          {t(isStarting ? "scan.starting" : "scan.start")}
         </button>
       </div>
     </>

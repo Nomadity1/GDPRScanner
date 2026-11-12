@@ -1,5 +1,8 @@
 /* One readable column, with distinct surfaces for input and results. */
 .scan-page-content { max-width: 1000px; margin: 0 auto; }
+.scan-page-title { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; }
+.report-language { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.report-language select { font: inherit; color: var(--brand); background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-height: 40px; }
 .scan-page-content h1 { font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.045em; margin: 0 0 16px; color: var(--brand); }
 .scan-page-intro { color: var(--muted); max-width: 640px; margin-bottom: 28px; font-size: 1.1rem; }
 .scan-page-main__scan-pageform { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin: 0 0 28px; box-shadow: 0 6px 24px #17244406; }

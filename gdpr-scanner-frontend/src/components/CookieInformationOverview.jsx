@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { getCookieInformation } from "../api/scanApi";
 
-const statuses = {
-  Found: ["Found", "A link to cookie information or settings was found on the scanned page."],
-  NotDetected: ["Not detected", "No link to cookie information was detected on the scanned page."],
-  CouldNotCheck: ["Could not check", "The scanner could not check this page for cookie information."],
-};
+const statuses = new Set(["Found", "NotDetected", "CouldNotCheck"]);
 
 function getWebUrl(value) {
   try {
@@ -17,6 +14,7 @@ function getWebUrl(value) {
 }
 
 export default function CookieInformationOverview({ scanId, compact = false }) {
+  const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -39,31 +37,30 @@ export default function CookieInformationOverview({ scanId, compact = false }) {
   const current = snapshot?.scanId === scanId ? snapshot : null;
   const observation = current?.observation;
   const status = observation?.detectionStatus;
-  const [label, description] = Object.hasOwn(statuses, status)
-    ? statuses[status]
-    : ["Unavailable", "No cookie information result is available for this scan."];
+  const statusKey = statuses.has(status) ? status : "unavailable";
+  const label = t(`cookieInfo.${statusKey}.label`);
+  const description = t(`cookieInfo.${statusKey}.description`);
   const informationUrl = status === "Found" ? getWebUrl(observation.informationUrl) : null;
 
   if (compact) {
-    if (!current) return <p role="status" className="tracking-policy">Loading cookie information…</p>;
+    if (!current) return <p role="status" className="tracking-policy">{t("cookieInfo.loading")}</p>;
 
     return (
       <p className="tracking-policy">
-        {current.error ? "Could not load the cookie information result." : description}
-        {informationUrl && (
-          <>{" "}<a href={informationUrl} target="_blank" rel="noopener noreferrer">Open cookie information</a></>
-        )}
+        {informationUrl
+          ? <a href={informationUrl} target="_blank" rel="noopener noreferrer">{t("cookieInfo.open")}</a>
+          : current.error ? t("cookieInfo.error") : description}
       </p>
     );
   }
 
   return (
-    <section className="result-group" aria-label="Cookie information">
-      <header className="result-group-heading"><h2>Cookie information</h2></header>
+    <section className="result-group" aria-label={t("cookieInfo.title")}>
+      <header className="result-group-heading"><h2>{t("cookieInfo.title")}</h2></header>
       {!current ? (
-        <p role="status">Loading cookie information…</p>
+        <p role="status">{t("cookieInfo.loading")}</p>
       ) : current.error ? (
-        <p role="alert">Could not load the cookie information result.</p>
+        <p role="alert">{t("cookieInfo.error")}</p>
       ) : (
         <>
           <span className="policy-badge" data-state={status}>{label}</span>
@@ -71,7 +68,7 @@ export default function CookieInformationOverview({ scanId, compact = false }) {
           {informationUrl && (
             <div className="policy-link-box">
               <a href={informationUrl} target="_blank" rel="noopener noreferrer">
-                {observation.matchedLinkText || "Open cookie information"}
+                {observation.matchedLinkText || t("cookieInfo.open")}
               </a>
               <span className="policy-link-address">{informationUrl}</span>
             </div>

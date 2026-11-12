@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { getAcceptResult, getCookieObservations, getNetworkObservations, getRejectResult } from "../api/scanApi";
 import AcceptResult from "./AcceptResult";
 import ConsentFindings from "./ConsentFindings";
@@ -8,183 +9,112 @@ import CookieDetails from "./CookieDetails";
 import NetworkObservations from "./NetworkObservations";
 import RejectResult from "./RejectResult";
 import ThirdPartyOverviewLoader from "./ThirdPartyOverviewLoader";
+import { countNetworkRequests } from "./countNetworkRequests";
 import "./TrackingOverview.css";
-
-const scenarios = [
-  ["before", "Before the visitor chose"],
-  ["reject", "After the visitor said no"],
-  ["accept", "After the visitor said yes"],
-];
 
 function cookieList(value) {
   return Array.isArray(value) ? value : null;
 }
 
-function formatCookies(count) {
-  return count === 1 ? "1 cookie" : count + " cookies";
+function unavailableReason(scenario, status) {
+  if (status === "ControlMissing" || status === "SettingsUnsupported") {
+    return `tracking.reason.${scenario}`;
+  }
+  return `tracking.reason.${status ?? "unavailable"}`;
 }
 
-function groupExternalRequests(requests) {
-  const domains = new Map();
-  for (const request of requests ?? []) {
-    if (request.partyType !== "ThirdParty" || !request.domain) continue;
-    const name = request.domain.toLowerCase();
-    if (!domains.has(name)) domains.set(name, { name, assessments: new Map(), reviewFirst: false });
-
-    const domain = domains.get(name);
-    const assessment = request.assessment;
-    if (!assessment) continue;
-
-    // Group repeated routes without exposing query parameters in the summary.
-    const key = JSON.stringify([assessment.kind, assessment.path, assessment.reason]);
-    domain.assessments.set(key, assessment);
-    domain.reviewFirst ||= assessment.reviewFirst === true;
-  }
-  return [...domains.values()].sort((a, b) =>
-    Number(b.reviewFirst) - Number(a.reviewFirst) || a.name.localeCompare(b.name));
-}
-
-function TrackingSummary({ cookies, requests, reject, accept, bannerFinding }) {
-  const rejectComparison = reject?.status === "Completed" ? reject.comparison : null;
-  const acceptComparison = accept?.status === "Completed" ? accept.comparison : null;
-  const remaining = cookieList(rejectComparison?.remainingCookies)?.length;
-  const addedAfterReject = cookieList(rejectComparison?.addedCookies)?.length;
-  const addedAfterAccept = cookieList(acceptComparison?.addedCookies)?.length;
-  const reviewCounts = { tracking: 0, functionalReview: 0, possibleIssue: 0, manualReview: 0, savesChoice: 0, unavailable: 0 };
-  for (const { assessment } of cookies.reject ?? []) {
-    const kind = assessment?.kind;
-    if (assessment?.purpose === "analytics" || assessment?.purpose === "marketing") reviewCounts.tracking++;
-    else if (kind === "manualReview" && assessment.catalogHint?.category === "Functional") reviewCounts.functionalReview++;
-    else if (Object.hasOwn(reviewCounts, kind)) reviewCounts[kind]++;
-    else reviewCounts.unavailable++;
-  }
-  const trackingRequestsAfterReject = (reject?.status === "Completed" ? reject.networkRequests ?? [] : [])
-    .filter(request => request.assessment?.kind === "analytics" || request.assessment?.kind === "advertising")
-    .reduce((total, request) => total + (request.occurrenceCount ?? 1), 0);
-  const beforeIssues = cookies.before?.filter(cookie => cookie.assessment?.kind === "possibleIssue").length ?? 0;
-
-  // Count classified hostnames once, only from the measurement before a choice.
-  const externalDomains = groupExternalRequests(requests);
-  const externalDomainCount = externalDomains.length;
-  const domainLabel = externalDomainCount === 1 ? "external domain" : "external domains";
-
-  const hasReviewItems = bannerFinding || beforeIssues > 0 || cookies.reject?.length > 0 ||
-    cookies.reject === null || externalDomainCount > 0;
+function CookieMeasurements({ cookies, reject, accept }) {
+  const { t } = useTranslation();
+  const bothUnavailable = ["ControlMissing", "SettingsUnsupported"].includes(reject?.status) &&
+    accept?.status === "ControlMissing";
+  const rows = bothUnavailable ? ["before", "both"] : ["before", "reject", "accept"];
 
   return (
-    <div className="tracking-summary">
-      <table aria-label="Cookie counts by visitor choice">
-        <thead><tr><th scope="col">Visitor choice</th><th scope="col">Cookies observed</th></tr></thead>
+    <section aria-label={t("tracking.cookies")}>
+      <h3>{t("tracking.cookies")}</h3>
+      <table className="tracking-measurements" aria-label={t("tracking.table")}>
+        <thead><tr><th scope="col">{t("tracking.choice")}</th><th scope="col">{t("tracking.observed")}</th></tr></thead>
         <tbody>
-          {scenarios.map(([key, label]) => {
+          {rows.map(key => {
+            const label = t(`tracking.${key}`);
             const observations = cookies[key];
+            const reason = key === "both" ? "tracking.reason.both"
+              : unavailableReason(key, (key === "reject" ? reject : accept)?.status);
             return (
               <tr key={key}>
                 <th scope="row">{label}</th>
                 <td>
                   {observations?.length > 0 ? (
                     <details className="tracking-cookie-count">
-                      <summary aria-label={formatCookies(observations.length) + " · " + label}>
-                        {observations.length}
-                      </summary>
+                      <summary aria-label={t("tracking.cookieToggle", {
+                        countLabel: t("tracking.cookieCount", { count: observations.length }),
+                        scenario: label,
+                      })}>{observations.length}</summary>
                       <ul>
                         {observations.map(cookie => (
                           <li key={cookie.id}><CookieDetails cookie={cookie} /></li>
                         ))}
                       </ul>
                     </details>
-                  ) : observations?.length ?? "No measurement available"}
+                  ) : observations ? 0 : (
+                    <>
+                      <strong>{t("tracking.unmeasured")}</strong>
+                      <span className="tracking-measurement-reason">
+                        {t(key === "before" ? "tracking.reason.unavailable" : reason, {
+                          defaultValue: t("tracking.reason.unavailable"),
+                        })}
+                      </span>
+                    </>
+                  )}
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      {hasReviewItems && (
-        <h3>What to review</h3>
-      )}
+    </section>
+  );
+}
+
+function CookieReview({ cookies, reject, accept, bannerFinding }) {
+  const { t } = useTranslation();
+  const addedAfterReject = cookieList(reject?.comparison?.addedCookies)?.length;
+  const addedAfterAccept = cookieList(accept?.comparison?.addedCookies)?.length;
+  const counts = { savesChoice: 0, trackingReview: 0, functionalReview: 0, possibleIssue: 0, manualReview: 0, unavailableReview: 0 };
+  for (const { assessment } of cookies.reject ?? []) {
+    const kind = assessment?.kind;
+    if (["analytics", "marketing"].includes(assessment?.purpose)) counts.trackingReview++;
+    else if (kind === "manualReview" && assessment.catalogHint?.category === "Functional") counts.functionalReview++;
+    else if (Object.hasOwn(counts, kind)) counts[kind]++;
+    else counts.unavailableReview++;
+  }
+  const reviewItems = Object.entries(counts).filter(([, count]) => count > 0);
+  const trackingRequestsAfterReject = countNetworkRequests((reject?.status === "Completed" ? reject.networkRequests ?? [] : [])
+    .filter(request => ["analytics", "advertising"].includes(request.assessment?.kind)));
+  const beforeIssues = cookies.before?.filter(cookie => cookie.assessment?.kind === "possibleIssue").length ?? 0;
+  if (!bannerFinding && reviewItems.length === 0 && !trackingRequestsAfterReject && !beforeIssues &&
+      !addedAfterReject && !addedAfterAccept) return null;
+
+  return (
+    <div className="tracking-cookie-review">
       {bannerFinding}
-      {cookies.reject?.length > 0 ? (
-        <div className="tracking-cookie-review">
-          <p>
-            <strong>After “No” · {formatCookies(cookies.reject.length)} total.</strong>
-            {remaining !== undefined && addedAfterReject !== undefined && (
-              <> Of those, the scanner saw {remaining} before the choice and {addedAfterReject} only after “No”.</>
-            )}
-          </p>
-          <ul aria-label="Cookie review after No">
-            <li>{reviewCounts.savesChoice} likely used to remember the visitor’s choices</li>
-            <li>{reviewCounts.tracking} identified as analytics or marketing{reviewCounts.tracking > 0 && " · Review these cookies"}</li>
-            {reviewCounts.functionalReview > 0 && <li>{reviewCounts.functionalReview} listed as Functional in the registry · Manual review</li>}
-            {reviewCounts.possibleIssue > 0 && <li>{reviewCounts.possibleIssue} with a possible issue</li>}
-            {reviewCounts.manualReview > 0 && <li>{reviewCounts.manualReview} to review manually</li>}
-            {reviewCounts.unavailable > 0 && <li>{reviewCounts.unavailable} without an assessment</li>}
-          </ul>
-          <p>Open the cookie count in the “No” row to see the reason for each assessment.</p>
-        </div>
-      ) : cookies.reject === null && (
-        <p>The scanner has no cookie measurement for “No”. Open the comparisons to see whether the scanner could complete this step.</p>
-      )}
-      {trackingRequestsAfterReject > 0 && (
-        <p>
-          The scanner observed {trackingRequestsAfterReject} likely analytics or advertising
-          {trackingRequestsAfterReject === 1 ? " request" : " requests"} after “No”.
-          Open the network comparisons to review {trackingRequestsAfterReject === 1 ? "it" : "them"}.
-        </p>
-      )}
       {beforeIssues > 0 && (
-        <p>Review {formatCookies(beforeIssues)} flagged before the visitor chose. Open that row to see the reasons.</p>
+        <p>{t("tracking.earlyIssues", { countLabel: t("tracking.cookieCount", { count: beforeIssues }) })}</p>
       )}
-      {cookies.accept && addedAfterAccept > 0 && (
-        <p>
-          <strong>After “Yes” · {formatCookies(cookies.accept.length)} total.</strong>
-          {" "}Of those, the scanner saw {addedAfterAccept} only after “Yes” when compared with the measurement before the choice.
-        </p>
+      {addedAfterReject > 0 && <p>{t("tracking.newAfterNo", { count: addedAfterReject })}</p>}
+      {reviewItems.length > 0 && (
+        <ul aria-label={t("tracking.rejectReview")}>
+          {reviewItems.map(([key, count]) => <li key={key}>{t(`tracking.${key}`, { count })}</li>)}
+        </ul>
       )}
-      {externalDomainCount > 0 && (
-        <div className="tracking-domain-review">
-          <h3>Network requests before the choice</h3>
-          <p>
-            The scanner observed requests to {externalDomainCount} {domainLabel}. The table above counts cookies separately.
-            {" "}{externalDomains[0].reviewFirst
-              ? "Start with the requests marked “Review first” and confirm whether they need to wait for consent."
-              : "Open the list to see what the scanner could identify about these requests."}
-          </p>
-          <details>
-            <summary>View {externalDomainCount} {domainLabel}</summary>
-            <ul className="external-domain-list">
-              {externalDomains.map(domain => (
-                <li key={domain.name}>
-                  <details open={domain.reviewFirst || undefined}>
-                    <summary>
-                      <span>{domain.name}</span>
-                      {domain.reviewFirst && <span className="network-review-badge">Review first</span>}
-                    </summary>
-                    {domain.assessments.size === 0 ? <p>No request assessment is available.</p> : (
-                      <ul>
-                        {[...domain.assessments].sort(([, a], [, b]) =>
-                          Number(b.reviewFirst) - Number(a.reviewFirst)).map(([key, assessment]) => (
-                          <li key={key}>
-                            <strong>{assessment.label}</strong>
-                            {assessment.path && <> · <code>{assessment.path}</code></>}
-                            <p>{assessment.reason}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </details>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </div>
-      )}
-      <p className="tracking-note">These results describe what the scanner observed during this visit. GDPR compliance requires a separate assessment.</p>
+      {trackingRequestsAfterReject > 0 && <p>{t("tracking.afterNoRequests", { count: trackingRequestsAfterReject })}</p>}
+      {addedAfterAccept > 0 && <p>{t("tracking.newAfterYes", { count: addedAfterAccept })}</p>}
     </div>
   );
 }
 
 export default function TrackingOverview({ scanId }) {
+  const { t, i18n } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -222,38 +152,43 @@ export default function TrackingOverview({ scanId }) {
   };
 
   return (
-    <ConsentFindings scanId={current?.scanId} scenarioResults={current?.scenarios}>
-      {({ bannerFinding, analysis }) => (
-        <section className="result-group tracking-overview" aria-label="Cookies and external services">
-          <header className="result-group-heading"><h2>Cookies and external services</h2></header>
+    <ConsentFindings
+      scanId={current?.scanId} scenarioResults={current?.scenarios} summarizeNetwork={Array.isArray(current?.requests)}
+    >
+      {({ bannerFinding, analysis, hasNetworkReview }) => (
+        <section className="result-group tracking-overview" aria-label={t("tracking.title")}>
+          <header className="result-group-heading"><h2>{t("tracking.title")}</h2></header>
           {current ? (
-            <TrackingSummary
-              cookies={cookies} requests={current.requests} reject={reject} accept={accept} bannerFinding={bannerFinding}
-            />
-          ) : <p role="status">Loading the summary…</p>}
-          <CookieInformationOverview scanId={scanId} compact />
-          {current && (
-            <div className="tracking-disclosures">
-              <details>
-                <summary>View external services</summary>
-                <ThirdPartyOverviewLoader scanId={scanId} />
-              </details>
-              <details>
-                <summary>View network requests and comparisons</summary>
-                <div>
-                  <ConsentResultLoader scanId={scanId} />
-                  <div className="observation-card">
-                    {current.requests
-                      ? <NetworkObservations observations={current.requests} />
-                      : <p>Network observations before consent are unavailable.</p>}
+            <>
+              <div className="tracking-summary">
+                <CookieReview cookies={cookies} reject={reject} accept={accept} bannerFinding={bannerFinding} />
+                <CookieMeasurements cookies={cookies} reject={reject} accept={accept} />
+                <CookieInformationOverview scanId={scanId} compact />
+                <ThirdPartyOverviewLoader scanId={scanId} needsReview={hasNetworkReview} requestsByState={{
+                  BeforeConsent: current.requests,
+                  Rejected: reject?.status === "Completed" ? reject.networkRequests : null,
+                  Accepted: accept?.status === "Completed" ? accept.networkRequests : null,
+                }} />
+                <p className="tracking-note">{t("tracking.note")}</p>
+              </div>
+              <div className="tracking-disclosures">
+                <details>
+                  <summary>{t("tracking.technical")}</summary>
+                  <div lang="en">
+                    <ConsentResultLoader scanId={scanId} />
+                    <div className="observation-card">
+                      {current.requests
+                        ? <NetworkObservations observations={current.requests} />
+                        : <p lang={i18n.resolvedLanguage}>{t("tracking.networkUnavailable")}</p>}
+                    </div>
+                    {reject?.status === "Completed" && <RejectResult reject={reject} showCookies={false} />}
+                    {accept?.status === "Completed" && <AcceptResult accept={accept} showCookies={false} />}
+                    {analysis}
                   </div>
-                  <RejectResult reject={reject} showCookies={false} />
-                  <AcceptResult accept={accept} showCookies={false} />
-                  {analysis}
-                </div>
-              </details>
-            </div>
-          )}
+                </details>
+              </div>
+            </>
+          ) : <p role="status">{t("tracking.loading")}</p>}
         </section>
       )}
     </ConsentFindings>

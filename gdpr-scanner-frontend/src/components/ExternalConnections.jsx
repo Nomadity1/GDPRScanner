@@ -1,0 +1,104 @@
+import { useTranslation } from "react-i18next";
+import ConsentStateBadge from "./ConsentStateBadge";
+import { countNetworkRequests } from "./countNetworkRequests";
+
+function groupConnections(result, requestsByState) {
+  const domains = new Map();
+
+  function getStage(host, state) {
+    const name = host.toLowerCase();
+    if (!domains.has(name)) domains.set(name, { name, stages: new Map(), service: null, reviewFirst: false });
+    const domain = domains.get(name);
+    if (!domain.stages.has(state)) {
+      domain.stages.set(state, { savedCount: 0, requests: [], assessments: new Map() });
+    }
+    return { domain, stage: domain.stages.get(state) };
+  }
+
+  for (const item of result?.observations ?? []) {
+    const { domain, stage } = getStage(item.domain, item.consentState);
+    stage.savedCount = item.requestCount ?? 0;
+    domain.service ??= item.serviceName;
+  }
+
+  for (const [state, requests] of Object.entries(requestsByState)) {
+    for (const request of requests ?? []) {
+      if (request.partyType !== "ThirdParty" || !request.domain) continue;
+      const { domain, stage } = getStage(request.domain, state);
+      stage.requests.push(request);
+      const assessment = request.assessment;
+      if (!assessment) continue;
+
+      // Group routes without exposing request query strings in this list.
+      stage.assessments.set(JSON.stringify([assessment.kind, assessment.path, assessment.reason]), assessment);
+      domain.reviewFirst ||= assessment.reviewFirst === true;
+    }
+  }
+
+  return [...domains.values()].sort((a, b) =>
+    Number(b.reviewFirst) - Number(a.reviewFirst) || a.name.localeCompare(b.name));
+}
+
+function requestCount(stage) {
+  return stage.requests.length
+    ? countNetworkRequests(stage.requests)
+    : stage.savedCount;
+}
+
+export default function ExternalConnections({ result, requestsByState, loading, needsReview }) {
+  const { t } = useTranslation();
+  const domains = groupConnections(result, requestsByState);
+  const measured = Array.isArray(result?.observations) || Object.values(requestsByState).some(Array.isArray);
+  const beforeOnly = domains.every(domain => domain.stages.size === 1 &&
+    domain.stages.has("BeforeConsent") && requestCount(domain.stages.get("BeforeConsent")) > 0);
+
+  return (
+    <section className="tracking-domain-review" aria-label={t("external.title")}>
+      <h3>{t("external.title")}</h3>
+      {domains.length === 0 ? (
+        <p>{t(loading ? "external.loading" : measured ? "external.none" : "external.unavailable")}</p>
+      ) : (
+        <details>
+          <summary>{t(beforeOnly ? "external.before" : "external.all", { count: domains.length })}</summary>
+          {needsReview && <p>{t("external.reviewNote")}</p>}
+          <ul className="external-domain-list">
+            {domains.map(domain => (
+              <li key={domain.name}>
+                <details open={domain.reviewFirst || undefined}>
+                  <summary>
+                    <span>{domain.name}</span>
+                    {domain.service && <> · <strong>{domain.service}</strong></>}
+                    {domain.reviewFirst && <span className="network-review-badge">{t("external.reviewFirst")}</span>}
+                  </summary>
+                  {[...domain.stages].map(([state, stage]) => {
+                    const count = requestCount(stage);
+                    return (
+                      <div className="external-stage" key={state}>
+                        <p>
+                          <ConsentStateBadge consentState={state} />
+                          {" "}{count > 0 ? t("external.requests", { count }) : t("external.cookieOnly")}
+                        </p>
+                        {stage.assessments.size > 0 && (
+                          <ul>
+                            {[...stage.assessments].sort(([, a], [, b]) =>
+                              Number(b.reviewFirst) - Number(a.reviewFirst)).map(([key, assessment]) => (
+                              <li key={key}>
+                                <strong>{t(`external.kind.${assessment.kind}`, { defaultValue: assessment.label })}</strong>
+                                {assessment.path && <> · <code>{assessment.path}</code></>}
+                                {assessment.reason && <p lang="en">{assessment.reason}</p>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </details>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getThirdPartyServices } from "../api/scanApi";
+import ExternalConnections from "./ExternalConnections";
 import ThirdPartyOverview from "./ThirdPartyOverview";
 
 // A missing or malformed result must not be presented as zero external domains.
@@ -17,7 +18,7 @@ function isSavedSummary(result) {
       (item.serviceCategory === null || typeof item.serviceCategory === "string" && item.serviceCategory.trim().length > 0));
 }
 
-export default function ThirdPartyOverviewLoader({ scanId }) {
+export default function ThirdPartyOverviewLoader({ scanId, requestsByState, needsReview }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -44,6 +45,9 @@ export default function ThirdPartyOverviewLoader({ scanId }) {
 
   if (!scanId) return null;
   const current = snapshot?.scanId === scanId ? snapshot : null;
+  if (requestsByState) {
+    return <ExternalConnections result={current?.result} requestsByState={requestsByState} loading={!current} needsReview={needsReview} />;
+  }
   if (!current || current.error) {
     return (
       <section className="result-group third-party-overview" aria-label="Third-party overview">

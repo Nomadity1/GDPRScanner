@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "../api/scanApi";
 
 import ConsentStateBadge from "./ConsentStateBadge";
 
 const passiveWordingRuleId = "CONSENT-BANNER-001";
+const thirdPartyBeforeRuleId = "CONSENT-REQUEST-004";
 
-export default function ConsentFindings({ scanId, scenarioResults, children }) {
+export default function ConsentFindings({ scanId, scenarioResults, summarizeNetwork = false, children }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -61,23 +63,26 @@ export default function ConsentFindings({ scanId, scenarioResults, children }) {
   const findings = current?.findings?.filter(finding =>
     typeof finding.ruleId === "string" && finding.ruleId.startsWith("CONSENT-")) ?? [];
   const bannerFinding = children ? findings.find(finding => finding.ruleId === passiveWordingRuleId) : null;
+  const networkFinding = summarizeNetwork ? findings.find(finding => finding.ruleId === thirdPartyBeforeRuleId) : null;
   const analysis = scanId ? (
     <ConsentAnalysis
       current={current}
-      findings={findings.filter(finding => finding !== bannerFinding)}
-      hasBannerFinding={Boolean(bannerFinding)}
+      findings={findings.filter(finding => finding !== bannerFinding && finding !== networkFinding)}
+      hasSummaryFinding={Boolean(bannerFinding || networkFinding)}
+      showCoverage={!children}
       showAddedCookieNote={!scenarioResults}
     />
   ) : null;
 
   // Share one response between the finding in the overview and the detailed analysis.
   return children ? children({
-    bannerFinding: bannerFinding ? <ConsentFinding finding={bannerFinding} /> : null,
+    bannerFinding: bannerFinding ? <ConsentFinding finding={bannerFinding} compact /> : null,
+    hasNetworkReview: Boolean(networkFinding),
     analysis,
   }) : analysis;
 }
 
-function ConsentAnalysis({ current, findings, hasBannerFinding, showAddedCookieNote }) {
+function ConsentAnalysis({ current, findings, hasSummaryFinding, showCoverage, showAddedCookieNote }) {
   if (!current || current.error) {
     return (
       <section>
@@ -100,7 +105,7 @@ function ConsentAnalysis({ current, findings, hasBannerFinding, showAddedCookieN
     <section>
       <h2>Consent analysis</h2>
 
-      {limited && (
+      {showCoverage && limited && (
         <div>
           <h3>Limited consent analysis</h3>
           {current.scenarioLoadFailed && <p>Some scenario results could not be loaded. Analysis coverage could not be fully determined.</p>}
@@ -125,14 +130,14 @@ function ConsentAnalysis({ current, findings, hasBannerFinding, showAddedCookieN
       )}
 
       {findings.length === 0 && (
-        <p>{hasBannerFinding
+        <p>{hasSummaryFinding
           ? "No additional consent findings were returned."
           : limited
             ? "No consent-related findings are available from the rules that could be evaluated. Some rules require comparisons that were unavailable."
             : "No consent-related findings were returned for the completed comparisons. This does not confirm that the website meets consent requirements."}</p>
       )}
 
-      {findings.length > 0 && (
+      {showCoverage && findings.length > 0 && (
         <p>Use these findings to decide what to review. GDPR compliance requires a separate assessment.</p>
       )}
 
@@ -146,13 +151,8 @@ function ConsentAnalysis({ current, findings, hasBannerFinding, showAddedCookieN
   );
 }
 
-const findingLabels = {
-  Observed: "Observed",
-  PotentialIssue: "Potential issue",
-  ManualReviewRequired: "Manual review required",
-};
-
-function ConsentFinding({ finding }) {
+function ConsentFinding({ finding, compact = false }) {
+  const { t } = useTranslation();
   // Older responses may contain only observation IDs. Keep those references available.
   const evidenceById = new Map(
     (finding.evidence ?? []).map((evidence) => [evidence.observationId, evidence]),
@@ -161,13 +161,13 @@ function ConsentFinding({ finding }) {
   const isPassiveWording = finding.ruleId === passiveWordingRuleId;
 
   return (
-    <article className="finding-card consent-finding" data-type={finding.type}>
-      <h3>{finding.title}</h3>
-      <p><strong>{findingLabels[finding.type] ?? "Finding"}</strong></p>
+    <article className={`finding-card consent-finding${compact ? " consent-banner-review" : ""}`} data-type={finding.type}>
+      <h3>{t(`finding.${finding.ruleId}.title`, { defaultValue: finding.title })}</h3>
+      <p><strong>{t(`finding.type.${finding.type}`, { defaultValue: t("finding.type.unknown") })}</strong></p>
       <p>
-        {finding.description}
+        {t(`finding.${finding.ruleId}.description`, { defaultValue: finding.description })}
         {isPassiveWording && (
-          <>{" "}<a href="https://pts.se/internet-och-telefoni/kakor-cookies/" target="_blank" rel="noreferrer">PTS guidance on cookies</a></>
+          <>{" "}<a href="https://pts.se/internet-och-telefoni/kakor-cookies/" target="_blank" rel="noreferrer">{t("finding.pts")}</a></>
         )}
       </p>
       {finding.ruleId === "CONSENT-COOKIE-002" && (
@@ -175,8 +175,8 @@ function ConsentFinding({ finding }) {
       )}
 
       {finding.supportingObservationIds.length > 0 && (
-        <details className="finding-evidence" open={isPassiveWording || undefined}>
-          <summary>Supporting observations ({finding.supportingObservationIds.length})</summary>
+        <details className="finding-evidence" open={isPassiveWording && !compact || undefined}>
+          <summary>{compact ? t("finding.bannerDisclosure") : `Supporting observations (${finding.supportingObservationIds.length})`}</summary>
           <ul>
             {finding.supportingObservationIds.map((id) => (
               <li key={id}>
@@ -191,6 +191,7 @@ function ConsentFinding({ finding }) {
 }
 
 function ObservationEvidence({ evidence, id }) {
+  const { t } = useTranslation();
   if (!evidence) {
     return <>Observation details unavailable (reference <code>{id}</code>)</>;
   }
@@ -198,7 +199,7 @@ function ObservationEvidence({ evidence, id }) {
   if (evidence.kind === "ConsentBanner") {
     return (
       <>
-        <strong>Original banner text</strong>
+        <strong>{t("finding.originalBanner")}</strong>
         <blockquote>{evidence.matchedText}</blockquote>
         {evidence.sourcePageUrl && <div>{evidence.sourcePageUrl}</div>}
       </>

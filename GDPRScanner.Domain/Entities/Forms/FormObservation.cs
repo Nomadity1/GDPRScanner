@@ -25,7 +25,7 @@ namespace GDPRScanner.Domain.Entities.Forms
         // Privacy information associated with the form
         public PrivacyPolicyObservation? PrivacyInformation { get; set; }
        
-        // How closely privacy information is associated with the form
-        public string? PrivacyInformationContext { get; set; }
+        //// How closely privacy information is associated with the form
+        //public string? PrivacyInformationContext { get; set; }
     }
 }

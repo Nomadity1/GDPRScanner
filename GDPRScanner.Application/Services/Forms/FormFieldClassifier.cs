@@ -19,12 +19,12 @@ namespace GDPRScanner.Application.Services.Forms
             var type = Normalize(field.Type);
             var autocomplete = Normalize(field.Autocomplete);
             var name = Normalize(field.FieldName);
-            var sourcePageUrl = Normalize(field.SourcePageUrl);
+            var htmlId = Normalize(field.HtmlId);
             var placeholder = Normalize(field.Placeholder);
             var label = Normalize(field.Label);
 
             // Local variable to represent all information for the observation
-            var metadata = $"{name} {sourcePageUrl} {placeholder} {label}";
+            var metadata = $"{name} {htmlId} {placeholder} {label}";
 
             // FIELD TYPES
             // E-mail 

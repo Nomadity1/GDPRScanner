@@ -9,15 +9,15 @@ namespace GDPRScanner.Domain.Entities.Forms
         public Guid FormFieldId { get; init; } = Guid.NewGuid();
         // Scan id 
         public Guid ScanId { get; init; }
-        
-        // Technical HTML attributes
-        public string? FieldName { get; init; } // Nullables if not found 
+
+        // Technical HTML attributes - Nullables if not found 
+        public string? FieldName { get; init; } 
+        public string? HtmlId { get; init; } 
         public string? Type { get; init; } 
         public string? Autocomplete { get; init; }
         public string? Placeholder { get; init; }
         public string? Label { get; init; }
         public bool IsRequired { get; init; }
-        public string? SourcePageUrl { get; init; } // The page on which the field was found
 
         // Category of the form field
         public FormFieldCategory Category { get; init; } = FormFieldCategory.Unknown;

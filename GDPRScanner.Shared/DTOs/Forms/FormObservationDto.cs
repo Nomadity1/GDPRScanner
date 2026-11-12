@@ -9,6 +9,6 @@ namespace GDPRScanner.Shared.DTOs.Forms
         public string? Action { get; init; }
         public string? Method { get; init; }
         public IReadOnlyList<FormFieldObservationDto> FieldObservations
-        { get; init; } = Array.Empty<FormFieldObservationDto>();
+        { get; init; } = [];
     }
 }

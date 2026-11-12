@@ -16,6 +16,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
         {
             _classifier = classifier;
         }
+
         // Implement IFormScanner interface to scan forms on a website and collect form metadata
         public Task<IReadOnlyList<FormObservation>> ScanFormsAsync(Guid scanId, string url, CancellationToken cancellationToken = default)
         {
@@ -43,7 +44,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                     SourcePageUrl = url,
                     Action = GetFormAction(form, new Uri(url)),
                     Method = GetFormMethod(form),
-                    FieldObservations = new List<FormFieldObservation>()
+                    FieldObservations = []
                 };
 
                 var fields = form.QuerySelectorAll(
@@ -69,8 +70,6 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
         // Helper method to create a parser for the source page
         private static AngleSharp.Html.Parser.HtmlParser CreateParser()
         {
-            var config = AngleSharp.Configuration.Default
-                .WithDefaultLoader();
             return new AngleSharp.Html.Parser.HtmlParser();
         }
 

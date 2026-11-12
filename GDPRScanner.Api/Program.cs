@@ -3,9 +3,9 @@ using GDPRScanner.Api.Notifications;
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
-using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Rules.Consent;
@@ -13,15 +13,16 @@ using GDPRScanner.Application.Rules.PrivacyPolicy;
 using GDPRScanner.Application.Rules.Forms;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.Cookies;
-using GDPRScanner.Application.Services.Forms;
 using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.Forms;
 using GDPRScanner.Application.Services.Scanning; 
 using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Infrastructure.Scanning.Consent;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Scanning.Forms;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
 using GDPRScanner.Infrastructure.Storage.Findings;
@@ -154,6 +155,8 @@ builder.Services.AddScoped<NetworkResultService>();
 builder.Services.AddScoped<IFormFieldClassifier, FormFieldClassifier>();
 // Rules
 //builder.Services.AddScoped<IAnalysisRule, FormDetectedRule>();
+// The form scanner
+builder.Services.AddScoped<IFormScanner, FormScanner>();
 // --------------------------------------------------------------
 // THE SCAN WORKER
 // --------------------------------------------------------------

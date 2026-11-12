@@ -3,7 +3,6 @@ using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
-using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Models.Scanning;
@@ -142,7 +141,7 @@ public class WebsiteScanner : IWebsiteScanner
         ConsentObservation consentObservation;
         PrivacyPolicyLinkCandidate[] candidates;
         PrivacyPolicyObservation policyObservation;
-        IReadOnlyList<FormObservation> formObservations = Array.Empty<FormObservation>();
+        IReadOnlyList<FormObservation> formObservations = [];
         string finalUrl;
 
         await ReportPhaseAsync(ScanPhase.Baseline, cancellationToken);

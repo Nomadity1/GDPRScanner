@@ -16,7 +16,7 @@ namespace GDPRScanner.Domain.Entities.Forms
  
         // List of identified form fields
         public List<FormFieldObservation> FieldObservations { get; init; }
-            = new List<FormFieldObservation>();
+            = [];
 
         // HTML form attributes
         public string? Action { get; set; }

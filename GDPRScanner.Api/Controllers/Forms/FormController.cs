@@ -38,13 +38,13 @@ namespace GDPRScanner.Api.Controllers.Forms
             return Ok(new FormObservationResponse
             {
                 ScanId = scanId,
-                Observations = observations.Select(form => new FormObservationDto
+                Observations = [.. observations.Select(form => new FormObservationDto
                 {
                     FormId = form.FormId,
                     PageUrl = form.SourcePageUrl,
                     Action = form.Action,
                     Method = form.Method,
-                    FieldObservations = form.FieldObservations.Select(field => new FormFieldObservationDto
+                    FieldObservations = [.. form.FieldObservations.Select(field => new FormFieldObservationDto
                     {
                         FieldName = field.FieldName,
                         HtmlId = field.HtmlId,
@@ -53,14 +53,14 @@ namespace GDPRScanner.Api.Controllers.Forms
                         Placeholder = field.Placeholder,
                         Label = field.Label,
                         Category = field.Category.ToString()
-                    }).ToArray(),
+                    })],
                     //PrivacyInformation = form.PrivacyInformation is null ? null : new PrivacyPolicyObservationDto
                     //{
                     //    Url = form.PrivacyInformation.Url,
                     //    Title = form.PrivacyInformation.Title,
                     //    Description = form.PrivacyInformation.Description
                     //}
-                }).ToArray()
+                })]
             });
         }
     }

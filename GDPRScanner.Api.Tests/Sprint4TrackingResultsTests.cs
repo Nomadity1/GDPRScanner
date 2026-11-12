@@ -29,6 +29,11 @@ public sealed class Sprint4TrackingResultsTests
         NetworkRequestObservation Request(ConsentState state) =>
             new("https://player.vimeo.com/video", "player.vimeo.com", "iframe", state, NetworkPartyType.ThirdParty, 2);
 
+        const string unknownCookie = "gdpr_scanner_fixture_unregistered_37";
+        const string analyticsUrl = "https://www.google-analytics.com/g/collect";
+        CookieObservation RejectedCookie(string name) =>
+            new(name, "example.com", "/", false, false, "Lax", null, ConsentState.Rejected, CookiePartyType.FirstParty);
+
         var scanner = new Mock<IWebsiteScanner>(MockBehavior.Strict);
         scanner.Setup(service => service.ScanAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid id, string source, CancellationToken _) => new WebsiteScanResult
@@ -46,8 +51,12 @@ public sealed class Sprint4TrackingResultsTests
                 RejectResult = new RejectScanResult
                 {
                     Status = RejectScenarioStatus.Completed,
-                    Cookies = [Cookie(ConsentState.Rejected)],
-                    NetworkRequests = [Request(ConsentState.Rejected)]
+                    Cookies = [Cookie(ConsentState.Rejected), RejectedCookie("_ga"), RejectedCookie(unknownCookie)],
+                    NetworkRequests =
+                    [
+                        Request(ConsentState.Rejected),
+                        new(analyticsUrl, "www.google-analytics.com", "fetch", ConsentState.Rejected, NetworkPartyType.ThirdParty)
+                    ]
                 },
                 AcceptResult = new AcceptScanResult
                 {
@@ -95,16 +104,29 @@ public sealed class Sprint4TrackingResultsTests
         var baselineCookie = Single(cookies, "observations");
         var baselineRequest = Single(network, "observations");
         AssertTrackingPair(baselineCookie, baselineRequest, "BeforeConsent", expiry);
-        AssertScenario(reject.GetProperty("reject"), "Rejected", expiry);
+        var rejected = reject.GetProperty("reject");
+        AssertScenario(rejected, "Rejected", expiry);
         AssertScenario(accept.GetProperty("accept"), "Accepted", expiry);
 
-        Assert.Equal(1, thirdParties.GetProperty("thirdPartyDomainCount").GetInt32());
-        Assert.Equal(1, thirdParties.GetProperty("knownServiceCount").GetInt32());
+        var rejectedCookies = rejected.GetProperty("cookies").EnumerateArray()
+            .ToDictionary(cookie => cookie.GetProperty("name").GetString()!);
+        Assert.Equal(3, rejectedCookies.Count);
+        Assert.Equal("possibleIssue", rejectedCookies["_ga"].GetProperty("assessment").GetProperty("kind").GetString());
+        Assert.Equal("manualReview", rejectedCookies[unknownCookie].GetProperty("assessment").GetProperty("kind").GetString());
+        var analyticsRequest = Assert.Single(rejected.GetProperty("networkRequests").EnumerateArray(),
+            request => request.GetProperty("requestUrl").GetString() == analyticsUrl);
+        Assert.Equal("analytics", analyticsRequest.GetProperty("assessment").GetProperty("kind").GetString());
+
+        Assert.Equal(2, thirdParties.GetProperty("thirdPartyDomainCount").GetInt32());
+        Assert.Equal(2, thirdParties.GetProperty("knownServiceCount").GetInt32());
         var rows = thirdParties.GetProperty("observations").EnumerateArray().ToArray();
-        Assert.Equal(3, rows.Length);
+        Assert.Equal(4, rows.Length);
+        var analyticsRow = Assert.Single(rows, row => row.GetProperty("domain").GetString() == "www.google-analytics.com");
+        Assert.Equal("Rejected", analyticsRow.GetProperty("consentState").GetString());
         foreach (var state in new[] { "BeforeConsent", "Rejected", "Accepted" })
         {
-            var row = Assert.Single(rows, item => item.GetProperty("consentState").GetString() == state);
+            var row = Assert.Single(rows, item => item.GetProperty("consentState").GetString() == state
+                && item.GetProperty("domain").GetString() == "player.vimeo.com");
             Assert.Equal("player.vimeo.com", row.GetProperty("domain").GetString());
             Assert.Equal("Vimeo", row.GetProperty("serviceName").GetString());
             Assert.Equal(2, row.GetProperty("requestCount").GetInt32());
@@ -124,8 +146,10 @@ public sealed class Sprint4TrackingResultsTests
     private static void AssertScenario(JsonElement scenario, string state, DateTime expiry)
     {
         Assert.Equal("Completed", scenario.GetProperty("status").GetString());
-        var cookie = Single(scenario, "cookies");
-        var request = Single(scenario, "networkRequests");
+        var cookie = Assert.Single(scenario.GetProperty("cookies").EnumerateArray(),
+            observation => observation.GetProperty("name").GetString() == "wp_consent_statistics");
+        var request = Assert.Single(scenario.GetProperty("networkRequests").EnumerateArray(),
+            observation => observation.GetProperty("domain").GetString() == "player.vimeo.com");
         AssertTrackingPair(cookie, request, state, expiry);
 
         var comparison = scenario.GetProperty("comparison");

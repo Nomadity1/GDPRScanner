@@ -7,7 +7,7 @@ namespace GDPRScanner.Shared.DTOs.Forms
     public sealed class FormFieldObservationDto
     {
         public Guid Id { get; init; }
-        public string? Name { get; init; }
+        public string? FieldName { get; init; }
         public string? HtmlId { get; init; } 
         public string? Type { get; init; } 
         public string? Autocomplete { get; init; }

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getConsentResult } from "../api/scanApi";
 import ConsentResultLoader from "./ConsentResultLoader";
@@ -10,22 +10,25 @@ test("shows loading followed by consent evidence", async () => {
   let resolve;
   getConsentResult.mockReturnValue(new Promise((done) => { resolve = done; }));
   render(<ConsentResultLoader scanId="one" />);
-  expect(screen.getByRole("status")).toHaveTextContent("Loading consent result...");
+  expect(screen.getByRole("status")).toHaveTextContent("Checking the cookie banner result…");
   await act(async () => resolve({ consent: { detectionStatus: "Detected" } }));
-  expect(screen.getByText("A cookie or consent banner was detected.")).toBeInTheDocument();
+  expect(within(screen.getByRole("row", { name: /Cookie banner found/ })).getByText("Found")).toBeVisible();
 });
 
 test("shows a request error separately from a detection result", async () => {
-  getConsentResult.mockRejectedValue(new Error("Could not load the consent result."));
+  getConsentResult.mockRejectedValue(new Error("API request failed."));
   render(<ConsentResultLoader scanId="one" />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the consent result.");
-  expect(screen.queryByText("Not detected")).not.toBeInTheDocument();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the cookie banner result.");
+  expect(screen.queryByText("Not found")).not.toBeInTheDocument();
+  expect(screen.getByText("API request failed.")).not.toBeVisible();
+  fireEvent.click(screen.getByText("Show error details"));
+  expect(screen.getByText("API request failed.")).toBeVisible();
 });
 
 test("shows null data as unavailable", async () => {
   getConsentResult.mockResolvedValue({ consent: null });
   render(<ConsentResultLoader scanId="one" />);
-  expect(await screen.findByText("Consent result is not available for this scan.")).toBeInTheDocument();
+  expect(await screen.findByText("Result unavailable")).toBeVisible();
 });
 
 test("aborts obsolete requests and ignores a late response from the previous scan", async () => {
@@ -36,9 +39,9 @@ test("aborts obsolete requests and ignores a late response from the previous sca
   const firstSignal = getConsentResult.mock.calls[0][1];
   rerender(<ConsentResultLoader scanId="two" />);
   expect(firstSignal.aborted).toBe(true);
-  expect(await screen.findByText("No cookie or consent banner was detected on the scanned page.")).toBeInTheDocument();
+  expect(await screen.findByText("Not found")).toBeVisible();
   await act(async () => resolveFirst({ consent: { detectionStatus: "Detected" } }));
-  expect(screen.queryByText("A cookie or consent banner was detected.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Found")).not.toBeInTheDocument();
 });
 
 test("aborts when leaving the page", () => {

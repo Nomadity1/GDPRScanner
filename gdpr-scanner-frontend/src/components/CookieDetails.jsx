@@ -25,7 +25,7 @@ function assessmentLabel(assessment, language, t) {
   return assessment.label;
 }
 
-export default function CookieDetails({ cookie }) {
+export default function CookieDetails({ cookie, addedSinceBefore = false }) {
   const { t, i18n } = useTranslation();
   const { assessment } = cookie;
   const category = t(`cookie.category.${assessment?.consentCategory}`, { defaultValue: "" });
@@ -42,6 +42,7 @@ export default function CookieDetails({ cookie }) {
         {assessment
           ? <span className="cookie-assessment-badge" data-kind={assessment.kind}>{assessmentLabel(assessment, i18n.resolvedLanguage, t)}</span>
           : <ConsentStateBadge consentState={cookie.consentState} />}
+        {addedSinceBefore && <span className="tracking-cookie-new">{t("cookie.addedSinceBefore")}</span>}
       </summary>
       {assessment && (
         <>

@@ -23,7 +23,7 @@ function unavailableReason(scenario, status) {
   return `tracking.reason.${status ?? "unavailable"}`;
 }
 
-function CookieMeasurements({ cookies, reject, accept }) {
+function CookieMeasurements({ cookies, reject, accept, snapshotCount }) {
   const { t } = useTranslation();
   const bothUnavailable = ["ControlMissing", "SettingsUnsupported"].includes(reject?.status) &&
     accept?.status === "ControlMissing";
@@ -36,10 +36,16 @@ function CookieMeasurements({ cookies, reject, accept }) {
         <thead><tr><th scope="col">{t("tracking.choice")}</th><th scope="col">{t("tracking.observed")}</th></tr></thead>
         <tbody>
           {rows.map(key => {
-            const label = t(`tracking.${key}`);
             const observations = cookies[key];
-            const reason = key === "both" ? "tracking.reason.both"
-              : unavailableReason(key, (key === "reject" ? reject : accept)?.status);
+            const measuredWithoutChoice = key === "before" && snapshotCount > 1 && observations !== null;
+            const label = t(measuredWithoutChoice ? "tracking.withoutChoice" : `tracking.${key}`);
+            const scenario = key === "reject" ? reject : key === "accept" ? accept : null;
+            // The comparison references the same observations as the measured scenario.
+            const addedIds = new Set(cookieList(scenario?.comparison?.addedCookies)?.map(cookie => cookie.id));
+            const ordered = addedIds.size > 0 && observations
+              ? [...observations].sort((left, right) => Number(addedIds.has(right.id)) - Number(addedIds.has(left.id)))
+              : observations;
+            const reason = key === "both" ? "tracking.reason.both" : unavailableReason(key, scenario?.status);
             return (
               <tr key={key}>
                 <th scope="row">{label}</th>
@@ -51,8 +57,10 @@ function CookieMeasurements({ cookies, reject, accept }) {
                         scenario: label,
                       })}>{observations.length}</summary>
                       <ul>
-                        {observations.map(cookie => (
-                          <li key={cookie.id}><CookieDetails cookie={cookie} /></li>
+                        {ordered.map(cookie => (
+                          <li key={cookie.id}>
+                            <CookieDetails cookie={cookie} addedSinceBefore={addedIds.has(cookie.id)} />
+                          </li>
                         ))}
                       </ul>
                     </details>
@@ -66,6 +74,7 @@ function CookieMeasurements({ cookies, reject, accept }) {
                       </span>
                     </>
                   )}
+                  {measuredWithoutChoice && <NoChoiceMeasurement cookies={observations} snapshotCount={snapshotCount} />}
                 </td>
               </tr>
             );
@@ -76,7 +85,30 @@ function CookieMeasurements({ cookies, reject, accept }) {
   );
 }
 
-function CookieReview({ cookies, reject, accept, bannerFinding }) {
+function NoChoiceMeasurement({ cookies, snapshotCount }) {
+  const { t } = useTranslation();
+  const purposes = { analytics: 0, marketing: 0, security: 0, consentManagement: 0, unknown: 0 };
+  for (const { assessment } of cookies) {
+    const purpose = assessment?.purpose;
+    purposes[Object.hasOwn(purposes, purpose) ? purpose : "unknown"]++;
+  }
+  const observedPurposes = Object.entries(purposes).filter(([, count]) => count > 0);
+
+  return (
+    <div className="tracking-no-choice">
+      <p>{t("tracking.noChoiceSnapshots", { count: snapshotCount - 1 })}</p>
+      {observedPurposes.length > 0 && (
+        <ul aria-label={t("tracking.noChoicePurposes")}>
+          {observedPurposes.map(([purpose, count]) => (
+            <li key={purpose}>{t(`tracking.noChoicePurpose.${purpose}`, { count })}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function CookieReview({ cookies, reject, accept }) {
   const { t } = useTranslation();
   const addedAfterReject = cookieList(reject?.comparison?.addedCookies)?.length;
   const addedAfterAccept = cookieList(accept?.comparison?.addedCookies)?.length;
@@ -92,12 +124,11 @@ function CookieReview({ cookies, reject, accept, bannerFinding }) {
   const trackingRequestsAfterReject = countNetworkRequests((reject?.status === "Completed" ? reject.networkRequests ?? [] : [])
     .filter(request => ["analytics", "advertising"].includes(request.assessment?.kind)));
   const beforeIssues = cookies.before?.filter(cookie => cookie.assessment?.kind === "possibleIssue").length ?? 0;
-  if (!bannerFinding && reviewItems.length === 0 && !trackingRequestsAfterReject && !beforeIssues &&
+  if (reviewItems.length === 0 && !trackingRequestsAfterReject && !beforeIssues &&
       !addedAfterReject && !addedAfterAccept) return null;
 
   return (
     <div className="tracking-cookie-review">
-      {bannerFinding}
       {beforeIssues > 0 && (
         <p>{t("tracking.earlyIssues", { countLabel: t("tracking.cookieCount", { count: beforeIssues }) })}</p>
       )}
@@ -131,6 +162,7 @@ export default function TrackingOverview({ scanId }) {
       setSnapshot({
         scanId,
         baselineCookies: cookieList(cookies.value?.observations),
+        beforeChoiceCookieSnapshotCount: cookies.value?.beforeChoiceCookieSnapshotCount,
         requests: Array.isArray(network.value?.observations) ? network.value.observations : null,
         scenarios: {
           reject: reject.value?.reject,
@@ -161,8 +193,10 @@ export default function TrackingOverview({ scanId }) {
           {current ? (
             <>
               <div className="tracking-summary">
-                <CookieReview cookies={cookies} reject={reject} accept={accept} bannerFinding={bannerFinding} />
-                <CookieMeasurements cookies={cookies} reject={reject} accept={accept} />
+                <ConsentResultLoader scanId={scanId} reject={reject} bannerFinding={bannerFinding} />
+                <CookieReview cookies={cookies} reject={reject} accept={accept} />
+                <CookieMeasurements cookies={cookies} reject={reject} accept={accept}
+                  snapshotCount={current.beforeChoiceCookieSnapshotCount} />
                 <CookieInformationOverview scanId={scanId} compact />
                 <ThirdPartyOverviewLoader scanId={scanId} needsReview={hasNetworkReview} requestsByState={{
                   BeforeConsent: current.requests,
@@ -175,7 +209,6 @@ export default function TrackingOverview({ scanId }) {
                 <details>
                   <summary>{t("tracking.technical")}</summary>
                   <div lang="en">
-                    <ConsentResultLoader scanId={scanId} />
                     <div className="observation-card">
                       {current.requests
                         ? <NetworkObservations observations={current.requests} />

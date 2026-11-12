@@ -377,6 +377,7 @@ public class ScanWorker : BackgroundService
 
                     // Store the immutable observation in the same snapshot as scan completion.
                     state.CookieInformationObservation = context.CookieInformationObservation;
+                    state.BeforeChoiceCookieSnapshotCount = scanResult.BeforeChoiceCookieSnapshotCount;
                     state.Status = ScanStatus.Completed;
                 }
                 // Unfinished browser work is different from a normal scan failure: do not run another job.

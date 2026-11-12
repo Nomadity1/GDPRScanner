@@ -3,7 +3,7 @@ import { getConsentResult } from "../api/scanApi";
 import ConsentResult from "./ConsentResult";
 
 // ScanStatus mounts this loader after completion, when the worker has saved the result.
-export default function ConsentResultLoader({ scanId }) {
+export default function ConsentResultLoader({ scanId, reject, bannerFinding }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -55,16 +55,8 @@ export default function ConsentResultLoader({ scanId }) {
 
   // Hide a previous scan's evidence immediately, before the new request finishes.
   const current = snapshot?.scanId === scanId ? snapshot : null;
-  if (!current || current.error) {
-    return (
-      <section className="consent-card" aria-label="Cookie consent result">
-        <h2>Cookie consent</h2>
-        <p role={current?.error ? "alert" : "status"}>
-          {current?.error || "Loading consent result..."}
-        </p>
-      </section>
-    );
-  }
-
-  return <ConsentResult consent={current.result.consent} />;
+  return (
+    <ConsentResult consent={current?.result?.consent} loading={!current} requestError={current?.error}
+      reject={reject} bannerFinding={bannerFinding} />
+  );
 }

@@ -12,8 +12,9 @@
 .tracking-summary th, .tracking-summary td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
 .tracking-summary tbody th { font-weight: 500; }
 .tracking-measurement-reason { display: block; color: var(--muted); font-size: .875rem; }
-.tracking-summary .consent-banner-review { background: #f7f2ff; margin-bottom: 20px; }
-.tracking-summary .consent-banner-review h3 { margin-top: 0; }
+.tracking-no-choice { color: var(--muted); font-size: .875rem; }
+.tracking-no-choice p { margin: 6px 0 0; }
+.tracking-no-choice ul { margin: 6px 0 0; padding-inline-start: 18px; }
 .external-stage { margin: 8px 0 10px; }
 .external-stage + .external-stage { border-top: 1px solid var(--border); padding-top: 8px; }
 .tracking-summary td { font-variant-numeric: tabular-nums; }
@@ -34,11 +35,21 @@
 .tracking-cookie-count > summary:hover { text-decoration: underline; }
 .tracking-cookie-count > ul { list-style: none; padding: 0; margin: 10px 0 0; }
 .tracking-cookie-count > ul > li + li { margin-top: 8px; }
+.tracking-cookie-new {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: #233d86;
+  background: #eaf0ff;
+  font-size: .8rem;
+}
 .tracking-cookie-count .tracking-cookie dl { grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr)); }
 
 .tracking-cookie-review ul, .tracking-domain-review ul { margin: 8px 0; padding-left: 22px; }
 .tracking-domain-review { margin-bottom: 16px; }
 .tracking-domain-review p { margin-bottom: 6px; }
+.tracking-domain-review .external-service-contacts { margin-block: 0 12px; }
 .tracking-domain-review summary { cursor: pointer; width: fit-content; color: #303c9d; font-weight: 650; }
 .tracking-domain-review li { overflow-wrap: anywhere; }
 .tracking-domain-review .external-domain-list {

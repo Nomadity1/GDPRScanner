@@ -35,6 +35,8 @@ public sealed class WebsiteScanResult
     // Collections for cookie & network request observations
     public IReadOnlyCollection<CookieObservation> CookieObservations
     { get; init; } = Array.Empty<CookieObservation>();
+    public int? BeforeChoiceCookieSnapshotCount { get; init; }
+
     public IReadOnlyCollection<NetworkRequestObservation>
         NetworkRequestObservations
     { get; init; } =

@@ -45,16 +45,52 @@ function requestCount(stage) {
     : stage.savedCount;
 }
 
+const scenarioOrder = ["BeforeConsent", "Rejected", "Accepted"];
+
+function getServiceContacts(domains) {
+  const services = new Map();
+  for (const { service, stages } of domains) {
+    if (!service) continue;
+
+    for (const [state, stage] of stages) {
+      if (!scenarioOrder.includes(state) || requestCount(stage) === 0) continue;
+      if (!services.has(service)) services.set(service, new Set());
+      services.get(service).add(state);
+    }
+  }
+  return [...services].sort(([left, leftStates], [right, rightStates]) =>
+    scenarioOrder.findIndex(state => leftStates.has(state)) - scenarioOrder.findIndex(state => rightStates.has(state)) ||
+    left.localeCompare(right));
+}
+
 export default function ExternalConnections({ result, requestsByState, loading, needsReview }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const domains = groupConnections(result, requestsByState);
   const measured = Array.isArray(result?.observations) || Object.values(requestsByState).some(Array.isArray);
+  const completeComparison = scenarioOrder.every(state => Array.isArray(requestsByState[state]));
+  const serviceContacts = getServiceContacts(domains);
+  const listFormatter = new Intl.ListFormat(i18n.resolvedLanguage);
   const beforeOnly = domains.every(domain => domain.stages.size === 1 &&
     domain.stages.has("BeforeConsent") && requestCount(domain.stages.get("BeforeConsent")) > 0);
 
   return (
     <section className="tracking-domain-review" aria-label={t("external.title")}>
       <h3>{t("external.title")}</h3>
+      {serviceContacts.length > 0 && (
+        <ul className="external-service-contacts" aria-label={t("external.services")}>
+          {serviceContacts.map(([service, states]) => {
+            const onlyAfterYes = completeComparison && states.size === 1 && states.has("Accepted");
+            const when = listFormatter.format(scenarioOrder.filter(state => states.has(state))
+              .map(state => t(`external.when.${state}`)));
+
+            return (
+              <li key={service}>
+                {onlyAfterYes ? t("external.serviceOnlyYes", { service }) : t("external.serviceContacted", { service, when })}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {domains.length === 0 ? (
         <p>{t(loading ? "external.loading" : measured ? "external.none" : "external.unavailable")}</p>
       ) : (

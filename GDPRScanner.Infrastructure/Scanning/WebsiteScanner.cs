@@ -1,5 +1,6 @@
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Application.Services.Domains;
 using GDPRScanner.Application.Services.Network;
@@ -33,6 +34,8 @@ namespace GDPRScanner.Infrastructure.Scanning;
 // Class collecting information from a scanned webpage
 public class WebsiteScanner : IWebsiteScanner
 {
+    private static readonly TimeSpan NoChoiceFollowUpDelay = TimeSpan.FromSeconds(2);
+
     // Write stage and navigation diagnostics so a slow scan can be traced in Azure logs.
     private readonly ILogger<WebsiteScanner> _logger;
     private readonly IScanProgressReporter? _progress;
@@ -133,6 +136,7 @@ public class WebsiteScanner : IWebsiteScanner
         // ***********************************************************************
 
         IReadOnlyCollection<CookieObservation> cookieObservations;
+        var beforeChoiceCookieSnapshotCount = 1;
         IReadOnlyCollection<NetworkRequestObservation> networkObservations;
         ConsentObservation consentObservation;
         PrivacyPolicyLinkCandidate[] candidates;
@@ -194,20 +198,31 @@ public class WebsiteScanner : IWebsiteScanner
                         cancellationToken);
 
                 networkObservations = observer.GetNetworkObservations(finalUrl);
+
+                await ReportPhaseAsync(ScanPhase.ConsentDetection, cancellationToken);
+                var baselineConsent = await _consentScanner.ScanPageAsync(scanId, page, cancellationToken);
+                consentObservation = baselineConsent.Observation;
+
+                if (consentObservation is { DetectionStatus: ConsentDetectionStatus.Detected, PassiveConsentWordingDetected: true })
+                {
+                    // Keep the first snapshot so a cookie that disappears during the visit still counts.
+                    // Read again after banner detection and after a short wait without touching the page.
+                    var afterDetection = await observer.CaptureCookiesAsync(baselineContext, finalUrl, cancellationToken);
+                    await Task.Delay(NoChoiceFollowUpDelay, cancellationToken);
+                    var afterWait = await observer.CaptureCookiesAsync(baselineContext, finalUrl, cancellationToken);
+                    cookieObservations = cookieObservations
+                        .Concat(afterDetection)
+                        .Concat(afterWait)
+                        .DistinctBy(ConsentObservationIdentity.CookieKey)
+                        .ToArray();
+                    beforeChoiceCookieSnapshotCount = 3;
+                    networkObservations = observer.GetNetworkObservations(finalUrl);
+                }
             }
             finally
             {
                 observer.Stop(page);
             }
-
-            await ReportPhaseAsync(ScanPhase.ConsentDetection, cancellationToken);
-            // Detect the banner only after the baseline measurements are captured.
-            var baselineConsent = await _consentScanner.ScanPageAsync(
-                scanId,
-                page,
-                cancellationToken);
-
-            consentObservation = baselineConsent.Observation;
 
             await ReportPhaseAsync(ScanPhase.PolicyLinkDetection, cancellationToken);
             candidates = await page.Locator("a[href]")
@@ -256,6 +271,7 @@ public class WebsiteScanner : IWebsiteScanner
             // Reuse the baseline links without navigating away from the scanned page.
             CookieInformationObservation = new CookieInformationLocator().Locate(finalUrl, candidates),
             CookieObservations = cookieObservations,
+            BeforeChoiceCookieSnapshotCount = beforeChoiceCookieSnapshotCount,
             NetworkRequestObservations = networkObservations,
             ConsentObservation = consentObservation,
             RejectResult = rejectResult,

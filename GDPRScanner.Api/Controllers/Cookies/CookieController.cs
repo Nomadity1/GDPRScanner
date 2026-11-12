@@ -3,6 +3,7 @@ using GDPRScanner.Shared.Responses.Cookies;
 using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Shared.Enums;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
@@ -45,6 +46,7 @@ public sealed class CookieController(
         return Ok(new CookieObservationsResponse
         {
             ScanId = scanId,
+            BeforeChoiceCookieSnapshotCount = scan.Status == ScanStatus.Completed ? scan.BeforeChoiceCookieSnapshotCount : null,
 
             Observations = TrackingObservationMapper.MapMeasuredCookies(observations, requests, ConsentState.BeforeConsent)
         });

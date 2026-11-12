@@ -160,30 +160,45 @@ function ConsentFinding({ finding, compact = false }) {
 
   const isPassiveWording = finding.ruleId === passiveWordingRuleId;
 
+  const description = (
+    <p>
+      {t(`finding.${finding.ruleId}.description`, { defaultValue: finding.description })}
+      {isPassiveWording && (
+        <>{" "}<a href="https://pts.se/internet-och-telefoni/kakor-cookies/" target="_blank" rel="noreferrer">{t("finding.pts")}</a></>
+      )}
+    </p>
+  );
+  const evidenceList = finding.supportingObservationIds.length > 0 && (
+    <ul>
+      {finding.supportingObservationIds.map(id => (
+        <li key={id}><ObservationEvidence evidence={evidenceById.get(id)} id={id} /></li>
+      ))}
+    </ul>
+  );
+
+  if (compact) {
+    return (
+      <details className="consent-wording">
+        <summary>{t("finding.bannerDisclosure")}</summary>
+        {evidenceList}
+        {description}
+      </details>
+    );
+  }
+
   return (
-    <article className={`finding-card consent-finding${compact ? " consent-banner-review" : ""}`} data-type={finding.type}>
+    <article className="finding-card consent-finding" data-type={finding.type}>
       <h3>{t(`finding.${finding.ruleId}.title`, { defaultValue: finding.title })}</h3>
       <p><strong>{t(`finding.type.${finding.type}`, { defaultValue: t("finding.type.unknown") })}</strong></p>
-      <p>
-        {t(`finding.${finding.ruleId}.description`, { defaultValue: finding.description })}
-        {isPassiveWording && (
-          <>{" "}<a href="https://pts.se/internet-och-telefoni/kakor-cookies/" target="_blank" rel="noreferrer">{t("finding.pts")}</a></>
-        )}
-      </p>
+      {description}
       {finding.ruleId === "CONSENT-COOKIE-002" && (
         <p>This count compares “Yes” with both “Before the choice” and “No”. The overview compares “Yes” only with “Before the choice”.</p>
       )}
 
-      {finding.supportingObservationIds.length > 0 && (
-        <details className="finding-evidence" open={isPassiveWording && !compact || undefined}>
-          <summary>{compact ? t("finding.bannerDisclosure") : `Supporting observations (${finding.supportingObservationIds.length})`}</summary>
-          <ul>
-            {finding.supportingObservationIds.map((id) => (
-              <li key={id}>
-                <ObservationEvidence evidence={evidenceById.get(id)} id={id} />
-              </li>
-            ))}
-          </ul>
+      {evidenceList && (
+        <details className="finding-evidence" open={isPassiveWording || undefined}>
+          <summary>Supporting observations ({finding.supportingObservationIds.length})</summary>
+          {evidenceList}
         </details>
       )}
     </article>

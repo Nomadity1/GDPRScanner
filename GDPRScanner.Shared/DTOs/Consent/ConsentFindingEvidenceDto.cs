@@ -11,4 +11,6 @@ public sealed class ConsentFindingEvidenceDto
     public bool? Secure { get; init; }
     public string? RequestUrl { get; init; }
     public string? ResourceType { get; init; }
+    public string? MatchedText { get; init; }
+    public string? SourcePageUrl { get; init; }
 }

@@ -44,7 +44,7 @@ function groupExternalRequests(requests) {
     Number(b.reviewFirst) - Number(a.reviewFirst) || a.name.localeCompare(b.name));
 }
 
-function TrackingSummary({ cookies, requests, reject, accept }) {
+function TrackingSummary({ cookies, requests, reject, accept, bannerFinding }) {
   const rejectComparison = reject?.status === "Completed" ? reject.comparison : null;
   const acceptComparison = accept?.status === "Completed" ? accept.comparison : null;
   const remaining = cookieList(rejectComparison?.remainingCookies)?.length;
@@ -68,7 +68,8 @@ function TrackingSummary({ cookies, requests, reject, accept }) {
   const externalDomainCount = externalDomains.length;
   const domainLabel = externalDomainCount === 1 ? "external domain" : "external domains";
 
-  const hasReviewItems = beforeIssues > 0 || cookies.reject?.length > 0 || cookies.reject === null || externalDomainCount > 0;
+  const hasReviewItems = bannerFinding || beforeIssues > 0 || cookies.reject?.length > 0 ||
+    cookies.reject === null || externalDomainCount > 0;
 
   return (
     <div className="tracking-summary">
@@ -102,6 +103,7 @@ function TrackingSummary({ cookies, requests, reject, accept }) {
       {hasReviewItems && (
         <h3>What to review</h3>
       )}
+      {bannerFinding}
       {cookies.reject?.length > 0 ? (
         <div className="tracking-cookie-review">
           <p>
@@ -220,34 +222,40 @@ export default function TrackingOverview({ scanId }) {
   };
 
   return (
-    <section className="result-group tracking-overview" aria-label="Cookies and external services">
-      <header className="result-group-heading"><h2>Cookies and external services</h2></header>
-      {current ? (
-        <TrackingSummary cookies={cookies} requests={current.requests} reject={reject} accept={accept} />
-      ) : <p role="status">Loading the summary…</p>}
-      <CookieInformationOverview scanId={scanId} compact />
-      {current && (
-        <div className="tracking-disclosures">
-          <details>
-            <summary>View external services</summary>
-            <ThirdPartyOverviewLoader scanId={scanId} />
-          </details>
-          <details>
-            <summary>View network requests and comparisons</summary>
-            <div>
-              <ConsentResultLoader scanId={scanId} />
-              <div className="observation-card">
-                {current.requests
-                  ? <NetworkObservations observations={current.requests} />
-                  : <p>Network observations before consent are unavailable.</p>}
-              </div>
-              <RejectResult reject={reject} showCookies={false} />
-              <AcceptResult accept={accept} showCookies={false} />
-              <ConsentFindings scanId={scanId} scenarioResults={current.scenarios} />
+    <ConsentFindings scanId={current?.scanId} scenarioResults={current?.scenarios}>
+      {({ bannerFinding, analysis }) => (
+        <section className="result-group tracking-overview" aria-label="Cookies and external services">
+          <header className="result-group-heading"><h2>Cookies and external services</h2></header>
+          {current ? (
+            <TrackingSummary
+              cookies={cookies} requests={current.requests} reject={reject} accept={accept} bannerFinding={bannerFinding}
+            />
+          ) : <p role="status">Loading the summary…</p>}
+          <CookieInformationOverview scanId={scanId} compact />
+          {current && (
+            <div className="tracking-disclosures">
+              <details>
+                <summary>View external services</summary>
+                <ThirdPartyOverviewLoader scanId={scanId} />
+              </details>
+              <details>
+                <summary>View network requests and comparisons</summary>
+                <div>
+                  <ConsentResultLoader scanId={scanId} />
+                  <div className="observation-card">
+                    {current.requests
+                      ? <NetworkObservations observations={current.requests} />
+                      : <p>Network observations before consent are unavailable.</p>}
+                  </div>
+                  <RejectResult reject={reject} showCookies={false} />
+                  <AcceptResult accept={accept} showCookies={false} />
+                  {analysis}
+                </div>
+              </details>
             </div>
-          </details>
-        </div>
+          )}
+        </section>
       )}
-    </section>
+    </ConsentFindings>
   );
 }

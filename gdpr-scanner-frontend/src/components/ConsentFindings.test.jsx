@@ -36,6 +36,29 @@ test("loads and displays consent findings for the scan", async () => {
   expect(screen.getByText("cookie-1")).toBeInTheDocument();
 });
 
+test("shows the banner wording as evidence even without consent comparisons", async () => {
+  const title = "The banner appears to treat continued use as consent";
+  const matchedText = "Om du fortsätter att använda denna webbplats kommer vi att anta att du godkänner detta.";
+  getRejectResult.mockResolvedValue({ reject: { status: "SettingsUnsupported" } });
+  getAcceptResult.mockResolvedValue({ accept: { status: "ControlMissing" } });
+  getConsentComparisonFindings.mockResolvedValue([{
+    ruleId: "CONSENT-BANNER-001",
+    title,
+    description: "Review the banner wording.",
+    type: "ManualReviewRequired",
+    supportingObservationIds: ["banner-1"],
+    evidence: [{ observationId: "banner-1", kind: "ConsentBanner", matchedText }],
+  }]);
+
+  render(<ConsentFindings scanId="one" />);
+
+  expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+  expect(screen.getByText(matchedText)).toBeVisible();
+  expect(screen.getByText("Manual review required")).toBeVisible();
+  expect(screen.getByRole("link", { name: "PTS guidance on cookies" }))
+    .toHaveAttribute("href", "https://pts.se/internet-och-telefoni/kakor-cookies/");
+});
+
 test("shows the empty message only after the API returns no findings", async () => {
   getConsentComparisonFindings.mockResolvedValue([]);
 

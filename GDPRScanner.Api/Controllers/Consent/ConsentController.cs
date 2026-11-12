@@ -47,6 +47,9 @@ public sealed class ConsentController(
                 DetectionStatus = observation.DetectionStatus.ToString(),
                 AcceptControlDetected = observation.AcceptControlDetected,
                 RejectControlDetected = observation.RejectControlDetected,
+                SettingsControlDetected = observation.SettingsControlDetected,
+                PassiveConsentWordingDetected = observation.PassiveConsentWordingDetected,
+                PassiveConsentWordingText = observation.PassiveConsentWordingText,
                 ErrorMessage = observation.ErrorMessage
             }
         });

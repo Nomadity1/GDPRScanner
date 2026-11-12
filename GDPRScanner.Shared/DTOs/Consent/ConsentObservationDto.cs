@@ -12,6 +12,9 @@ public sealed class ConsentObservationDto
     public string DetectionStatus { get; init; } = string.Empty;
     public bool AcceptControlDetected { get; init; }
     public bool RejectControlDetected { get; init; }
+    public bool SettingsControlDetected { get; init; }
+    public bool PassiveConsentWordingDetected { get; init; }
+    public string? PassiveConsentWordingText { get; init; }
 
     // A general detection error; technical exception details remain in server logs.
     public string? ErrorMessage { get; init; }

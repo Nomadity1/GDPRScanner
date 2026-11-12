@@ -110,6 +110,7 @@ builder.Services.AddScoped<IConsentAnalysisRule, CookiesWithoutSecureRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, CookiesRemainingAfterRejectRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, RequestsRemainingAfterRejectRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, ThirdPartyRequestsBeforeConsentRule>();
+builder.Services.AddScoped<IConsentAnalysisRule, PassiveConsentWordingRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, CookiesObservedOnlyAfterAcceptRule>();
 builder.Services.AddScoped<IConsentAnalysisRule, RequestsObservedOnlyAfterAcceptRule>();
 // --------------------------------------------------------------

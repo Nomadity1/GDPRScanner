@@ -2,6 +2,7 @@ using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Shared.DTOs.Consent;
 using GDPRScanner.Shared.Responses.Consent;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,8 @@ public sealed class ConsentFindingsController(
     ICookieObservationStore cookieStore,
     INetworkObservationStore networkStore,
     IRejectResultStore rejectStore,
-    IAcceptResultStore acceptStore) : ControllerBase
+    IAcceptResultStore acceptStore,
+    IConsentObservationStore consentStore) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyCollection<ConsentFindingResponse>>>
@@ -55,6 +57,20 @@ public sealed class ConsentFindingsController(
         var accept = await acceptStore.GetAsync(scanId, cancellationToken);
 
         var evidence = new Dictionary<Guid, ConsentFindingEvidenceDto>();
+        var banner = await consentStore.GetAsync(scanId, cancellationToken);
+        if (banner is { PassiveConsentWordingDetected: true })
+        {
+            evidence.Add(banner.Id, new ConsentFindingEvidenceDto
+            {
+                ObservationId = banner.Id,
+                Kind = "ConsentBanner",
+                Domain = Uri.TryCreate(banner.SourcePageUrl, UriKind.Absolute, out var url) ? url.Host : string.Empty,
+                ConsentState = nameof(ConsentState.BeforeConsent),
+                MatchedText = banner.PassiveConsentWordingText,
+                SourcePageUrl = banner.SourcePageUrl
+            });
+        }
+
         var cookies = beforeCookies.Concat(reject?.Scenario.Cookies ?? [])
             .Concat(accept?.Scenario.Cookies ?? []);
         foreach (var cookie in cookies)

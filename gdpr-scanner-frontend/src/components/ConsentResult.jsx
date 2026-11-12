@@ -33,6 +33,12 @@ export default function ConsentResult({ consent }) {
               <dt>Direct Reject control</dt>
               <dd>{consent.rejectControlDetected ? "Detected" : "Not detected"}</dd>
             </div>
+            {typeof consent.settingsControlDetected === "boolean" && (
+              <div>
+                <dt>Cookie settings control</dt>
+                <dd>{consent.settingsControlDetected ? "Detected" : "Not detected"}</dd>
+              </div>
+            )}
           </dl>
         </>
       )}

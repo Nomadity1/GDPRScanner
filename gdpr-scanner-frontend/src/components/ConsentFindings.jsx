@@ -3,7 +3,9 @@ import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "
 
 import ConsentStateBadge from "./ConsentStateBadge";
 
-export default function ConsentFindings({ scanId, scenarioResults }) {
+const passiveWordingRuleId = "CONSENT-BANNER-001";
+
+export default function ConsentFindings({ scanId, scenarioResults, children }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -55,9 +57,27 @@ export default function ConsentFindings({ scanId, scenarioResults }) {
     };
   }, [scanId, scenarioResults]);
 
-  if (!scanId) return null;
-
   const current = snapshot?.scanId === scanId ? snapshot : null;
+  const findings = current?.findings?.filter(finding =>
+    typeof finding.ruleId === "string" && finding.ruleId.startsWith("CONSENT-")) ?? [];
+  const bannerFinding = children ? findings.find(finding => finding.ruleId === passiveWordingRuleId) : null;
+  const analysis = scanId ? (
+    <ConsentAnalysis
+      current={current}
+      findings={findings.filter(finding => finding !== bannerFinding)}
+      hasBannerFinding={Boolean(bannerFinding)}
+      showAddedCookieNote={!scenarioResults}
+    />
+  ) : null;
+
+  // Share one response between the finding in the overview and the detailed analysis.
+  return children ? children({
+    bannerFinding: bannerFinding ? <ConsentFinding finding={bannerFinding} /> : null,
+    analysis,
+  }) : analysis;
+}
+
+function ConsentAnalysis({ current, findings, hasBannerFinding, showAddedCookieNote }) {
   if (!current || current.error) {
     return (
       <section>
@@ -68,12 +88,6 @@ export default function ConsentFindings({ scanId, scenarioResults }) {
       </section>
     );
   }
-
-  const consentFindings = current.findings.filter(
-    (finding) =>
-      typeof finding.ruleId === "string" &&
-      finding.ruleId.startsWith("CONSENT-"),
-  );
 
   const { reject, accept } = current;
   const rejectCompared = reject?.status === "Completed" && reject.comparison != null;
@@ -105,22 +119,24 @@ export default function ConsentFindings({ scanId, scenarioResults }) {
         </div>
       )}
 
-      {!scenarioResults && addedCookies !== null && addedCookies > 0 && (
+      {showAddedCookieNote && addedCookies !== null && addedCookies > 0 && (
         <p>{addedCookies} {addedCookies === 1 ? "cookie was" : "cookies were"} added after acceptance compared with Before consent.
           {" "}Their purposes and whether they require consent need manual review.</p>
       )}
 
-      {consentFindings.length === 0 && (
-        <p>{limited
-          ? "No consent-related findings are available from the rules that could be evaluated. Some rules require comparisons that were unavailable."
-          : "No consent-related findings were returned for the completed comparisons. This does not confirm that the website meets consent requirements."}</p>
+      {findings.length === 0 && (
+        <p>{hasBannerFinding
+          ? "No additional consent findings were returned."
+          : limited
+            ? "No consent-related findings are available from the rules that could be evaluated. Some rules require comparisons that were unavailable."
+            : "No consent-related findings were returned for the completed comparisons. This does not confirm that the website meets consent requirements."}</p>
       )}
 
-      {consentFindings.length > 0 && (
+      {findings.length > 0 && (
         <p>Use these findings to decide what to review. GDPR compliance requires a separate assessment.</p>
       )}
 
-      {consentFindings.map((finding) => (
+      {findings.map((finding) => (
         <ConsentFinding
           key={finding.ruleId + finding.supportingObservationIds.join("-")}
           finding={finding}
@@ -142,17 +158,24 @@ function ConsentFinding({ finding }) {
     (finding.evidence ?? []).map((evidence) => [evidence.observationId, evidence]),
   );
 
+  const isPassiveWording = finding.ruleId === passiveWordingRuleId;
+
   return (
     <article className="finding-card consent-finding" data-type={finding.type}>
       <h3>{finding.title}</h3>
       <p><strong>{findingLabels[finding.type] ?? "Finding"}</strong></p>
-      <p>{finding.description}</p>
+      <p>
+        {finding.description}
+        {isPassiveWording && (
+          <>{" "}<a href="https://pts.se/internet-och-telefoni/kakor-cookies/" target="_blank" rel="noreferrer">PTS guidance on cookies</a></>
+        )}
+      </p>
       {finding.ruleId === "CONSENT-COOKIE-002" && (
         <p>This count compares “Yes” with both “Before the choice” and “No”. The overview compares “Yes” only with “Before the choice”.</p>
       )}
 
       {finding.supportingObservationIds.length > 0 && (
-        <details className="finding-evidence">
+        <details className="finding-evidence" open={isPassiveWording || undefined}>
           <summary>Supporting observations ({finding.supportingObservationIds.length})</summary>
           <ul>
             {finding.supportingObservationIds.map((id) => (
@@ -170,6 +193,16 @@ function ConsentFinding({ finding }) {
 function ObservationEvidence({ evidence, id }) {
   if (!evidence) {
     return <>Observation details unavailable (reference <code>{id}</code>)</>;
+  }
+
+  if (evidence.kind === "ConsentBanner") {
+    return (
+      <>
+        <strong>Original banner text</strong>
+        <blockquote>{evidence.matchedText}</blockquote>
+        {evidence.sourcePageUrl && <div>{evidence.sourcePageUrl}</div>}
+      </>
+    );
   }
 
   return (

@@ -242,6 +242,8 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
 
         // Reject detection is independent of whether Accept was found.
         var rejectControl = await FindRejectControlAsync(detectedBanner, cancellationToken);
+        var settingsControl = await FindControlAsync(detectedBanner, ConsentActionLabels.OpenSettings, cancellationToken);
+        var bannerText = await detectedBanner.InnerTextAsync().WaitAsync(cancellationToken);
 
         var acceptSelector = await GetSelectorAsync(
             acceptControl,
@@ -262,14 +264,15 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
                 SourcePageUrl = sourcePageUrl,
                 DetectionStatus = ConsentDetectionStatus.Detected,
                 AcceptControlDetected = acceptControl is not null,
-                RejectControlDetected = rejectControl is not null
+                RejectControlDetected = rejectControl is not null,
+                SettingsControlDetected = settingsControl is not null,
+                PassiveConsentWordingText = PassiveConsentWording.Find(bannerText)
             },
             AcceptSelector = acceptSelector,
             RejectSelector = rejectSelector,
-            PreferencesBannerSelector = rejectControl is null &&
-                await FindControlAsync(detectedBanner, ConsentActionLabels.OpenSettings, cancellationToken) is not null
-                    ? await GetSelectorAsync(detectedBanner, cancellationToken)
-                    : null
+            PreferencesBannerSelector = rejectControl is null && settingsControl is not null
+                ? await GetSelectorAsync(detectedBanner, cancellationToken)
+                : null
         };
     }
 

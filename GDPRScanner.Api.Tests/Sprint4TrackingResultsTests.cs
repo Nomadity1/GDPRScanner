@@ -3,6 +3,7 @@ using System.Text.Json;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
@@ -23,6 +24,7 @@ public sealed class Sprint4TrackingResultsTests
     public async Task CompletedScan_ExposesTrackingResultsAcrossAllConsentScenarios()
     {
         const string url = "https://example.com/";
+        const string bannerText = "By continuing to use this website, you agree to cookies.";
         var expiry = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         CookieObservation Cookie(ConsentState state) =>
             new("wp_consent_statistics", "example.com", "/", false, true, "Lax", expiry, state, CookiePartyType.FirstParty);
@@ -46,6 +48,16 @@ public sealed class Sprint4TrackingResultsTests
                     SourcePageUrl = source
                 },
                 CookieInformationObservation = CookieInformationObservation.Found(source, url + "cookies", "Cookie Policy"),
+                ConsentObservation = new ConsentObservation
+                {
+                    ScanId = id,
+                    SourcePageUrl = source,
+                    DetectionStatus = ConsentDetectionStatus.Detected,
+                    AcceptControlDetected = true,
+                    RejectControlDetected = true,
+                    SettingsControlDetected = true,
+                    PassiveConsentWordingText = bannerText
+                },
                 CookieObservations = [Cookie(ConsentState.BeforeConsent)],
                 NetworkRequestObservations = [Request(ConsentState.BeforeConsent)],
                 RejectResult = new RejectScanResult
@@ -132,7 +144,21 @@ public sealed class Sprint4TrackingResultsTests
             Assert.Equal(2, row.GetProperty("requestCount").GetInt32());
         }
 
+        var consent = (await Read("consent")).GetProperty("consent");
+        Assert.True(consent.GetProperty("settingsControlDetected").GetBoolean());
+        Assert.True(consent.GetProperty("passiveConsentWordingDetected").GetBoolean());
+        Assert.Equal(bannerText, consent.GetProperty("passiveConsentWordingText").GetString());
+
         var findings = await Read("consent-findings");
+        var bannerFinding = Assert.Single(findings.EnumerateArray(),
+            finding => finding.GetProperty("ruleId").GetString() == "CONSENT-BANNER-001");
+        Assert.Equal("ManualReviewRequired", bannerFinding.GetProperty("type").GetString());
+        Assert.Equal("The banner appears to treat continued use as consent", bannerFinding.GetProperty("title").GetString());
+        var bannerEvidence = Single(bannerFinding, "evidence");
+        Assert.Equal(consent.GetProperty("id").GetGuid(), bannerEvidence.GetProperty("observationId").GetGuid());
+        Assert.Equal("ConsentBanner", bannerEvidence.GetProperty("kind").GetString());
+        Assert.Equal(bannerText, bannerEvidence.GetProperty("matchedText").GetString());
+        Assert.Equal(url, bannerEvidence.GetProperty("sourcePageUrl").GetString());
         var trackingFinding = Assert.Single(findings.EnumerateArray(),
             finding => finding.GetProperty("ruleId").GetString() == "CONSENT-REQUEST-004");
         Assert.Equal(baselineRequest.GetProperty("id").GetGuid(),

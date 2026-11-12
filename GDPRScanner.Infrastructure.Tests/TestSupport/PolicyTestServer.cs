@@ -105,7 +105,8 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                 else switch (path)
                 {
                     case "/":
-                        body = "<html><body><a href='/redirect-policy'>Integritetspolicy</a></body></html>";
+                        body = "<html><body><a href='/redirect-policy'>Integritetspolicy</a>" +
+                            "<a href='/kakor'>Om kakor</a></body></html>";
                         break;
                     case "/english":
                         body = "<html><body><a href='/redirect-policy'>Privacy Policy</a></body></html>";
@@ -114,6 +115,7 @@ internal sealed class PolicyTestServer : IAsyncDisposable
                         body = "<html><body>" +
                             string.Concat(Enumerable.Range(0, 200).Select(i => $"<a href='/item-{i}'>Menu {i}</a>")) +
                             "<a href='/redirect-policy'>Personuppgiftspolicy - Privacy Policy</a>" +
+                            "<a href='/cookie-policy'>Cookie Policy</a>" +
                             "<script>setInterval(() => { const a = document.createElement('a');" +
                             "a.href='/banner'; a.innerText='Banner'; document.body.prepend(a); }, 5);</script>" +
                             "</body></html>";

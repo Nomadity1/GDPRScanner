@@ -1,20 +1,7 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cancelScan, getScanStatus } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
-
-const phaseMessages = {
-  StartingBrowser: "Starting browser...",
-  Baseline: "Inspecting cookies and network requests...",
-  ConsentDetection: "Looking for a consent banner...",
-  PolicyLinkDetection: "Looking for a privacy-policy link...",
-  Reject: "Testing Reject...",
-  Accept: "Testing Accept...",
-  StartingPolicyBrowser: "Starting browser for the privacy policy...",
-  RetrievingPolicy: "Retrieving the privacy policy...",
-  AnalysingPolicy: "Analysing the privacy policy...",
-  ClosingBrowser: "Closing browser...",
-  SavingResults: "Saving scan results...",
-};
 
 function formatElapsed(seconds) {
   const whole = Math.max(0, Math.floor(seconds));
@@ -50,6 +37,7 @@ function mergeSnapshot(previous, scanId, values) {
 }
 
 export default function ScanStatus({ scanId, children }) {
+  const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
   const [cancelRequest, setCancelRequest] = useState(null);
   const currentStatus = snapshot?.scanId === scanId ? snapshot.status : null;
@@ -183,7 +171,7 @@ export default function ScanStatus({ scanId, children }) {
   const current = snapshot?.scanId === scanId ? snapshot : {};
   const { status, errorMessage, connectionError } = current;
   const connectionState = current.connectionState ?? "Connecting";
-  const phaseMessage = phaseMessages[current.phase];
+  const phaseMessage = current.phase ? t(`scan.phase.${current.phase}`, { defaultValue: "" }) : "";
   const isProcessing = status === "Running" || status === "Cancelling";
   const elapsedSeconds = typeof current.elapsedSeconds === "number"
     ? current.elapsedSeconds + (isProcessing ? Math.max(0, clockNow - (current.receivedAt ?? clockNow)) / 1000 : 0)
@@ -194,14 +182,10 @@ export default function ScanStatus({ scanId, children }) {
   const cancellationError = cancelRequest?.scanId === scanId ? cancelRequest.error : null;
   const canCancel = status === "Queued" || status === "Running" || status === "Cancelling";
 
-  let message = "Fetching scan status...";
-  if (status === "Queued") message = "Waiting for the scan to start...";
-  if (status === "Running") message = phaseMessage || "Scanning...";
-  if (status === "Completed") message = "Scan completed.";
-  if (status === "Cancelled") message = "Scan cancelled.";
-  if (cancellationPending && !finishedStatuses.has(status)) message = "Cancelling scan...";
-  if (status === "Failed")
-    message = errorMessage || "The scan could not be completed.";
+  let message = t(`scan.status.${status ?? "fetching"}`, { defaultValue: t("scan.status.fetching") });
+  if (status === "Running" && phaseMessage) message = phaseMessage;
+  if (cancellationPending && !finishedStatuses.has(status)) message = t("scan.status.Cancelling");
+  if (status === "Failed" && errorMessage) message = errorMessage;
 
   return (
     <div className="scan-status" data-status={status}>
@@ -210,21 +194,21 @@ export default function ScanStatus({ scanId, children }) {
       </div>
       {status === "Cancelling" && phaseMessage && <p className="scan-progress-detail">{phaseMessage}</p>}
       {elapsedSeconds !== null && (
-        <p className="scan-progress-time" role="timer" aria-label="Scan elapsed time" aria-live="off">
-          {isProcessing ? "Elapsed" : "Duration"}: {formatElapsed(elapsedSeconds)}
+        <p className="scan-progress-time" role="timer" aria-label={t("scan.timeLabel")} aria-live="off">
+          {t(isProcessing ? "scan.elapsed" : "scan.duration", { time: formatElapsed(elapsedSeconds) })}
         </p>
       )}
       {/* A separate row keeps the cancel button from moving with the status text. */}
       {canCancel && (
         <div className="scan-cancel-action">
           <button type="button" className="scan-cancel-button" onClick={handleCancel} disabled={cancellationPending}>
-            {cancellationPending ? "Cancelling..." : "Cancel scan"}
+            {t(cancellationPending ? "scan.cancelling" : "scan.cancel")}
           </button>
         </div>
       )}
       {cancellationError && !finishedStatuses.has(status) && <p role="alert">{cancellationError}</p>}
       {connectionState !== "Connected" && (
-        <p>Live updates: {connectionState}...</p>
+        <p>{t(`scan.live.${connectionState}`)}</p>
       )}
       {connectionError && <p role="alert">{connectionError}</p>}
 

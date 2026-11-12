@@ -13,5 +13,6 @@ public sealed class ConsentScanResult
     public string? AcceptSelector { get; init; } //Describes how Infrastructure can find the accept control on the page. It is used for further analysis and testing.
 
     public string? RejectSelector { get; init; }  //Describes how Infrastructure can find the reject control on the page. It is used for further analysis and testing.
+    public string? PreferencesBannerSelector { get; init; }
     
     }

@@ -45,7 +45,7 @@ public class CookiePartyEndpointTests
         var id = Guid.NewGuid();
         factory.Services.GetRequiredService<IScanStateStore>().Add(new ScanState
         {
-            Id = id, Url = "https://example.com", Status = ScanStatus.Completed
+            Id = id, Url = "https://example.com", Status = ScanStatus.Completed, BeforeChoiceCookieSnapshotCount = 3
         });
         var state = endpoint == "reject" ? ConsentState.Rejected
             : endpoint == "accept" ? ConsentState.Accepted : ConsentState.BeforeConsent;
@@ -92,7 +92,10 @@ public class CookiePartyEndpointTests
         }
 
         if (endpoint == "cookies")
+        {
+            Assert.Equal(3, body.GetProperty("beforeChoiceCookieSnapshotCount").GetInt32());
             AssertCookie(Assert.Single(body.GetProperty("observations").EnumerateArray()));
+        }
         else
         {
             var scenario = body.GetProperty(endpoint);

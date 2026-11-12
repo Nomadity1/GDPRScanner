@@ -34,7 +34,7 @@ public sealed class BeforeConsentObserver(ICookiePartyClassifier cookiePartyClas
     {
         ArgumentNullException.ThrowIfNull(browserContext);
         cancellationToken.ThrowIfCancellationRequested();
-        var cookies = await browserContext.CookiesAsync();
+        var cookies = await browserContext.CookiesAsync().WaitAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         // Compare every cookie with the main page after redirects, never with a request or iframe URL.
         // The classifier returns Unknown when either domain cannot be determined.

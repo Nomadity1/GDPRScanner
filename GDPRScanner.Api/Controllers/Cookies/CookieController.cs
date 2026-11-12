@@ -1,7 +1,9 @@
+using GDPRScanner.Api.Mapping;
 using GDPRScanner.Shared.Responses.Cookies;
-using GDPRScanner.Shared.DTOs.Cookies;
-using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Network;
+using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Shared.Enums;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +13,7 @@ namespace GDPRScanner.Api.Controllers.Cookies;
 [Route("api/scans/{scanId:guid}/cookies")]
 public sealed class CookieController(
     CookieResultService results,
+    NetworkResultService networkResults,
     IScanStateStore scanStateStore) : ControllerBase
 {
     [HttpGet]
@@ -36,24 +39,16 @@ public sealed class CookieController(
             scanId,
             cancellationToken);
 
+        var requests = observations.Count > 0
+            ? await networkResults.GetAsync(scanId, cancellationToken)
+            : [];
+
         return Ok(new CookieObservationsResponse
         {
             ScanId = scanId,
+            BeforeChoiceCookieSnapshotCount = scan.Status == ScanStatus.Completed ? scan.BeforeChoiceCookieSnapshotCount : null,
 
-            Observations = observations.Select(cookie =>
-                new CookieObservationDto
-                {
-                    Id = cookie.Id,
-                    Name = cookie.Name,
-                    Domain = cookie.Domain,
-                    Path = cookie.Path,
-                    Secure = cookie.Secure,
-                    HttpOnly = cookie.HttpOnly,
-                    SameSite = cookie.SameSite,
-                    ExpiresAtUtc = cookie.ExpiresAtUtc,
-                    ConsentState = cookie.ConsentState.ToString(),
-                    PartyType = cookie.PartyType.ToString()
-                }).ToArray()
+            Observations = TrackingObservationMapper.MapMeasuredCookies(observations, requests, ConsentState.BeforeConsent)
         });
     }
 }

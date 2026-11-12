@@ -1,3 +1,7 @@
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Domains;
+using GDPRScanner.Application.Services.Network;
+using GDPRScanner.Infrastructure.Domains;
 using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Infrastructure.Scanning.Consent;
@@ -5,6 +9,8 @@ using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Domain.Enums.Cookies;
+using GDPRScanner.Domain.Enums.Network;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Consent;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -81,6 +87,77 @@ public class ConsentPageIntegrationTests
         Assert.NotEmpty(result.NetworkRequestObservations);
         Assert.All(result.NetworkRequestObservations, observation =>
             Assert.Equal(ConsentState.BeforeConsent, observation.ConsentState));
+    }
+
+    [Fact]
+    public async Task Reject_CollectsAndDistinguishesConsentPreferenceAnalyticsAndUnknownCookies()
+    {
+        const string site = "https://shop.example.com/";
+        const string analyticsUrl = "https://www.google-analytics.com/g/collect";
+        const string unknownCookie = "gdpr_scanner_fixture_unregistered_37";
+        // Only Reject writes these cookies and sends the analytics request.
+        const string html = $$"""
+            <!doctype html><html><body>
+                <div role="dialog" aria-label="Cookie consent">
+                    <p>We use cookies.</p>
+                    <button id="accept">Accept all</button>
+                    <button id="reject">Reject all</button>
+                </div>
+                <script>
+                    document.querySelector('#reject').addEventListener('click', () => {
+                        document.cookie = 'wp_consent_marketing=deny; Path=/';
+                        document.cookie = '_ga=fixture; Path=/';
+                        document.cookie = '{{unknownCookie}}=fixture; Path=/';
+                        fetch('{{analyticsUrl}}', { mode: 'no-cors' });
+                    });
+                </script>
+            </body></html>
+            """;
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        await using var context = await browser.NewContextAsync();
+        // Serve both origins inside Chromium so no analytics data leaves the test.
+        await context.RouteAsync("**/*", route => route.Request.Url switch
+        {
+            site => route.FulfillAsync(new() { ContentType = "text/html", Body = html }),
+            analyticsUrl => route.FulfillAsync(new() { Status = 204 }),
+            _ => route.AbortAsync()
+        });
+
+        var page = await context.NewPageAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await page.GotoAsync(site).WaitAsync(timeout.Token);
+        Assert.Empty(await context.CookiesAsync());
+
+        var detector = new ConsentScanner(NullLogger<ConsentScanner>.Instance);
+        var consent = await detector.ScanPageAsync(Guid.NewGuid(), page, timeout.Token);
+        Assert.True(consent.Observation.RejectControlDetected);
+
+        var domains = new DomainPartyClassifier(new PublicSuffixDomainResolver());
+        var rejectScanner = new RejectPageScanner(new CookiePartyClassifier(domains), new NetworkPartyClassifier(domains));
+        var result = await rejectScanner.ScanAsync(page, consent, timeout.Token);
+
+        Assert.Equal(RejectScenarioStatus.Completed, result.Status);
+        Assert.Equal(RejectionMethod.DirectControl, result.RejectionMethod);
+        Assert.Equal(3, result.Cookies.Count);
+        Assert.All(result.Cookies, cookie =>
+        {
+            Assert.Equal(ConsentState.Rejected, cookie.ConsentState);
+            Assert.Equal(CookiePartyType.FirstParty, cookie.PartyType);
+        });
+        var request = Assert.Single(result.NetworkRequests, observation => observation.RequestUrl == analyticsUrl);
+        Assert.Equal(ConsentState.Rejected, request.ConsentState);
+        Assert.Equal(NetworkPartyType.ThirdParty, request.PartyType);
+
+        var assessments = CookiePurposeAssessor.Assess(result.Cookies, result.NetworkRequests, ConsentState.Rejected);
+        var byName = result.Cookies.ToDictionary(cookie => cookie.Name, cookie => assessments[cookie.Id]);
+        Assert.Equal("savesChoice", byName["wp_consent_marketing"].Kind);
+        Assert.Equal("marketing", byName["wp_consent_marketing"].ConsentCategory);
+        Assert.Equal("possibleIssue", byName["_ga"].Kind);
+        Assert.Equal("analytics", byName["_ga"].Purpose);
+        Assert.Equal("manualReview", byName[unknownCookie].Kind);
+        Assert.Null(byName[unknownCookie].CatalogHint);
     }
 
     [Fact]

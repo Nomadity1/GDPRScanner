@@ -14,7 +14,7 @@ using Microsoft.Playwright;
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
 /// <summary>
-/// Prefers a detected direct Reject control and otherwise tries a supported Cookiebot settings flow.
+/// Prefers a detected direct Reject control and otherwise tries a recognized cookie settings flow.
 /// Settings are confirmed only after all optional categories are verified as off; necessary cookies are untouched.
 /// Measures cookies and requests using the existing page and preserves the rejection method even if measurement fails.
 /// Unsupported settings and browser errors become scenario outcomes; cancellation still stops the scan.
@@ -67,6 +67,7 @@ public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifi
     {
         ILocator rejectControl;
         var method = RejectionMethod.DirectControl;
+        ConsentPreferenceSettings? preferences = null;
         if (!consentResult.Observation.RejectControlDetected ||
             string.IsNullOrWhiteSpace(consentResult.RejectSelector))
         {
@@ -74,7 +75,13 @@ public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifi
                 return new RejectScanResult { Status = RejectScenarioStatus.ControlMissing,
                     ErrorMessage = "No consent banner or direct Reject control was detected." };
 
-            var preparation = await CookiebotRejectSettings.PrepareAsync(page, cancellationToken);
+            if (consentResult.PreferencesBannerSelector is { } selector &&
+                await page.Locator(CookiebotRejectSettings.Root).CountAsync().WaitAsync(cancellationToken) == 0)
+                preferences = new ConsentPreferenceSettings(page.Locator(selector));
+
+            var preparation = preferences is null
+                ? await CookiebotRejectSettings.PrepareAsync(page, cancellationToken)
+                : await preferences.PrepareAsync(cancellationToken);
             if (preparation.Control is null)
                 return new RejectScanResult
                 {
@@ -155,7 +162,9 @@ public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifi
             {
                 // Re-read live category state immediately before committing a settings choice.
                 if (method == RejectionMethod.SettingsFlow &&
-                    !await CookiebotRejectSettings.VerifyAsync(page, cancellationToken))
+                    !(preferences is null
+                        ? await CookiebotRejectSettings.VerifyAsync(page, cancellationToken)
+                        : await preferences.VerifyAsync(cancellationToken)))
                     return new RejectScanResult { Status = RejectScenarioStatus.InteractionFailed,
                         ErrorMessage = "Optional categories changed before confirmation. No selection was saved." };
 
@@ -167,6 +176,8 @@ public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifi
                         Timeout = 5_000
                     })
                     .WaitAsync(cancellationToken);
+                if (preferences is not null)
+                    await preferences.WaitForDismissalAsync(cancellationToken);
             }
             catch (Exception exception)
                 when (exception is PlaywrightException or System.TimeoutException)
@@ -177,7 +188,7 @@ public sealed class RejectPageScanner(ICookiePartyClassifier cookiePartyClassifi
                 {
                     Status = RejectScenarioStatus.InteractionFailed,
                     ErrorMessage =
-                        "The Reject control could not be clicked."
+                        "The Reject control could not be clicked or its selection could not be confirmed."
                 };
             }
 

@@ -1,11 +1,9 @@
+using GDPRScanner.Api.Mapping;
+using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Shared.Responses.Consent;
 using GDPRScanner.Shared.DTOs.Consent;
-using GDPRScanner.Shared.DTOs.Cookies;
-using GDPRScanner.Shared.DTOs.Network;
-using GDPRScanner.Domain.Enums.Consent;
-using GDPRScanner.Domain.Entities.Cookies;
-using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Application.Abstractions.Scanning;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +15,10 @@ namespace GDPRScanner.Api.Controllers.Consent;
 /// </summary>
 [ApiController]
 [Route("api/scans")]
-public sealed class RejectController(RejectResultService results, IScanStateStore scans) : ControllerBase
+public sealed class RejectController(
+    RejectResultService results,
+    IScanStateStore scans,
+    NetworkResultService networkResults) : ControllerBase
 {
     [HttpGet("{scanId}/reject")]
     [ProducesResponseType(typeof(RejectResultResponse), StatusCodes.Status200OK)]
@@ -34,6 +35,9 @@ public sealed class RejectController(RejectResultService results, IScanStateStor
 
         var result = await results.GetAsync(id, cancellationToken);
         var comparison = result?.Comparison;
+        var baselineRequests = result?.Scenario.Status == RejectScenarioStatus.Completed && result.Scenario.Cookies.Count > 0
+            ? await networkResults.GetAsync(id, cancellationToken)
+            : [];
         return Ok(new RejectResultResponse
         {
             ScanId = scan.Id,
@@ -45,36 +49,22 @@ public sealed class RejectController(RejectResultService results, IScanStateStor
                 Status = result.Scenario.Status.ToString(),
                 RejectionMethod = result.Scenario.RejectionMethod.ToString(),
                 ErrorMessage = result.Scenario.ErrorMessage,
-                Cookies = result.Scenario.Cookies.Select(MapCookie).ToArray(),
-                NetworkRequests = result.Scenario.NetworkRequests.Select(MapRequest).ToArray(),
+                Cookies = result.Scenario.Status == RejectScenarioStatus.Completed
+                    ? TrackingObservationMapper.MapMeasuredCookies(
+                        result.Scenario.Cookies, result.Scenario.NetworkRequests, ConsentState.Rejected, baselineRequests)
+                    : result.Scenario.Cookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                NetworkRequests = result.Scenario.NetworkRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
                 // Preserve null instead of fabricating an empty comparison after failure.
                 Comparison = comparison is null ? null : new RejectComparisonDto
                 {
-                    AddedCookies = comparison.AddedCookies.Select(MapCookie).ToArray(),
-                    RemovedCookies = comparison.RemovedCookies.Select(MapCookie).ToArray(),
-                    RemainingCookies = comparison.RemainingCookies.Select(MapCookie).ToArray(),
-                    AddedRequests = comparison.AddedRequests.Select(MapRequest).ToArray(),
-                    RemovedRequests = comparison.RemovedRequests.Select(MapRequest).ToArray(),
-                    RemainingRequests = comparison.RemainingRequests.Select(MapRequest).ToArray()
+                    AddedCookies = comparison.AddedCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                    RemovedCookies = comparison.RemovedCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                    RemainingCookies = comparison.RemainingCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                    AddedRequests = comparison.AddedRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
+                    RemovedRequests = comparison.RemovedRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
+                    RemainingRequests = comparison.RemainingRequests.Select(TrackingObservationMapper.MapRequest).ToArray()
                 }
             }
         });
     }
-
-    // Reuse the existing public observation contracts in both raw data and comparisons.
-    private static CookieObservationDto MapCookie(CookieObservation cookie) => new()
-    {
-        Id = cookie.Id, Name = cookie.Name, Domain = cookie.Domain, Path = cookie.Path,
-        Secure = cookie.Secure, HttpOnly = cookie.HttpOnly, SameSite = cookie.SameSite,
-        ExpiresAtUtc = cookie.ExpiresAtUtc, ConsentState = cookie.ConsentState.ToString(),
-        PartyType = cookie.PartyType.ToString()
-    };
-
-    private static NetworkRequestObservationDto MapRequest(NetworkRequestObservation request) => new()
-    {
-        Id = request.Id, RequestUrl = request.RequestUrl, Domain = request.Domain,
-        ResourceType = request.ResourceType, ConsentState = request.ConsentState.ToString(),
-        PartyType = request.PartyType.ToString(),
-        OccurrenceCount = request.OccurrenceCount
-    };
 }

@@ -1,5 +1,8 @@
 /* One readable column, with distinct surfaces for input and results. */
 .scan-page-content { max-width: 1000px; margin: 0 auto; }
+.scan-page-title { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; }
+.report-language { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.report-language select { font: inherit; color: var(--brand); background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-height: 40px; }
 .scan-page-content h1 { font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.045em; margin: 0 0 16px; color: var(--brand); }
 .scan-page-intro { color: var(--muted); max-width: 640px; margin-bottom: 28px; font-size: 1.1rem; }
 .scan-page-main__scan-pageform { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin: 0 0 28px; box-shadow: 0 6px 24px #17244406; }
@@ -24,6 +27,12 @@
 .finding-evidence ul { margin: 0; padding-left: 20px; }
 .finding-evidence li + li { margin-top: 14px; }
 .finding-evidence p { margin-bottom: 6px; }
+.consent-finding { --accent: #355a9b; }
+.consent-finding[data-type="PotentialIssue"] { --accent: #925313; }
+.consent-finding[data-type="ManualReviewRequired"] { --accent: #7041a2; }
+.consent-finding > p > strong { color: var(--accent); }
+.consent-finding summary { cursor: pointer; font-weight: 650; }
+.consent-finding details[open] > summary { margin-bottom: 10px; }
 .scan-page-assist { color: var(--muted); font-size: .85rem; margin: 8px 0; }
 @media (max-width: 600px) {
   .scan-page-main__scan-pageform, .policy-card, .findings-panel { padding: 20px; border-radius: 12px; }
@@ -92,3 +101,11 @@
 /* Keep elapsed time readable without announcing every second to screen readers. */
 .scan-status .scan-progress-time, .scan-status .scan-progress-detail { color: #d9def4; font-size: .875rem; margin: -4px 0 16px; }
 .scan-progress-time { font-variant-numeric: tabular-nums; }
+
+.network-request-details + section { margin-top: 16px; }
+.tracking-cookie summary { cursor: pointer; overflow-wrap: anywhere; }
+.tracking-cookie dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin: 12px 0; padding: 12px; background: #f4f6fc; border-radius: 8px; }
+.tracking-cookie dt { font-weight: 650; }
+.tracking-cookie dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.result-group > .third-party-overview { margin: 24px 0 0; background: white; }
+.result-group-heading > p { margin: 8px 0 0; }

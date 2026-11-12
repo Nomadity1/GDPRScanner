@@ -54,7 +54,8 @@ public class NetworkMetadataEndpointTests
             : endpoint == "accept" ? ConsentState.Accepted : ConsentState.BeforeConsent;
         NetworkRequestObservation Request(string name, ConsentState consent, int count) =>
             new($"https://cdn.example.com/{name}?version=2", "cdn.example.com", "fetch", consent, partyType, count);
-        var added = Request("added", state, 5);
+        var added = new NetworkRequestObservation("https://region1.google-analytics.com/g/collect?private=example",
+            "region1.google-analytics.com", "fetch", state, partyType, 5);
         var remaining = Request("shared", state, 7);
         var removed = Request("removed", ConsentState.BeforeConsent, 3);
 
@@ -112,6 +113,11 @@ public class NetworkMetadataEndpointTests
         AssertRequest(added, Assert.Single(raw, value => value.GetProperty("id").GetGuid() == added.Id));
         AssertRequest(remaining, Assert.Single(raw, value => value.GetProperty("id").GetGuid() == remaining.Id));
         Assert.Equal(12, raw.Sum(value => value.GetProperty("occurrenceCount").GetInt32()));
+        var assessment = Assert.Single(raw, value => value.GetProperty("id").GetGuid() == added.Id)
+            .GetProperty("assessment");
+        Assert.Equal("analytics", assessment.GetProperty("kind").GetString());
+        Assert.True(assessment.GetProperty("reviewFirst").GetBoolean());
+        Assert.Equal("/g/collect", assessment.GetProperty("path").GetString());
         if (endpoint != "network")
         {
             var comparison = body.GetProperty(endpoint).GetProperty("comparison");

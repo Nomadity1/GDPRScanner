@@ -1,11 +1,13 @@
-using GDPRScanner.Domain.Enums.Consent;
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
-using GDPRScanner.Domain.Entities.Network;
-using GDPRScanner.Shared.Enums;
 using GDPRScanner.Domain.Entities.Findings;
 using GDPRScanner.Domain.Entities.Forms;
+using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Entities.ThirdParties;
+using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Shared.Enums;
+
 
 namespace GDPRScanner.Domain.Entities.Scanning;
 
@@ -25,6 +27,8 @@ public class ScanAnalysisContext
     //      May be further developed as list and collection
     public PrivacyPolicyObservation? PolicyObservation { get; set; }
 
+    public CookieInformationObservation? CookieInformationObservation { get; init; }
+
     // Stores retrieved policy content when retrieval succeeds.
     public PrivacyPolicy? PolicyContent { get; set; }
 
@@ -40,6 +44,18 @@ public class ScanAnalysisContext
     public IReadOnlyCollection<NetworkRequestObservation>
         NetworkRequestObservations =>
             _networkRequestObservations.AsReadOnly();
+
+    // Derived from confirmed third-party cookies and requests in completed measurements.
+    // Keep the summary available to analysis without changing the original observations.
+    private readonly List<ThirdPartyDomainObservation> _thirdPartyDomainObservations = [];
+    public IReadOnlyCollection<ThirdPartyDomainObservation> ThirdPartyDomainObservations =>
+        _thirdPartyDomainObservations.AsReadOnly();
+
+    public void AddThirdPartyDomainObservations(IEnumerable<ThirdPartyDomainObservation> observations)
+    {
+        ArgumentNullException.ThrowIfNull(observations);
+        _thirdPartyDomainObservations.AddRange(observations);
+    }
 
     // Methods to add observations to the context
     public void AddCookieObservations(

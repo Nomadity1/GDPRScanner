@@ -22,6 +22,9 @@ public sealed class ConsentObservation
     public bool AcceptControlDetected { get; init; }
 
     public bool RejectControlDetected { get; init; }
+    public bool SettingsControlDetected { get; init; }
+    public string? PassiveConsentWordingText { get; init; }
+    public bool PassiveConsentWordingDetected => !string.IsNullOrWhiteSpace(PassiveConsentWordingText);
 
     public string? ErrorMessage { get; init; }
 }

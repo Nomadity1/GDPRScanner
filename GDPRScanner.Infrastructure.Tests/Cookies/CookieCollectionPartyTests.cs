@@ -120,6 +120,7 @@ public class CookieCollectionPartyTests
 
         var result = await scanner.ScanAsync(Guid.NewGuid(), server.Origin + "/start", timeout.Token);
 
+        Assert.Equal(1, result.BeforeChoiceCookieSnapshotCount);
         // A distinctive mocked result proves the injected classifier reaches all three collectors.
         Assert.Equal(CookiePartyType.ThirdParty, Assert.Single(result.CookieObservations).PartyType);
         Assert.Equal(RejectScenarioStatus.Completed, result.RejectResult!.Status);

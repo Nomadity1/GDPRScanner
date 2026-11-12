@@ -1,54 +1,95 @@
+import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import "./ConsentResult.css";
 
-// Display detection evidence only. A detected button does not mean it was clicked.
-export default function ConsentResult({ consent }) {
-  const labels = {
-    Detected: "Detected",
-    NotDetected: "Not detected",
-    Failed: "Could not check",
-  };
+function controlStatus(detected) {
+  if (typeof detected !== "boolean") return "NotChecked";
+  return detected ? "Detected" : "NotDetected";
+}
+
+// Detection describes the available controls. The cookie table reports the measurements.
+export default function ConsentResult({ consent, loading = false, requestError, reject, bannerFinding }) {
+  const { t } = useTranslation();
+  const headingId = useId();
+  const state = requestError ? "Failed" : consent?.detectionStatus ?? "Unavailable";
+  const detectedBanner = state === "Detected" ? consent : null;
+  const rejectionStatus = reject?.status === "Completed" || detectedBanner?.rejectControlDetected
+    ? "Detected"
+    : detectedBanner?.settingsControlDetected ? "NotConfirmed" : controlStatus(detectedBanner?.rejectControlDetected);
+  const settingsStatus = reject?.status === "Completed" && reject.rejectionMethod === "SettingsFlow"
+    ? "Detected" : controlStatus(detectedBanner?.settingsControlDetected);
+  const passiveStatus = bannerFinding ? "Detected" : controlStatus(detectedBanner?.passiveConsentWordingDetected);
+  const passiveText = detectedBanner?.passiveConsentWordingText?.trim();
+  const errorDetails = requestError || (state === "Failed" ? consent?.errorMessage?.trim() : null);
+  const rows = [
+    ["banner", state],
+    ["accept", controlStatus(detectedBanner?.acceptControlDetected)],
+    ["reject", rejectionStatus],
+    ["settings", settingsStatus],
+    ["passive", passiveStatus],
+  ];
 
   return (
-    <section className="consent-card" aria-label="Cookie consent result">
-      <div className="consent-heading">
-        <h2>Cookie consent</h2>
-        {consent && (
-          <span className="consent-badge" data-state={consent.detectionStatus}>
-            {labels[consent.detectionStatus] ?? "Unknown status"}
-          </span>
-        )}
-      </div>
-
-      {/* Missing data, an empty search and a failed check are different outcomes. */}
-      {!consent && <p>Consent result is not available for this scan.</p>}
-      {consent?.detectionStatus === "Detected" && (
-        <>
-          <p>A cookie or consent banner was detected.</p>
-          <dl className="consent-controls">
-            <div>
-              <dt>Accept control</dt>
-              <dd>{consent.acceptControlDetected ? "Detected" : "Not detected"}</dd>
-            </div>
-            <div>
-              <dt>Direct Reject control</dt>
-              <dd>{consent.rejectControlDetected ? "Detected" : "Not detected"}</dd>
-            </div>
-          </dl>
-        </>
-      )}
-      {consent?.detectionStatus === "NotDetected" && (
-        <p>No cookie or consent banner was detected on the scanned page.</p>
-      )}
-      {consent?.detectionStatus === "Failed" && (
-        <p role="alert">
-          {consent.errorMessage?.trim() || "Consent detection could not be completed."}
-        </p>
-      )}
-      {consent && !labels[consent.detectionStatus] && (
-        <p>The consent result has an unrecognized detection status.</p>
+    <section className="consent-card" aria-labelledby={headingId}>
+      <header className="consent-card-heading">
+        <span className="consent-cookie-tile" aria-hidden="true"><span className="consent-cookie-icon" /></span>
+        <h3 id={headingId}>{t("banner.title")}</h3>
+      </header>
+      {loading ? <p role="status">{t("banner.loading")}</p> : (
+        <div className="consent-table-frame">
+          <table className="consent-table" aria-labelledby={headingId}>
+            <thead>
+              <tr>
+                <th scope="col">{t("banner.check")}</th>
+                <th scope="col">{t("banner.status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([name, status]) => (
+                <tr key={name}>
+                  <th scope="row">
+                    {t(`banner.control.${name}`)}
+                    {name === "passive" && passiveStatus === "Detected" && (
+                      bannerFinding || (passiveText && (
+                        <details className="consent-wording">
+                          <summary>{t("finding.bannerDisclosure")}</summary>
+                          <blockquote>{passiveText}</blockquote>
+                        </details>
+                      ))
+                    )}
+                  </th>
+                  <td>
+                    <span className="consent-table-status" data-state={status}
+                      role={status === "Failed" ? "alert" : undefined}>
+                      {(status === "Detected" || status === "NotDetected") && (
+                        <span className="consent-control-icon" aria-hidden="true">
+                          {status === "Detected" ? "✓" : "✕"}
+                        </span>
+                      )}
+                      <span>{name === "banner" && requestError
+                        ? t("banner.error")
+                        : t(`banner.state.${status}`, { defaultValue: t("banner.state.unknown") })}</span>
+                    </span>
+                    {name === "passive" && status === "Detected" && (
+                      <small className="consent-wording-review">{t("banner.reviewWording")}</small>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {consent?.sourcePageUrl && (
-        <p className="consent-source"><strong>Checked page:</strong> {consent.sourcePageUrl}</p>
+        <p className="consent-source consent-checked-page">
+          <span>{t("banner.checkedPage")} {consent.sourcePageUrl}</span>
+        </p>
+      )}
+      {errorDetails && (
+        <details className="consent-source">
+          <summary>{t("banner.errorDetails")}</summary>
+          <p lang="en">{errorDetails}</p>
+        </details>
       )}
     </section>
   );

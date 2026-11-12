@@ -19,7 +19,7 @@ public class FormFieldClassifierTests
     {
         var field = new FormFieldObservation { Type = type, FieldName = fieldName };
 
-        Assert.Equal(expected, _classifier.Classify(field).Category);
+        Assert.Equal(expected, _classifier.Classify(field));
     }
 
     [Fact]
@@ -27,7 +27,7 @@ public class FormFieldClassifierTests
     {
         var field = new FormFieldObservation { Type = "email", FieldName = "phone" };
 
-        Assert.Equal(FormFieldCategory.Email, _classifier.Classify(field).Category);
+        Assert.Equal(FormFieldCategory.Email, _classifier.Classify(field));
     }
 
     [Fact]

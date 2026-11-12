@@ -4,12 +4,14 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Rules.Consent;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.ThirdParties;
 
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
@@ -26,6 +28,7 @@ using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
 using GDPRScanner.Infrastructure.Workers;
 
@@ -50,6 +53,9 @@ public class ScanWorkerTests
         var scanner = new ControlledWebsiteScanner();
 
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
@@ -139,6 +145,9 @@ public class ScanWorkerTests
         var scanner = new ControlledWebsiteScanner();
 
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
@@ -240,6 +249,9 @@ public class ScanWorkerTests
         var scanner = new ControlledWebsiteScanner();
 
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
@@ -334,6 +346,9 @@ public class ScanWorkerTests
         var notifier = new RecordingScanStatusNotifier();
 
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
@@ -430,6 +445,9 @@ public class ScanWorkerTests
         var notifier = new ThrowingScanStatusNotifier();
 
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
@@ -577,6 +595,9 @@ public class ScanWorkerTests
 
         // Register the real services and stores already listed in your draft, plus an InMemoryScanQueue, InMemoryScanStateStore, and RecordingScanStatusNotifier.
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         services.AddLogging();
 
         // Stores

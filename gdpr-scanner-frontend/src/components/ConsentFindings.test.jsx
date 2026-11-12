@@ -36,6 +36,29 @@ test("loads and displays consent findings for the scan", async () => {
   expect(screen.getByText("cookie-1")).toBeInTheDocument();
 });
 
+test("shows the banner wording as evidence even without consent comparisons", async () => {
+  const title = "The banner appears to treat continued use as consent";
+  const matchedText = "Om du fortsätter att använda denna webbplats kommer vi att anta att du godkänner detta.";
+  getRejectResult.mockResolvedValue({ reject: { status: "SettingsUnsupported" } });
+  getAcceptResult.mockResolvedValue({ accept: { status: "ControlMissing" } });
+  getConsentComparisonFindings.mockResolvedValue([{
+    ruleId: "CONSENT-BANNER-001",
+    title,
+    description: "Review the banner wording.",
+    type: "ManualReviewRequired",
+    supportingObservationIds: ["banner-1"],
+    evidence: [{ observationId: "banner-1", kind: "ConsentBanner", matchedText }],
+  }]);
+
+  render(<ConsentFindings scanId="one" />);
+
+  expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+  expect(screen.getByText(matchedText)).toBeVisible();
+  expect(screen.getByText("Manual review required")).toBeVisible();
+  expect(screen.getByRole("link", { name: "PTS guidance on cookies" }))
+    .toHaveAttribute("href", "https://pts.se/internet-och-telefoni/kakor-cookies/");
+});
+
 test("shows the empty message only after the API returns no findings", async () => {
   getConsentComparisonFindings.mockResolvedValue([]);
 
@@ -137,4 +160,61 @@ test("a completed comparison with zero added cookies does not invent changes", a
   expect(await screen.findByText(/No consent-related findings were returned for the completed/)).toBeInTheDocument();
   expect(screen.queryByText("Limited consent analysis")).not.toBeInTheDocument();
   expect(screen.queryByText(/cookies were added/)).not.toBeInTheDocument();
+});
+
+test("shows readable review statuses and the observations that support each finding", async () => {
+  getConsentComparisonFindings.mockResolvedValue([
+    {
+      ruleId: "CONSENT-COOKIE-003",
+      title: "Cookie without the Secure attribute",
+      description: "Check whether Secure should be enabled.",
+      type: "PotentialIssue",
+      supportingObservationIds: ["cookie-1", "missing-1"],
+      evidence: [{
+        observationId: "cookie-1",
+        kind: "Cookie",
+        cookieName: "session",
+        cookiePath: "/",
+        domain: "example.com",
+        secure: false,
+        consentState: "BeforeConsent",
+      }],
+    },
+    {
+      ruleId: "CONSENT-REQUEST-004",
+      title: "Third-party requests observed before consent",
+      description: "Review what these requests are used for.",
+      type: "ManualReviewRequired",
+      supportingObservationIds: ["request-1"],
+      evidence: [{
+        observationId: "request-1",
+        kind: "NetworkRequest",
+        domain: "metrics.example.net",
+        requestUrl: "https://metrics.example.net/collect",
+        resourceType: "fetch",
+        consentState: "BeforeConsent",
+      }],
+    },
+  ]);
+
+  render(<ConsentFindings scanId="one" />);
+
+  expect(await screen.findByText("Manual review required")).toBeInTheDocument();
+  expect(screen.getByText("Potential issue")).toBeInTheDocument();
+  expect(screen.getByText(/GDPR compliance requires a separate assessment/)).toBeInTheDocument();
+
+  const cookieDetails = screen.getByText("Supporting observations (2)").parentElement;
+  expect(cookieDetails).not.toHaveAttribute("open");
+  expect(cookieDetails).toHaveTextContent("Cookie session (example.com)");
+  expect(cookieDetails).toHaveTextContent("Path /");
+  expect(cookieDetails).toHaveTextContent("Secure attribute missing");
+  expect(cookieDetails).toHaveTextContent("Before consent");
+  expect(cookieDetails).toHaveTextContent("Observation details unavailable (reference missing-1)");
+  expect(screen.queryByText("cookie-1")).not.toBeInTheDocument();
+
+  const requestDetails = screen.getByText("Supporting observations (1)").parentElement;
+  expect(requestDetails).toHaveTextContent("Request to metrics.example.net (fetch)");
+  expect(requestDetails).toHaveTextContent("Before consent");
+  const requestUrl = screen.getByText("https://metrics.example.net/collect");
+  expect(requestUrl.closest("a")).toBeNull();
 });

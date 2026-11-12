@@ -4,12 +4,16 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.ThirdParties;
 
+using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Enums.Cookies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 
@@ -22,6 +26,7 @@ using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Tests.Consent;
 using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Workers;
@@ -52,6 +57,12 @@ public class PolicyBrowserIntegrationTests
         Assert.Equal(PolicyDetectionStatus.Found, observation.DetectionStatus);
         Assert.Equal(server.Origin + "/redirect-policy", observation.PolicyUrl);
         Assert.Equal("Personuppgiftspolicy - Privacy Policy", observation.MatchedLinkText);
+
+        var cookieInformation = Assert.IsType<CookieInformationObservation>(
+            result.CookieInformationObservation);
+        Assert.Equal(CookieInformationDetectionStatus.Found, cookieInformation.DetectionStatus);
+        Assert.Equal(server.Origin + "/cookie-policy", cookieInformation.InformationUrl);
+        Assert.Equal("Cookie Policy", cookieInformation.MatchedLinkText);
     }
 
     [Fact]
@@ -143,6 +154,9 @@ public class PolicyBrowserIntegrationTests
         var policies = new InMemoryPrivacyPolicyStore();
         var notifier = new StoredResultNotifier(policies);
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
@@ -184,6 +198,11 @@ public class PolicyBrowserIntegrationTests
             var finalState = states.Get(id);
         Assert.Equal(ScanStatus.Completed, finalState!.Status);
             Assert.Equal(ScanStatus.Completed, states.Get(id)!.Status);
+            Assert.NotNull(finalState.CookieInformationObservation);
+            Assert.Equal(path == "/" ? CookieInformationDetectionStatus.Found : CookieInformationDetectionStatus.NotDetected,
+                finalState.CookieInformationObservation.DetectionStatus);
+            Assert.Equal(path == "/" ? server.Origin + "/kakor" : null,
+                finalState.CookieInformationObservation.InformationUrl);
             // This snapshot was taken inside the terminal status notification.
             Assert.NotNull(result);
             Assert.Equal(id, result.Observation.ScanId);

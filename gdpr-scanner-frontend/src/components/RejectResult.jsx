@@ -1,10 +1,12 @@
 import ConsentStateBadge from "./ConsentStateBadge";
+import ScenarioTrackingObservations from "./ScenarioTrackingObservations";
+import { countNetworkRequests } from "./countNetworkRequests";
 import "./RejectResult.css";
 
 /** Displays the Reject attempt separately from the overall scan status.
  * Only completed measurements show differences; request differences describe observation windows.
  */
-export default function RejectResult({ reject }) {
+export default function RejectResult({ reject, showCookies = true }) {
   const labels = {
     NotAttempted: "Not attempted",
     ControlMissing: "Direct Reject unavailable",
@@ -36,7 +38,6 @@ export default function RejectResult({ reject }) {
           {(reject.status === "ControlMissing" ? messages.ControlMissing : reject.errorMessage?.trim()) || messages[reject.status] || "The Reject result has an unrecognized status."}
         </p>
       )}
-      {reject?.status === "SettingsUnsupported" && <p className="reject-note">Supported settings flows currently cover Cookiebot dialogs with identifiable optional categories.</p>}
       {reject?.rejectionMethod && reject.rejectionMethod !== "None" && (
         <p>Rejection method: {{ DirectControl: "Direct Reject control", SettingsFlow: "Cookie settings" }[reject.rejectionMethod] ?? "Unknown method"}</p>
       )}
@@ -47,8 +48,13 @@ export default function RejectResult({ reject }) {
             : "Reject was clicked and the observation window completed."}</p>
           <dl className="reject-totals">
             <div><dt>Cookies after Reject</dt><dd>{reject.cookies?.length ?? 0}</dd></div>
-            <div><dt>Requests during Reject</dt><dd>{reject.networkRequests?.length ?? 0}</dd></div>
+            <div><dt>Requests during Reject</dt><dd>{countNetworkRequests(reject.networkRequests ?? [])}</dd></div>
           </dl>
+          <ScenarioTrackingObservations
+            cookies={showCookies ? reject.cookies : undefined}
+            requests={reject.networkRequests}
+            scenario="Reject"
+          />
           {reject.comparison ? <RejectDifferences comparison={reject.comparison} /> : (
             <p>The comparison with Before consent is not available.</p>
           )}

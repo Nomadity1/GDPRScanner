@@ -23,9 +23,9 @@ describe("ConsentStateBadge", () => {
     expect(screen.getByTestId("consent-state")).toHaveTextContent("Accepted");
   });
 
-  it("falls back to Unknown", () => {
-    render(<ConsentStateBadge consentState="Unknown" />);
+  it.each(["Unknown", undefined])("explains when the consent state is %s", (state) => {
+    render(<ConsentStateBadge consentState={state} />);
 
-    expect(screen.getByTestId("consent-state")).toHaveTextContent("Unknown");
+    expect(screen.getByTestId("consent-state")).toHaveTextContent("Consent state unknown");
   });
 });

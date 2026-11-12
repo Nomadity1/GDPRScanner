@@ -4,10 +4,12 @@ using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.PrivacyPolicy;
+using GDPRScanner.Application.Services.ThirdParties;
 
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
@@ -20,6 +22,7 @@ using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
+using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
 using GDPRScanner.Infrastructure.Workers;
 
@@ -48,6 +51,20 @@ public class ScanWorkerRecoveryTests
         var states = new InMemoryScanStateStore();
         var cancellation = new GDPRScanner.Application.Services.Scanning.ScanCancellationService(states, queue);
         var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scanBudget = TimeSpan.FromSeconds(60);
+        var cleanupGrace = TimeSpan.FromSeconds(15);
+        var scanDeadline = new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cleanupDeadline = new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeProvider = new Mock<TimeProvider>();
+        // Trigger the deadlines only after the scanner has reached the phase under test.
+        timeProvider.Setup(clock => clock.CreateTimer(
+                It.IsAny<TimerCallback>(), It.IsAny<object?>(), It.IsAny<TimeSpan>(), Timeout.InfiniteTimeSpan))
+            .Returns((TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan _) =>
+            {
+                var deadline = dueTime == scanBudget ? scanDeadline : cleanupDeadline;
+                deadline.TrySetResult(() => callback(state));
+                return Mock.Of<ITimer>();
+            });
         var lifetime = new Mock<IHostApplicationLifetime>();
         var scanner = new Mock<IWebsiteScanner>();
         var firstId = Guid.NewGuid();
@@ -79,6 +96,9 @@ public class ScanWorkerRecoveryTests
                 return Task.FromResult(Result(id, url));
             });
         var services = new ServiceCollection();
+        services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
+        services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
+        services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         services.AddLogging();
         services.AddSingleton<IWebsiteScanner>(scanner.Object);
         services.AddSingleton<IPrivacyPolicyLocator, TestPrivacyPolicyLocator>();
@@ -100,8 +120,7 @@ public class ScanWorkerRecoveryTests
         await using var provider = services.BuildServiceProvider();
         using var worker = new ScanWorker(queue, states, provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<ScanWorker>.Instance, new NoOpScanStatusNotifier(),
-            userCancelled ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(100),
-            TimeSpan.FromMilliseconds(500), lifetime.Object, cancellation);
+            scanBudget, cleanupGrace, lifetime.Object, cancellation, timeProvider.Object);
         foreach (var id in new[] { firstId, nextId })
         {
             states.Add(new ScanState { Id = id, Url = "https://example.com", Status = ScanStatus.Queued });
@@ -113,10 +132,17 @@ public class ScanWorkerRecoveryTests
             await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
             if (userCancelled)
                 Assert.Equal(ScanStatus.Cancelling, cancellation.RequestCancellation(firstId)!.Status);
+            else
+                (await scanDeadline.Task.WaitAsync(TimeSpan.FromSeconds(3)))();
+
             await cleanupEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            var expireCleanup = await cleanupDeadline.Task.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.False(nextStarted);
             Assert.Equal(ScanStatus.Queued, states.Get(nextId)!.Status);
-            if (!stuck) releaseCleanup.TrySetResult();
+            if (stuck)
+                expireCleanup();
+            else
+                releaseCleanup.TrySetResult();
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var finalStatus = userCancelled && !stuck ? ScanStatus.Cancelled : ScanStatus.Failed;
             while (states.Get(firstId)!.Status != finalStatus ||

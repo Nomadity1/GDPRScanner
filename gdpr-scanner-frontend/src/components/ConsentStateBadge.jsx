@@ -1,21 +1,18 @@
+import { useTranslation } from "react-i18next";
 import "./ConsentStateBadge.css";
 
-const labels = {
-  BeforeConsent: "Before consent",
-  Rejected: "Rejected",
-  Accepted: "Accepted",
-  Unknown: "Unknown",
-};
+const states = new Set(["BeforeConsent", "Rejected", "Accepted", "NotAttempted"]);
 
 export default function ConsentStateBadge({ consentState }) {
-  const state = labels[consentState] ? consentState : "Unknown";
+  const { t } = useTranslation();
+  const state = states.has(consentState) ? consentState : "Unknown";
 
   return (
     <span
       className={`consent-state consent-state--${state}`}
       data-testid="consent-state"
     >
-      {labels[state]}
+      {t(`consent.state.${state}`)}
     </span>
   );
 }

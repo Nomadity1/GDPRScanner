@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -21,6 +21,12 @@
   <ItemGroup>
     <ProjectReference Include="..\GDPRScanner.Domain\GDPRScanner.Domain.csproj" />
     <ProjectReference Include="..\GDPRScanner.Shared\GDPRScanner.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Services\Cookies\Data\open-cookie-database.json" LogicalName="GDPRScanner.Application.OpenCookieDatabase.json" />
+    <None Update="Services\Cookies\Data\Open-Cookie-Database.LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Services\Cookies\Data\Open-Cookie-Database.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

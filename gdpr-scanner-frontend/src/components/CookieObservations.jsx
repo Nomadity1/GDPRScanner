@@ -1,9 +1,11 @@
-import ConsentStateBadge from "./ConsentStateBadge";
+import { useId } from "react";
+import CookieDetails from "./CookieDetails";
 
 export default function CookieObservations({ observations = [] }) {
+  const headingId = useId();
   return (
-    <section aria-labelledby="cookie-observations-heading">
-      <h2 id="cookie-observations-heading">Cookies</h2>
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId}>Cookies</h2>
 
       {observations.length === 0 ? (
         <p>No cookies were observed.</p>
@@ -11,10 +13,7 @@ export default function CookieObservations({ observations = [] }) {
         <ul>
           {observations.map((cookie) => (
             <li key={cookie.id}>
-              <strong>{cookie.name}</strong>
-              {" — "}
-              {cookie.domain}{" "}
-              <ConsentStateBadge consentState={cookie.consentState} />
+              <CookieDetails cookie={cookie} />
             </li>
           ))}
         </ul>

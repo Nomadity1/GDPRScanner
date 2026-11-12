@@ -36,9 +36,14 @@ public sealed class WebsiteScanResult
     = Array.Empty<FormObservation>();
 
     ///============================= Cookie and network request Observations =============================///
+    // Cookie information is a separate result from the privacy policy and the consent banner.
+    public CookieInformationObservation? CookieInformationObservation { get; init; }
+
     // Collections for cookie & network request observations
     public IReadOnlyCollection<CookieObservation> CookieObservations
     { get; init; } = Array.Empty<CookieObservation>();
+    public int? BeforeChoiceCookieSnapshotCount { get; init; }
+
     public IReadOnlyCollection<NetworkRequestObservation>
         NetworkRequestObservations
     { get; init; } =

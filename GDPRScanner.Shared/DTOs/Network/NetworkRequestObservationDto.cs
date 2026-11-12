@@ -13,4 +13,6 @@ public sealed class NetworkRequestObservationDto
 
     // One row can represent repeated requests. Sum this field to obtain the captured request count.
     public int OccurrenceCount { get; init; } = 1;
+
+    public NetworkRequestPurposeAssessmentDto? Assessment { get; init; }
 }

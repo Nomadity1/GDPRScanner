@@ -154,8 +154,6 @@ builder.Services.AddScoped<NetworkResultService>();
 builder.Services.AddScoped<IFormFieldClassifier, FormFieldClassifier>();
 // Rules
 //builder.Services.AddScoped<IAnalysisRule, FormDetectedRule>();
-// Result service
-builder.Services.AddScoped<FormResultService>();
 // --------------------------------------------------------------
 // THE SCAN WORKER
 // --------------------------------------------------------------

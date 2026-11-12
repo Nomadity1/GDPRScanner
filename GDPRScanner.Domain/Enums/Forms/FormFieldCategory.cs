@@ -3,6 +3,8 @@
 namespace GDPRScanner.Domain.Enums.Forms
 {
     // Enum describes the different categories of form fields that can be detected during a scan on a website
+    // Used by FormFieldObservation to store result, by FormFieldClassifierService to classify fields,
+    // by FormFieldObservationDto to transfer the result to frontend
     public enum FormFieldCategory
     {
 

@@ -5,17 +5,21 @@ namespace GDPRScanner.Domain.Entities.Forms
     // Class describes what was observed during a scan regarding a FORM FIELD on a website
     public sealed class FormFieldObservation
     {
-        // Scan identification and observation data 
-        public Guid Id { get; init; }
-        public Guid FormObservationId { get; init; }
-        public string? FieldName { get; init; } // Nullable if not found 
-        public FormFieldCategory Category { get; set; } = FormFieldCategory.Unknown;
-        public bool IsRequired { get; init; }
-
-        // Technical metadata for form fields
-        public string? Type { get; init; }
+        // Unique identifier for form field observation 
+        public Guid FormFieldId { get; init; } = Guid.NewGuid();
+        // Scan id 
+        public Guid ScanId { get; init; }
+        
+        // Technical HTML attributes
+        public string? FieldName { get; init; } // Nullables if not found 
+        public string? Type { get; init; } 
         public string? Autocomplete { get; init; }
         public string? Placeholder { get; init; }
         public string? Label { get; init; }
+        public bool IsRequired { get; init; }
+        public string? SourcePageUrl { get; init; } // The page on which the field was found
+
+        // Category of the form field
+        public FormFieldCategory Category { get; init; } = FormFieldCategory.Unknown;
     }
 }

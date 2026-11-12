@@ -107,6 +107,7 @@ export default function ScanPage() {
                 <RejectResultLoader scanId={scanId} />
                 <AcceptResultLoader scanId={scanId} />
                 <ConsentFindings scanId={scanId} />
+                <ObservationResultsLoader scanId={scanId} kind="forms" />
               </section>
             </ScanStatus>
           )}

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace GDPRScanner.Infrastructure.Scanning.Consent;
@@ -13,21 +12,16 @@ internal static class CookiebotRejectSettings
 {
     // The ID for Cookiebot's dialog root is always the same,
     // but the IDs for the category checkboxes are not guaranteed to be consistent across all implementations.
-    private const string Root = "#CybotCookiebotDialog";
+    internal const string Root = "#CybotCookiebotDialog";
     private const string Prefix = "CybotCookiebotDialogBodyLevelButton";
     private static readonly string[] OptionalIds = [Prefix + "Preferences", Prefix + "Statistics", Prefix + "Marketing"];
     private const string NecessaryId = Prefix + "Necessary";
-    private static readonly Regex SaveName = new(
-        @"^\s*(avvisa( alla)?|neka( alla)?|reject( all)?|decline( all)?|tillåt urval|tillåt valda|allow selection|allow selected|save (selection|preferences)|spara (val|inställningar))\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase);
 
-    internal sealed record Preparation(ILocator? Control, string? Error, bool Supported);
-
-    internal static async Task<Preparation> PrepareAsync(IPage page, CancellationToken token)
+    internal static async Task<RejectSettingsPreparation> PrepareAsync(IPage page, CancellationToken token)
     {
         var banner = page.Locator(Root);
         if (await banner.CountAsync().WaitAsync(token) != 1 || !await banner.IsVisibleAsync().WaitAsync(token))
-            return new(null, "No direct Reject control or supported Cookiebot settings dialog was found.", false);
+            return new(null, "No direct Reject control or supported cookie settings dialog was found.", false);
 
         foreach (var id in OptionalIds.Append(NecessaryId))
             if (await banner.Locator("#" + id).CountAsync().WaitAsync(token) != 1)
@@ -66,7 +60,7 @@ internal static class CookiebotRejectSettings
             return new(null, "The optional categories could not be verified as disabled. No selection was saved.", true);
 
         // The selection control may change its accessible name to Reject after all options are off.
-        var buttons = banner.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { NameRegex = SaveName });
+        var buttons = banner.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { NameRegex = ConsentActionLabels.CookiebotSaveOrReject });
         var choices = new List<ILocator>();
         for (var i = 0; i < await buttons.CountAsync().WaitAsync(token); i++)
         {

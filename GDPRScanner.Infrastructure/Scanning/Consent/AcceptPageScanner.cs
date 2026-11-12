@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Models.Consent;
@@ -17,23 +15,6 @@ namespace GDPRScanner.Infrastructure.Scanning.Consent;
 
 public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifier, INetworkPartyClassifier networkPartyClassifier) : IAcceptPageScanner
 {
-    private static readonly Regex AcceptTextPattern = new(
-        @"^\s*(" +
-        // Match "Accept cookies" as well as "Accept all cookies" in English banners.
-        @"accept( all)?( cookies)?|" +
-        @"allow all( cookies)?|" +
-        @"agree|i agree|" +
-        // Swedish consent wording used by banners such as Telia's. Keep detection and click verification aligned.
-        @"jag godkänner|" +
-        // The explicit yes/all wording distinguishes this from necessary-only consent.
-        @"ja,\s*jag godkänner alla (cookies|kakor)|" +
-        // Some banners omit "alla", for example Spotify's "Acceptera cookies".
-        @"acceptera( alla)?( cookies| kakor)?|" +
-        @"godkänn( alla( cookies| kakor)?)?|" +
-        @"tillåt alla( cookies| kakor)?" +
-        @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase);
-
     public async Task<AcceptScanResult> ScanAsync(
         IPage page,
         ConsentScanResult consentResult,
@@ -130,7 +111,7 @@ public sealed class AcceptPageScanner(ICookiePartyClassifier cookiePartyClassifi
             AriaRole.Button,
             new PageGetByRoleOptions
             {
-                NameRegex = AcceptTextPattern
+                NameRegex = ConsentActionLabels.Accept
             });
 
         var recognizedCount = await acceptControl

@@ -28,50 +28,12 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
         "[id*='cookie' i], " +
         "[class*='cookie' i], " +
         "[id*='consent' i], " +
-        "[class*='consent' i]";
+        "[class*='consent' i], [class*='gdpr-panel' i]";
 
     // Common Swedish and English consent-related words.
     private static readonly Regex ConsentTextPattern = new(
         @"\b(cookies?|kakor|samtycke|consent)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    // Common Swedish and English Accept button names.
-    private static readonly Regex AcceptTextPattern = new(
-        @"^\s*(" +
-        // Match "Accept cookies" as well as "Accept all cookies" in English banners.
-        @"accept( all)?( cookies)?|" +
-        @"allow all( cookies)?|" +
-        @"agree|i agree|" +
-        // Swedish consent wording used by banners such as Telia's. Keep detection and click verification aligned.
-        @"jag godkänner|" +
-        // The explicit yes/all wording distinguishes this from necessary-only consent.
-        @"ja,\s*jag godkänner alla (cookies|kakor)|" +
-        // Some banners omit "alla", for example Spotify's "Acceptera cookies".
-        @"acceptera( alla)?( cookies| kakor)?|" +
-        @"godkänn( alla( cookies| kakor)?)?|" +
-        @"tillåt alla( cookies| kakor)?" +
-        @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase);
-
-    // Common Swedish and English Reject button names.
-    private static readonly Regex RejectTextPattern = new(
-        @"^\s*(" +
-        @"reject( all( cookies)?)?|" +
-        @"decline( all( cookies)?)?|" +
-        @"deny all( cookies)?|" +
-        @"nej tack|" +
-        // Necessary-only consent rejects optional cookies even though it says "godkänner".
-        @"nej,\s*jag godkänner bara nödvändiga (cookies|kakor)|" +
-        @"avvisa( alla( cookies| kakor)?)?|" +
-        @"neka( alla( cookies| kakor)?)?|" +
-        @"avböj( alla( cookies| kakor)?)?" +
-        @")\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase);
-
-    // A settings-only banner is still a consent mechanism even without Accept or Reject.
-    private static readonly Regex SettingsTextPattern = new(
-        @"^\s*(cookie settings|cookieinställningar|consent settings|manage preferences|settings|fler val|inställningar|anpassa|hantera (cookies|samtycke))\s*[.!]?\s*$",
-        RegexOptions.IgnoreCase);
 
     private readonly ILogger<ConsentScanner> _logger;
     private readonly Func<string, Task<bool>> _isAllowed;
@@ -275,14 +237,11 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
         // Search inside the banner to avoid unrelated page buttons.
         var acceptControl = await FindControlAsync(
             detectedBanner,
-            AcceptTextPattern,
+            ConsentActionLabels.Accept,
             cancellationToken);
 
         // Reject detection is independent of whether Accept was found.
-        var rejectControl = await FindControlAsync(
-            detectedBanner,
-            RejectTextPattern,
-            cancellationToken);
+        var rejectControl = await FindRejectControlAsync(detectedBanner, cancellationToken);
 
         var acceptSelector = await GetSelectorAsync(
             acceptControl,
@@ -306,7 +265,11 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
                 RejectControlDetected = rejectControl is not null
             },
             AcceptSelector = acceptSelector,
-            RejectSelector = rejectSelector
+            RejectSelector = rejectSelector,
+            PreferencesBannerSelector = rejectControl is null &&
+                await FindControlAsync(detectedBanner, ConsentActionLabels.OpenSettings, cancellationToken) is not null
+                    ? await GetSelectorAsync(detectedBanner, cancellationToken)
+                    : null
         };
     }
 
@@ -326,7 +289,7 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
             // A banner can render before its buttons. Keep the best visible candidate
             // while waiting within the existing detection window for both controls.
             ILocator? bestBanner = null;
-            var bestControlCount = -1;
+            var bestControlScore = -1;
 
             // Recount because the DOM may have changed.
             var count = await candidates.CountAsync()
@@ -352,17 +315,19 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
                 if (ConsentTextPattern.IsMatch(text) &&
                     await HasBannerContextAsync(candidate, cancellationToken))
                 {
-                    var accept = await FindControlAsync(candidate, AcceptTextPattern, cancellationToken);
-                    var reject = await FindControlAsync(candidate, RejectTextPattern, cancellationToken);
-                    var controlCount = (accept is not null ? 1 : 0) + (reject is not null ? 1 : 0);
-                    if (controlCount == 2)
+                    var accept = await FindControlAsync(candidate, ConsentActionLabels.Accept, cancellationToken);
+                    var reject = await FindRejectControlAsync(candidate, cancellationToken);
+                    var directControls = (accept is not null ? 1 : 0) + (reject is not null ? 1 : 0);
+                    if (directControls == 2)
                         return candidate;
 
-                    // A nested text container must not hide a later candidate containing buttons.
-                    if (controlCount > bestControlCount)
+                    // Prefer direct controls, then a settings opener when direct controls are equally available.
+                    var settings = await FindControlAsync(candidate, ConsentActionLabels.OpenSettings, cancellationToken);
+                    var controlScore = directControls * 2 + (settings is not null ? 1 : 0);
+                    if (controlScore > bestControlScore)
                     {
                         bestBanner = candidate;
-                        bestControlCount = controlCount;
+                        bestControlScore = controlScore;
                     }
                 }
             }
@@ -411,25 +376,22 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
         if (context == "not-container") return false;
 
         // Generic cookie/consent names need stronger evidence than informational text.
-        return await FindControlAsync(candidate, AcceptTextPattern, cancellationToken) is not null
-            || await FindControlAsync(candidate, RejectTextPattern, cancellationToken) is not null
-            || await FindControlAsync(candidate, SettingsTextPattern, cancellationToken) is not null;
+        return await FindControlAsync(candidate, ConsentActionLabels.Accept, cancellationToken) is not null
+            || await FindRejectControlAsync(candidate, cancellationToken) is not null
+            || await FindControlAsync(candidate, ConsentActionLabels.OpenSettings, cancellationToken) is not null;
     }
 
-    // Find a visible button matching an accessible name.
-    // Used for both Accept and Reject to avoid duplicated search logic.
-    private static async Task<ILocator?> FindControlAsync(
-        ILocator banner,
-        Regex namePattern,
-        CancellationToken cancellationToken)
-    {
-        var candidates = banner.GetByRole(
-            AriaRole.Button,
-            new LocatorGetByRoleOptions
-            {
-                NameRegex = namePattern
-            });
+    private static Task<ILocator?> FindControlAsync(ILocator banner, Regex namePattern, CancellationToken token) =>
+        FindVisibleControlAsync(banner.GetByRole(AriaRole.Button, new() { NameRegex = namePattern }), token);
 
+    private static Task<ILocator?> FindRejectControlAsync(ILocator banner, CancellationToken token) =>
+        FindVisibleControlAsync(
+            banner.GetByRole(AriaRole.Button, new() { NameRegex = ConsentActionLabels.Reject })
+                .Or(banner.GetByRole(AriaRole.Link, new() { NameRegex = ConsentActionLabels.ContinueWithoutConsent })),
+            token);
+
+    private static async Task<ILocator?> FindVisibleControlAsync(ILocator candidates, CancellationToken cancellationToken)
+    {
         var count = await candidates.CountAsync()
             .WaitAsync(cancellationToken);
 
@@ -490,15 +452,11 @@ public sealed class ConsentScanner : IConsentScanner, IConsentPageScanner
         ILocator control,
         CancellationToken cancellationToken)
     {
-        var rejectButtons = page.GetByRole(
-            AriaRole.Button,
-            new PageGetByRoleOptions
-            {
-                NameRegex = RejectTextPattern
-            });
+        var rejectControls = page.GetByRole(AriaRole.Button, new() { NameRegex = ConsentActionLabels.Reject })
+            .Or(page.GetByRole(AriaRole.Link, new() { NameRegex = ConsentActionLabels.ContinueWithoutConsent }));
 
-        // The selected element must also match a recognized Reject button.
-        var matches = await control.And(rejectButtons).CountAsync()
+        // Recheck the selected control against the same names used during detection.
+        var matches = await control.And(rejectControls).CountAsync()
             .WaitAsync(cancellationToken);
 
         return matches == 1;

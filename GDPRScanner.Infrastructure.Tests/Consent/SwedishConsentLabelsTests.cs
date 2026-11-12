@@ -20,6 +20,11 @@ public class SwedishConsentLabelsTests
     [Theory]
     [InlineData(true, "Jag godkänner", "Nej tack")]
     [InlineData(false, "Jag godkänner", "Nej tack")]
+    [InlineData(true, "Jag samtycker", "Avvisa")]
+    [InlineData(true, "SAMTYCK TILL ALLA!", "Endast nödvändiga cookies")]
+    [InlineData(false, "Jag ger mitt samtycke", "Endast nödvändiga cookies")]
+    [InlineData(false, "I accept", "No thanks")]
+    [InlineData(false, "Give consent", "Use necessary cookies only")]
     [InlineData(true, "ACCEPTERA COOKIES", "AVVISA ALLA")]
     [InlineData(false, "ACCEPTERA COOKIES", "AVVISA ALLA")]
     [InlineData(true, "Accept Cookies", "Reject All")]
@@ -63,6 +68,118 @@ public class SwedishConsentLabelsTests
             Assert.Equal(RejectionMethod.DirectControl, result.RejectionMethod);
         }
         Assert.Equal(accept ? "accepted" : "rejected", await page.Locator("body").GetAttributeAsync("data-choice"));
+    }
+
+    [Theory]
+    [InlineData(false, false, "Mina val", "Spara och stäng")]
+    [InlineData(true, false, "Anpassa cookies", "Bekräfta mina val")]
+    [InlineData(true, false, "Cookie preferences", "Save choices")]
+    [InlineData(true, true, "Manage cookies", "Confirm choices")]
+    public async Task Preferences_SaveOnlyWhenOptionalCategoriesCanBeVerified(
+        bool preselected, bool unknownCategory, string opener, string saveLabel)
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync();
+        var selected = preselected ? "checked" : "";
+        var unknown = unknownCategory ? "<div>Okänd kategori<label><input type='checkbox' checked></label></div>" : "";
+        await page.SetContentAsync($$"""
+            <div id="panel" class="gdpr-panel--fixture">
+                <div id="intro">
+                    <p>Vi använder cookies för analys och marknadsföring.</p>
+                    <button>Jag samtycker</button>
+                    <button onclick="document.querySelector('#intro').hidden = true; document.querySelector('#settings').hidden = false">{{opener}}</button>
+                </div>
+                <div id="settings" hidden>
+                    <div>Säkerhet och funktionalitet (nödvändig)<label><input type="checkbox" checked disabled></label></div>
+                    <div>Personalisering<label><input type="checkbox" {{selected}}></label></div>
+                    <div>Analys<label><input type="checkbox" {{selected}}></label></div>
+                    <div>Relevant marknadsföring<label><input type="checkbox" {{selected}}></label></div>
+                    {{unknown}}
+                    <button onclick="saveChoice()">{{saveLabel}}</button>
+                </div>
+            </div>
+            <script>
+                function saveChoice() {
+                    document.body.dataset.saved = [...document.querySelectorAll('#settings input')]
+                        .map(control => control.checked ? 'on' : 'off').join(',');
+                    document.querySelector('#panel').hidden = true;
+                }
+            </script>
+            """);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var detector = new ConsentScanner(NullLogger<ConsentScanner>.Instance);
+        var consent = await detector.ScanPageAsync(Guid.NewGuid(), page, timeout.Token);
+        Assert.True(consent.Observation.AcceptControlDetected);
+        Assert.False(consent.Observation.RejectControlDetected);
+
+        var domains = new DomainPartyClassifier(new PublicSuffixDomainResolver());
+        var scanner = new RejectPageScanner(new CookiePartyClassifier(domains), new NetworkPartyClassifier(domains));
+        var result = await scanner.ScanAsync(page, consent, timeout.Token);
+
+        var saved = await page.Locator("body").GetAttributeAsync("data-saved");
+        if (unknownCategory)
+        {
+            Assert.Equal(RejectScenarioStatus.SettingsUnsupported, result.Status);
+            Assert.Null(saved);
+            Assert.Equal(5, await page.Locator("#settings input:checked").CountAsync());
+        }
+        else
+        {
+            Assert.Equal(RejectScenarioStatus.Completed, result.Status);
+            Assert.Equal(RejectionMethod.SettingsFlow, result.RejectionMethod);
+            Assert.Equal("on,off,off,off", saved);
+        }
+    }
+
+    [Fact]
+    public async Task ContinueWithoutAccepting_LinkIsAnExplicitRejection()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync();
+        await page.SetContentAsync("""
+            <div role="dialog">We use cookies.
+                <button>Accept all</button>
+                <button aria-label="Close">×</button>
+                <a href="#refused" aria-label="Continue without accepting">Continue</a>
+            </div>
+            """);
+
+        var detector = new ConsentScanner(NullLogger<ConsentScanner>.Instance);
+        var consent = await detector.ScanPageAsync(Guid.NewGuid(), page);
+        Assert.True(consent.Observation.RejectControlDetected);
+
+        var domains = new DomainPartyClassifier(new PublicSuffixDomainResolver());
+        var scanner = new RejectPageScanner(new CookiePartyClassifier(domains), new NetworkPartyClassifier(domains));
+        var result = await scanner.ScanAsync(page, consent);
+
+        Assert.Equal(RejectScenarioStatus.Completed, result.Status);
+        Assert.Equal(RejectionMethod.DirectControl, result.RejectionMethod);
+        Assert.EndsWith("#refused", page.Url);
+    }
+
+    [Fact]
+    public async Task AmbiguousOrDismissLabels_DoNotBecomeConsentActions()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync();
+        await page.SetContentAsync("""
+            <div role="dialog">Vi använder cookies.
+                <button>Ja</button><button>OK</button><button>Samtycke</button>
+                <button>Nej</button><button>Fortsätt</button><button>Stäng</button>
+                <button aria-label="Close">×</button>
+            </div>
+            """);
+
+        var result = await new ConsentScanner(NullLogger<ConsentScanner>.Instance).ScanPageAsync(Guid.NewGuid(), page);
+
+        Assert.Equal(ConsentDetectionStatus.Detected, result.Observation.DetectionStatus);
+        Assert.False(result.Observation.AcceptControlDetected);
+        Assert.False(result.Observation.RejectControlDetected);
+        Assert.Null(result.PreferencesBannerSelector);
     }
 
     [Fact]

@@ -38,7 +38,6 @@ export default function RejectResult({ reject, showCookies = true }) {
           {(reject.status === "ControlMissing" ? messages.ControlMissing : reject.errorMessage?.trim()) || messages[reject.status] || "The Reject result has an unrecognized status."}
         </p>
       )}
-      {reject?.status === "SettingsUnsupported" && <p className="reject-note">Supported settings flows currently cover Cookiebot dialogs with identifiable optional categories.</p>}
       {reject?.rejectionMethod && reject.rejectionMethod !== "None" && (
         <p>Rejection method: {{ DirectControl: "Direct Reject control", SettingsFlow: "Cookie settings" }[reject.rejectionMethod] ?? "Unknown method"}</p>
       )}

@@ -1,9 +1,10 @@
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
-using GDPRScanner.Domain.Entities.Consent;
-using GDPRScanner.Domain.Entities.Cookies;
-using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.PrivacyPolicy;
+using GDPRScanner.Domain.Entities.Consent;
+using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Forms;
+using GDPRScanner.Domain.Entities.Network;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 
 namespace GDPRScanner.Application.Models.Scanning;
 
@@ -20,6 +21,7 @@ public sealed class WebsiteScanResult
     // The final page URL after navigation and redirects.
     public string SourcePageUrl { get; init; } = string.Empty;
 
+    ///============================= Privacy Policy Observations =============================///
     // Policy links found on the scanned page.
     public IReadOnlyCollection<PrivacyPolicyLinkCandidate>
         PolicyLinkCandidates
@@ -29,6 +31,11 @@ public sealed class WebsiteScanResult
     // Observations about the privacy policy found on the scanned page.
     public PrivacyPolicyObservation? PrivacyPolicyObservation { get; init; }
 
+    ///============================= Form Observations =============================///
+    public IReadOnlyList<FormObservation> FormObservations { get; init; }
+    = Array.Empty<FormObservation>();
+
+    ///============================= Cookie and network request Observations =============================///
     // Cookie information is a separate result from the privacy policy and the consent banner.
     public CookieInformationObservation? CookieInformationObservation { get; init; }
 
@@ -43,7 +50,6 @@ public sealed class WebsiteScanResult
                 Array.Empty<NetworkRequestObservation>();
 
     ///============================= Consent Observations =============================///
-
     // The outcome of searching for a consent banner and its controls.
     public ConsentObservation? ConsentObservation { get; init; }
 

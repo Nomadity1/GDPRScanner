@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { getCookieObservations, getNetworkObservations } from "../api/scanApi";
+import { getCookieObservations, getNetworkObservations, getFormObservations } from "../api/scanApi";
 import CookieObservations from "./CookieObservations";
 import NetworkObservations from "./NetworkObservations";
+import FormObservations from "./FormObservations";
 import "./ObservationResultsLoader.css";
 
 const resultTypes = {
   cookies: { title: "Cookies", load: getCookieObservations, View: CookieObservations },
   network: { title: "Network requests", load: getNetworkObservations, View: NetworkObservations },
+  forms: { title: "Forms", load: getFormObservations, View: FormObservations },
 };
 
 // Fetch results only when ScanStatus mounts this component after completion.

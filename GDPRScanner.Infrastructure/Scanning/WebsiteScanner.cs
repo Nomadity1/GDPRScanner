@@ -1,31 +1,31 @@
-using GDPRScanner.Application.Abstractions.Cookies;
-using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Services.Consent;
-using GDPRScanner.Application.Services.Cookies;
-using GDPRScanner.Application.Services.Domains;
-using GDPRScanner.Application.Services.Network;
-
-using GDPRScanner.Infrastructure.Domains;
-
-// Provides stage timing and shared browser lifetime/cleanup handling.
-using GDPRScanner.Infrastructure.Diagnostics;
-using Microsoft.Extensions.Logging;
-using GDPRScanner.Shared.Enums;
+using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Forms;
+using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Application.Services.Cookies;
+using GDPRScanner.Application.Services.Domains;
+using GDPRScanner.Application.Services.Network;
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Forms;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
+// Provides stage timing and shared browser lifetime/cleanup handling.
+using GDPRScanner.Infrastructure.Diagnostics;
+using GDPRScanner.Infrastructure.Domains;
 using GDPRScanner.Infrastructure.Scanning.Consent;
 using GDPRScanner.Infrastructure.Scanning.Cookies;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Security;
+using GDPRScanner.Shared.Enums;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;
 
@@ -47,6 +47,7 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly IAcceptPageScanner _acceptPageScanner;
     private readonly ICookiePartyClassifier _cookiePartyClassifier;
     private readonly INetworkPartyClassifier _networkPartyClassifier;
+    private readonly IFormScanner? _formScanner;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -62,6 +63,7 @@ public class WebsiteScanner : IWebsiteScanner
         IAcceptPageScanner acceptPageScanner,
         ICookiePartyClassifier cookiePartyClassifier,
         INetworkPartyClassifier networkPartyClassifier,
+        IFormScanner formScanner,
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
         : this(
             privacyPolicyLocator,
@@ -69,7 +71,8 @@ public class WebsiteScanner : IWebsiteScanner
             consentScanner: consentScanner,
             rejectScanner: rejectScanner,
             acceptPageScanner: acceptPageScanner, logger: logger, progress: progress,
-            cookiePartyClassifier: cookiePartyClassifier, networkPartyClassifier: networkPartyClassifier)
+            cookiePartyClassifier: cookiePartyClassifier, networkPartyClassifier: networkPartyClassifier,
+            formScanner: formScanner)
     {
     }
 
@@ -83,7 +86,8 @@ public class WebsiteScanner : IWebsiteScanner
         IAcceptPageScanner? acceptPageScanner = null,
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null,
         ICookiePartyClassifier? cookiePartyClassifier = null,
-        INetworkPartyClassifier? networkPartyClassifier = null)
+        INetworkPartyClassifier? networkPartyClassifier = null,
+        IFormScanner? formScanner = null)
     {
         // Allow existing callers/tests without a logger; production supplies one through dependency injection.
         _logger = logger ?? NullLogger<WebsiteScanner>.Instance;
@@ -92,6 +96,7 @@ public class WebsiteScanner : IWebsiteScanner
         // Existing tests can keep their local URL validator and use the real detector.
         _consentScanner = consentScanner ?? new ConsentScanner(
             NullLogger<ConsentScanner>.Instance, isAllowed);
+        _formScanner = formScanner;
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
 
@@ -141,6 +146,7 @@ public class WebsiteScanner : IWebsiteScanner
         ConsentObservation consentObservation;
         PrivacyPolicyLinkCandidate[] candidates;
         PrivacyPolicyObservation policyObservation;
+        IReadOnlyList<FormObservation> formObservations = [];
         string finalUrl;
 
         await ReportPhaseAsync(ScanPhase.Baseline, cancellationToken);
@@ -241,6 +247,20 @@ public class WebsiteScanner : IWebsiteScanner
                 scanId,
                 finalUrl,
                 candidates);
+
+            // ***********************************************************************
+            // FORM SCANNER 
+            // ***********************************************************************
+            if (_formScanner is not null)
+            {
+                var renderedHtml = await page.ContentAsync()
+                    .WaitAsync(cancellationToken);
+
+                formObservations = await _formScanner.ScanFormsAsync(
+                    scanId,
+                    finalUrl,
+                    cancellationToken);
+            }
         }
 
         // ***********************************************************************
@@ -275,7 +295,8 @@ public class WebsiteScanner : IWebsiteScanner
             NetworkRequestObservations = networkObservations,
             ConsentObservation = consentObservation,
             RejectResult = rejectResult,
-            AcceptResult = acceptResult
+            AcceptResult = acceptResult,
+            FormObservations = formObservations
         };
     }
 
@@ -447,36 +468,3 @@ public class WebsiteScanner : IWebsiteScanner
         }
     }
 }
-
-
-
-    //    // Reuse the detected Reject control on the same open page and context.
-    //    var rejectResult = await _rejectScanner.ScanAsync(
-    //            page,
-    //            consentResult, 
-    //            cancellationToken);
-
-//        var acceptResult = await _acceptPageScanner.ScanAsync(
-//            page,
-//            consentResult,
-//            cancellationToken);
-
-//        // Check cancellation before returning the collected scan data.
-//        cancellationToken.ThrowIfCancellationRequested();
-
-//        // Return the scanned page id, URL, candidates and observations
-//        //      so the application layer can locate and fetch the policy.
-//        return new WebsiteScanResult
-//        {
-//            ScanId = scanId,
-//            SourcePageUrl = finalUrl,
-//            PolicyLinkCandidates = candidates,
-//            PrivacyPolicyObservation = observation,
-//            CookieObservations = cookieObservations,
-//            NetworkRequestObservations = networkObservations,
-//            ConsentObservation = consentResult.Observation,
-//            RejectResult = rejectResult,
-//            AcceptResult = acceptResult
-//        };
-//    }
-//}

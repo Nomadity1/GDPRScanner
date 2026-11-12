@@ -2,7 +2,6 @@
 // - provides a function to start a scan for a given URL
 
 export async function startScan(url) {
-  // CHANGE TO THIS LATER:
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const response = await fetch(`${API_BASE_URL}/scans`, {
     method: "POST",
@@ -26,13 +25,18 @@ export async function startScan(url) {
 // Cancel the backend job. Aborting a fetch alone would leave the scan running.
 export async function cancelScan(scanId) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-  const response = await fetch(`${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/cancel`, {
-    method: "POST",
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/cancel`,
+    {
+      method: "POST",
+    },
+  );
   if (!response.ok) {
-    throw new Error(response.status === 404
-      ? "The scan could not be found."
-      : "Could not cancel the scan. Please try again.");
+    throw new Error(
+      response.status === 404
+        ? "The scan could not be found."
+        : "Could not cancel the scan. Please try again.",
+    );
   }
   return await response.json();
 }
@@ -116,7 +120,32 @@ export async function getNetworkObservations(scanId, signal) {
   return await response.json();
 }
 
-// Fetch stored consent evidence. This request never starts a new scan.
+// ---------- FORM OBSERVATIONS ----------
+
+// Fetch scan metadata and the stored form observations
+export async function getFormObservations(scanId, signal) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+  const response = await fetch(
+    `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/forms`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error("The scan could not be found.");
+    }
+
+    throw new Error("Could not load the form observations.");
+  }
+
+  return await response.json();
+}
+
+// ---------- CONSENT EVIDENCE ----------
+
+// Fetch the consent comparison; return null when it is not available yet
+// This request never starts a new scan
 export async function getConsentComparison(scanId, signal) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const response = await fetch(
@@ -135,9 +164,7 @@ export async function getConsentComparison(scanId, signal) {
   return response.json();
 }
 
-// ---------- CONSENT EVIDENCE ----------
-
-// Fetch stored consent evidence. This request never starts a new scan.
+// Fetch the consent result for an existing scan
 export async function getConsentResult(scanId, signal) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const response = await fetch(
@@ -153,7 +180,6 @@ export async function getConsentResult(scanId, signal) {
 
   return await response.json();
 }
-
 // Fetch saved Accept evidence and differences without repeating the interaction
 export async function getAcceptResult(scanId, signal) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;

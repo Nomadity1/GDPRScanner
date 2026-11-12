@@ -1,7 +1,6 @@
 // Page component for initiating and displaying GDPR scans
 // - handles user interactions for starting a scan
 // - keeps track of the UI scan state: frontend scanId and error
-
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { changeReportLanguage } from "../i18n";
@@ -12,6 +11,8 @@ import "../components/ResultGroups.css";
 import ScanStatus from "../components/ScanStatus";
 import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
 import TrackingOverview from "../components/TrackingOverview";
+import ObservationResultsLoader from "../components/ObservationResultsLoader";
+
 
 export default function ScanPage() {
   const { t, i18n } = useTranslation();
@@ -95,7 +96,8 @@ export default function ScanPage() {
           {scanId && (
             <ScanStatus key={scanId} scanId={scanId}>
               <PrivacyPolicyResultLoader scanId={scanId} />
-              <TrackingOverview scanId={scanId} />
+             <TrackingOverview scanId={scanId} />
+             <ObservationResultsLoader scanId={scanId} kind="forms" />
             </ScanStatus>
           )}
 

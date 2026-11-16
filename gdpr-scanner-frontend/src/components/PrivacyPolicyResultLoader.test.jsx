@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getPrivacyPolicyResult } from "../api/scanApi";
+import { changeReportLanguage } from "../i18n";
 import PrivacyPolicyResultLoader from "./PrivacyPolicyResultLoader";
 
 // Replace API requests with controlled responses.
@@ -75,6 +76,49 @@ test("shows an error when loading the result fails", async () => {
   expect(
     screen.queryByRole("region", { name: "Privacy policy result" }),
   ).not.toBeInTheDocument();
+});
+
+test("localizes the report and its findings without reloading the original evidence", async () => {
+  const policyUrl = "https://example.com/privacy";
+  const excerpt = "You can ask for a copy of your personal data.";
+  getPrivacyPolicyResult.mockResolvedValue({
+    scannedUrl: "https://example.com/",
+    policy: {
+      detectionStatus: "Found",
+      retrievalStatus: "Succeeded",
+      policyUrl,
+      analysis: [
+        { category: "DataSubjectRights", status: "Found", evidenceText: excerpt },
+        { category: "InternationalTransfers", status: "NotFound" },
+      ],
+    },
+    findings: [{
+      id: "policy-found",
+      ruleId: "PRIVACY_POLICY_FOUND",
+      type: "Observed",
+      title: "Privacy policy link detected",
+      description: "A potential privacy policy link was detected.",
+      evidence: [{ observationId: "policy", text: "Privacy notice", sourceUrl: "https://example.com/" }],
+    }],
+  });
+
+  render(<PrivacyPolicyResultLoader scanId="completed-scan" />);
+  const evidenceLink = await screen.findByRole("link", { name: "Open evidence ↗" });
+  const evidenceHref = evidenceLink.getAttribute("href");
+
+  await act(async () => changeReportLanguage("sv"));
+
+  expect(screen.getByRole("heading", { name: "Skanningsresultat" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Resultat för integritetspolicy" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Öppna integritetspolicyn" })).toHaveAttribute("href", policyUrl);
+  expect(screen.getByText("Registrerades rättigheter")).toBeVisible();
+  expect(screen.getByText("Behöver bedömas")).toHaveAttribute("data-status", "ManualReviewRequired");
+  expect(screen.getByRole("heading", { name: "Länk till integritetspolicy hittades" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Underlag" })).toBeVisible();
+  expect(screen.getByText("Privacy notice")).toBeVisible();
+  expect(screen.getByText(excerpt)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Öppna textutdraget på källsidan ↗" })).toHaveAttribute("href", evidenceHref);
+  expect(getPrivacyPolicyResult).toHaveBeenCalledTimes(1);
 });
 
 test("aborts the request when the component unmounts", () => {

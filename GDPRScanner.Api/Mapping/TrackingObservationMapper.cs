@@ -57,6 +57,9 @@ internal static class TrackingObservationMapper
             OccurrenceCount = request.OccurrenceCount,
             Assessment = new NetworkRequestPurposeAssessmentDto(
                 assessment.Kind, assessment.Label, assessment.Reason, assessment.Path, assessment.ReviewFirst)
+            {
+                ReasonCode = assessment.ReasonCode
+            }
         };
     }
 }

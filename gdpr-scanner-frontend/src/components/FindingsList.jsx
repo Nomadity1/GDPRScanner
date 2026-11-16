@@ -1,12 +1,10 @@
+import { useTranslation } from "react-i18next";
+
 // Displays findings grouped by type, with supporting evidence when available.
 // Receives API data through props; does not fetch data or evaluate rules.
 // An empty list does not confirm that the website is legally compliant.
 
-const findingGroups = [
-  { type: "Observed", title: "Observed" },
-  { type: "PotentialIssue", title: "Potential issues" },
-  { type: "ManualReviewRequired", title: "Manual review required" },
-];
+const findingGroups = ["Observed", "PotentialIssue", "ManualReviewRequired"];
 
 // Only allow HTTP and HTTPS source links.
 function isSafeSourceUrl(value) {
@@ -19,41 +17,40 @@ function isSafeSourceUrl(value) {
 }
 
 export default function FindingsList({ findings = [] }) {
+  const { t } = useTranslation();
   const items = findings ?? [];
 
   if (items.length === 0) {
     return (
-      <section className="findings-panel" aria-label="Scan findings">
-        <h2>Findings</h2>
-        <p>
-          No findings are available for this scan. This does not confirm GDPR
-          compliance.
-        </p>
+      <section className="findings-panel" aria-label={t("policy.findings.label")}>
+        <h2>{t("policy.findings.title")}</h2>
+        <p>{t("policy.findings.empty")}</p>
       </section>
     );
   }
 
   // Keep unexpected finding types visible instead of silently hiding them.
   const unknownItems = items.filter(
-    (finding) => !findingGroups.some((group) => group.type === finding.type),
+    (finding) => !findingGroups.includes(finding.type),
   );
 
-  const groups = findingGroups.map((group) => ({
-    ...group,
-    items: items.filter((finding) => finding.type === group.type),
+  const groups = findingGroups.map((type) => ({
+    type,
+    title: t(`policy.findings.group.${type}`),
+    items: items.filter((finding) => finding.type === type),
   }));
 
   if (unknownItems.length > 0) {
     groups.push({
       type: "Other",
-      title: "Other findings",
+      title: t("policy.findings.group.Other"),
       items: unknownItems,
     });
   }
 
   return (
-    <section className="findings-panel" aria-label="Scan findings">
-      <h2>Findings</h2>
+    <section className="findings-panel" aria-label={t("policy.findings.label")}>
+      <h2>{t("policy.findings.title")}</h2>
 
       {groups
         .filter((group) => group.items.length > 0)
@@ -63,13 +60,13 @@ export default function FindingsList({ findings = [] }) {
 
             {group.items.map((finding) => (
               <article className="finding-card" key={finding.id}>
-                <h4>{finding.title}</h4>
-                <p>{finding.description}</p>
+                <h4>{t(`policy.finding.${finding.ruleId}.title`, { defaultValue: finding.title })}</h4>
+                <p>{t(`policy.finding.${finding.ruleId}.description`, { defaultValue: finding.description })}</p>
 
                 {/* Evidence may contain text, a source URL, or both. */}
                 {finding.evidence?.length > 0 && (
                   <div className="finding-evidence">
-                    <h5>Supporting evidence</h5>
+                    <h5>{t("policy.findings.evidence")}</h5>
                     <ul>
                       {finding.evidence.map((evidence) => (
                         <li key={evidence.observationId}>
@@ -87,7 +84,7 @@ export default function FindingsList({ findings = [] }) {
 
                           {!evidence.text &&
                             !isSafeSourceUrl(evidence.sourceUrl) && (
-                              <p>Supporting details are not available.</p>
+                              <p>{t("policy.findings.evidenceUnavailable")}</p>
                             )}
                         </li>
                       ))}

@@ -12,15 +12,20 @@ const types = [
 ];
 
 for (const { kind, api, title, empty, observation, evidence } of types) {
-  test(`${kind}: loads API evidence and preserves the consent state`, async () => {
+  test(`${kind}: loads API evidence in the baseline measurement`, async () => {
     let resolve;
     api.mockReturnValue(new Promise((done) => { resolve = done; }));
     render(<ObservationResultsLoader scanId="one" kind={kind} />);
     expect(screen.getByRole("status")).toHaveTextContent(`Loading ${title.toLowerCase()}...`);
     expect(screen.queryByText(empty)).not.toBeInTheDocument();
     await act(async () => resolve({ observations: [observation] }));
-    expect(screen.getByText(evidence)).toBeInTheDocument();
-    expect(screen.getByText("Before consent")).toBeInTheDocument();
+    if (kind === "network") {
+      expect(screen.getByRole("heading", { name: "Network requests — Before consent" })).toBeVisible();
+      expect(screen.getByText(`${evidence} · 1 request`)).toBeInTheDocument();
+    } else {
+      expect(screen.getByText(evidence)).toBeInTheDocument();
+      expect(screen.getByText("Before consent")).toBeInTheDocument();
+    }
     expect(api).toHaveBeenCalledWith("one", expect.any(AbortSignal));
   });
 

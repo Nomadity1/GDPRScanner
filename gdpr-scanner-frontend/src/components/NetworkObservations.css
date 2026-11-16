@@ -1,9 +1,49 @@
-/* Keep the summary visible while the potentially long request list stays collapsed. */
-.network-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
-.network-summary > div { background: #f4f6fc; border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; }
-.network-summary dt { font-weight: 650; }
-.network-summary dd { margin: 4px 0 0; font-size: 1.3rem; }
-.network-request-details { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; overflow-wrap: anywhere; }
-.network-request-details summary { cursor: pointer; font-weight: 650; }
-.network-request-details ul { margin-bottom: 0; }
-@media (max-width: 600px) { .network-summary { grid-template-columns: 1fr; } }
+.network-summary { margin: 0 0 16px; color: var(--muted); }
+.network-review {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.network-review h3 { margin: 0; }
+.network-review h4 { margin: 10px 0 3px; font-size: .925rem; }
+.network-request-details { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; }
+.network-review, .network-other-external, .network-request-details, .network-request { overflow-wrap: anywhere; }
+.network-review summary, .network-domain > summary, .network-request-details summary, .network-request summary { cursor: pointer; }
+.network-review-entry, .network-domain { margin-top: 6px; }
+.network-review-timing { display: block; margin-inline-start: 16px; color: var(--muted); font-size: .875rem; }
+.network-other-external { margin-bottom: 16px; }
+.network-other-external h3 { margin: 0 0 6px; }
+.network-request-details > summary, .network-domain > summary { font-weight: 650; }
+.network-request-list, .network-resource-list { list-style: none; margin: 6px 0; padding-inline-start: 14px; }
+.network-domain-total { margin: 6px 0; padding-inline-start: 14px; font-size: .875rem; }
+.network-resource-list { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .875rem; }
+.network-request-list > li { margin: 4px 0; }
+.network-request p { margin: 4px 0; padding-inline-start: 14px; font-size: .875rem; }
+.network-request-metadata, .network-url-actions { margin: 6px 0 8px 14px; font-size: .875rem; }
+.network-url-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 8px; }
+.network-copy-url {
+  padding: 2px 8px;
+  color: #303c9d;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+.network-copy-status { grid-column: 1 / -1; }
+.network-copy-status:not(:empty) { margin-block-start: 4px; }
+.network-request-metadata { color: var(--muted); }
+.network-domain-requests { margin-inline-start: 14px; }
+.network-domain-requests > summary, .network-full-url summary { color: #303c9d; cursor: pointer; }
+.network-url-field {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-block-start: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: monospace;
+}

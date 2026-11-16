@@ -30,7 +30,7 @@ function groupConnections(result, requestsByState) {
       if (!assessment) continue;
 
       // Group routes without exposing request query strings in this list.
-      stage.assessments.set(JSON.stringify([assessment.kind, assessment.path, assessment.reason]), assessment);
+      stage.assessments.set(JSON.stringify([assessment.kind, assessment.path, assessment.reasonCode ?? assessment.reason]), assessment);
       domain.reviewFirst ||= assessment.reviewFirst === true;
     }
   }
@@ -61,6 +61,14 @@ function getServiceContacts(domains) {
   return [...services].sort(([left, leftStates], [right, rightStates]) =>
     scenarioOrder.findIndex(state => leftStates.has(state)) - scenarioOrder.findIndex(state => rightStates.has(state)) ||
     left.localeCompare(right));
+}
+
+function RequestReason({ assessment }) {
+  const { t, i18n } = useTranslation();
+  const key = `external.reason.${assessment.reasonCode}`;
+  const translation = i18n.exists(key) ? t(key) : null;
+  const reason = translation ?? assessment.reason;
+  return reason ? <p lang={translation ? undefined : "en"}>{reason}</p> : null;
 }
 
 export default function ExternalConnections({ result, requestsByState, loading, needsReview }) {
@@ -121,7 +129,7 @@ export default function ExternalConnections({ result, requestsByState, loading, 
                               <li key={key}>
                                 <strong>{t(`external.kind.${assessment.kind}`, { defaultValue: assessment.label })}</strong>
                                 {assessment.path && <> · <code>{assessment.path}</code></>}
-                                {assessment.reason && <p lang="en">{assessment.reason}</p>}
+                                <RequestReason assessment={assessment} />
                               </li>
                             ))}
                           </ul>

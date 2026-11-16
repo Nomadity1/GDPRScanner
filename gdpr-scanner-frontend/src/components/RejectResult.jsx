@@ -1,5 +1,6 @@
 import ConsentStateBadge from "./ConsentStateBadge";
 import ScenarioTrackingObservations from "./ScenarioTrackingObservations";
+import NetworkRequestDetails from "./NetworkRequestDetails";
 import { countNetworkRequests } from "./countNetworkRequests";
 import "./RejectResult.css";
 
@@ -92,11 +93,8 @@ function RejectDifferences({ comparison }) {
                 {observations.map((item) => (
                   <li key={item.id}>
                     {type === "cookie" ? (
-                      <><strong>{item.name}</strong> — {item.domain} · {item.path}</>
-                    ) : (
-                      <><span>{item.requestUrl}</span> — {item.resourceType}</>
-                    )}
-                    {" "}<ConsentStateBadge consentState={item.consentState} />
+                      <><strong>{item.name}</strong> — {item.domain} · {item.path}{" "}<ConsentStateBadge consentState={item.consentState} /></>
+                    ) : <NetworkRequestDetails request={item} showDomain showConsent />}
                   </li>
                 ))}
               </ul>

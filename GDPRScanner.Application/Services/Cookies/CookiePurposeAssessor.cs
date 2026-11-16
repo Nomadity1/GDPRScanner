@@ -60,7 +60,7 @@ public static partial class CookiePurposeAssessor
                 continue;
 
             analyticsObserved |= NetworkRequestPurposeAssessor.IsAnalyticsCollection(url);
-            cookiebotObserved |= url.Host == "consent.cookiebot.com" && url.AbsolutePath == "/uc.js";
+            cookiebotObserved |= NetworkRequestPurposeAssessor.IsCookiebotScript(url);
             squarespaceObserved |= IsSquarespaceResource(url);
         }
 

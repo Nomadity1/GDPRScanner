@@ -17,6 +17,8 @@ public sealed class NetworkRequestPurposeAssessorTests
     [InlineData("https://www.google-analytics.com/analytics.js", "script", "unknown", false, "/analytics.js")]
     [InlineData("https://www.google-analytics.com.example.net/g/collect", "fetch", "unknown", false, "/g/collect")]
     [InlineData("https://pagead2.googlesyndication.com/other", "fetch", "unknown", false, "/other")]
+    [InlineData("https://consent.cookiebot.com/uc.js", "script", "consentManagement", false, "/uc.js")]
+    [InlineData("https://consent.cookiebot.com.example.net/uc.js", "script", "unknown", false, "/uc.js")]
     public void AssessesSpecificEndpointsBeforeUsingResourceType(
         string url, string resourceType, string expectedKind, bool reviewFirst, string expectedPath)
     {
@@ -25,6 +27,15 @@ public sealed class NetworkRequestPurposeAssessorTests
         var assessment = NetworkRequestPurposeAssessor.Assess(request);
 
         Assert.Equal(expectedKind, assessment.Kind);
+        var expectedReasonCode = expectedKind switch
+        {
+            "analytics" => "googleAnalyticsCollection",
+            "advertising" => "googleAdSenseScript",
+            "pageResource" => resourceType,
+            "consentManagement" => "cookiebotScript",
+            _ => "insufficientEvidence"
+        };
+        Assert.Equal(expectedReasonCode, assessment.ReasonCode);
         Assert.Equal(reviewFirst, assessment.ReviewFirst);
         Assert.Equal(expectedPath, assessment.Path);
         Assert.False(string.IsNullOrWhiteSpace(assessment.Reason));

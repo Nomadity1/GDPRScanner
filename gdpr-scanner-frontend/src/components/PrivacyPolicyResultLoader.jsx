@@ -1,11 +1,13 @@
 import FindingsList from "./FindingsList";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { getPrivacyPolicyResult } from "../api/scanApi";
 import PrivacyPolicyResult from "./PrivacyPolicyResult";
 
 // Loads the privacy-policy result for a scan.
 // Cancels obsolete requests and ignores responses from previous scans.
 export default function PrivacyPolicyResultLoader({ scanId }) {
+  const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -28,10 +30,9 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
         setSnapshot({
           scanId,
           result: null,
-          error:
-            error instanceof Error
-              ? error.message
-              : "Could not load the privacy-policy result.",
+          error: error instanceof Error && error.message === "The scan could not be found."
+            ? "policy.scanNotFound"
+            : "policy.loadError",
         });
       }
     }
@@ -50,11 +51,11 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
   const current = snapshot?.scanId === scanId ? snapshot : null;
 
   if (!current) {
-    return <p role="status">Loading privacy-policy result...</p>;
+    return <p role="status">{t("policy.loading")}</p>;
   }
 
   if (current.error) {
-    return <p role="alert">{current.error}</p>;
+    return <p role="alert">{t(current.error)}</p>;
   }
 
   return (
@@ -62,17 +63,17 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
       {/* Show the URL belonging to the fetched scan result. */}
       <header className="result-heading">
         <div>
-          <h2>Scan results</h2>
+          <h2>{t("policy.resultsHeading")}</h2>
           <p className="scan-summary">
-            <strong>Scanned URL:</strong> {current.result.scannedUrl}
+            <strong>{t("policy.scannedUrl")}</strong> {current.result.scannedUrl}
           </p>
         </div>
       </header>
 
       {/* Keep privacy-policy evidence and its findings inside the same visual group. */}
-      <section className="result-group" aria-label="Privacy policy results">
+      <section className="result-group" aria-label={t("policy.groupTitle")}>
         <header className="result-group-heading">
-          <h2>Privacy policy results</h2>
+          <h2>{t("policy.groupTitle")}</h2>
         </header>
         <PrivacyPolicyResult policy={current.result.policy} />
         <FindingsList findings={current.result.findings} />

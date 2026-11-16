@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "../api/scanApi";
 
 import ConsentStateBadge from "./ConsentStateBadge";
+import NetworkRequestDetails from "./NetworkRequestDetails";
 
 const passiveWordingRuleId = "CONSENT-BANNER-001";
 const thirdPartyBeforeRuleId = "CONSENT-REQUEST-004";
@@ -221,6 +222,10 @@ function ObservationEvidence({ evidence, id }) {
     );
   }
 
+  if (evidence.kind === "NetworkRequest") {
+    return <NetworkRequestDetails request={evidence} showDomain showConsent />;
+  }
+
   return (
     <>
       {evidence.kind === "Cookie" && (
@@ -230,13 +235,6 @@ function ObservationEvidence({ evidence, id }) {
           {typeof evidence.secure === "boolean" && (
             <> · {evidence.secure ? "Secure attribute present" : "Secure attribute missing"}</>
           )}
-        </>
-      )}
-      {evidence.kind === "NetworkRequest" && (
-        <>
-          <strong>Request to {evidence.domain}</strong>
-          {evidence.resourceType && <> ({evidence.resourceType})</>}
-          <div>{evidence.requestUrl}</div>
         </>
       )}
       {" "}<ConsentStateBadge consentState={evidence.consentState} />

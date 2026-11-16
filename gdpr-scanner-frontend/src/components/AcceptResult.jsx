@@ -1,5 +1,6 @@
 import ConsentStateBadge from "./ConsentStateBadge";
 import ScenarioTrackingObservations from "./ScenarioTrackingObservations";
+import NetworkRequestDetails from "./NetworkRequestDetails";
 import { countNetworkRequests } from "./countNetworkRequests";
 import "./AcceptResult.css";
 
@@ -167,17 +168,9 @@ function AcceptDifferences({ comparison }) {
                       <>
                         <strong>{item.name}</strong>
                         {" — "}
-                        {item.domain} · {item.path}
+                        {item.domain} · {item.path}{" "}<ConsentStateBadge consentState={item.consentState} />
                       </>
-                    ) : (
-                      <>
-                        <span>{item.requestUrl}</span>
-                        {" — "}
-                        {item.resourceType}
-                      </>
-                    )}
-
-                    {" "}<ConsentStateBadge consentState={item.consentState} />
+                    ) : <NetworkRequestDetails request={item} showDomain showConsent />}
                   </li>
                 ))}
               </ul>

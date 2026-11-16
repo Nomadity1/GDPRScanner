@@ -38,7 +38,7 @@ test("shows completed measurements and evidence in all six comparison groups", (
   expect(screen.getByText("Cookies after Reject").nextElementSibling).toHaveTextContent("2");
   expect(screen.getByText("Requests during Reject").nextElementSibling).toHaveTextContent("1");
   const comparison = screen.getByRole("region", { name: "Reject comparison" });
-  const details = comparison.querySelectorAll("details");
+  const details = comparison.querySelectorAll(":scope > details");
   expect(details).toHaveLength(6);
   for (const group of details) {
     fireEvent.click(group.querySelector("summary"));
@@ -46,7 +46,12 @@ test("shows completed measurements and evidence in all six comparison groups", (
     expect(within(group).getAllByRole("listitem")).toHaveLength(1);
   }
   expect(screen.getByText("removed-cookie")).toBeVisible();
-  expect(screen.getByText("https://example.com/removed-request")).toBeVisible();
+  expect(screen.getByDisplayValue("https://example.com/removed-request")).not.toBeVisible();
+  const removedRequest = screen.getByText("example.com/removed-request").closest("summary");
+  fireEvent.click(removedRequest);
+  expect(screen.getByDisplayValue("https://example.com/removed-request")).not.toBeVisible();
+  fireEvent.click(within(removedRequest.parentElement).getByText("Full URL"));
+  expect(screen.getByDisplayValue("https://example.com/removed-request")).toBeVisible();
   expect(screen.getByText(/not proof that it was blocked/)).toBeInTheDocument();
 });
 

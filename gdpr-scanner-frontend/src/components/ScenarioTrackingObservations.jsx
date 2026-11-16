@@ -13,7 +13,7 @@ export default function ScenarioTrackingObservations({ cookies, requests, scenar
         </details>
       )}
       {requests?.length > 0 && (
-        <NetworkObservations observations={requests} title={"Network requests during " + scenario} />
+        <NetworkObservations observations={requests} scenario={scenario === "Accept" ? "Accepted" : "Rejected"} />
       )}
     </>
   );

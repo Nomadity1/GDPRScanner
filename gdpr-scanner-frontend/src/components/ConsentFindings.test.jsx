@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "../api/scanApi";
 import ConsentFindings from "./ConsentFindings";
@@ -212,9 +212,15 @@ test("shows readable review statuses and the observations that support each find
   expect(cookieDetails).toHaveTextContent("Observation details unavailable (reference missing-1)");
   expect(screen.queryByText("cookie-1")).not.toBeInTheDocument();
 
-  const requestDetails = screen.getByText("Supporting observations (1)").parentElement;
-  expect(requestDetails).toHaveTextContent("Request to metrics.example.net (fetch)");
-  expect(requestDetails).toHaveTextContent("Before consent");
-  const requestUrl = screen.getByText("https://metrics.example.net/collect");
+  const requestGroup = screen.getByText("Supporting observations (1)");
+  fireEvent.click(requestGroup);
+  const requestSummary = screen.getByText("metrics.example.net/collect").closest("summary");
+  const requestUrl = screen.getByDisplayValue("https://metrics.example.net/collect");
+  expect(requestUrl).not.toBeVisible();
+  fireEvent.click(requestSummary);
+  expect(requestUrl).not.toBeVisible();
+  fireEvent.click(screen.getByText("Full URL"));
+  expect(requestUrl).toBeVisible();
+  expect(requestSummary.parentElement).toHaveTextContent("Before consent");
   expect(requestUrl.closest("a")).toBeNull();
 });

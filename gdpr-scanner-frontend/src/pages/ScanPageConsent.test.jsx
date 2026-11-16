@@ -39,7 +39,7 @@ test("groups cookies, network requests and third-party services after scan compl
     networkRequests: [{
       id: "analytics-request", domain: "www.google-analytics.com", resourceType: "fetch",
       requestUrl: "https://www.google-analytics.com/g/collect", consentState: "Rejected", partyType: "ThirdParty", occurrenceCount: 2,
-      assessment: { kind: "analytics" },
+      assessment: { kind: "analytics", reason: "Legacy explanation." },
     }],
     comparison: { addedCookies: [newRejectedCookie, analyticsCookie, unknownCookie], remainingCookies: [rejectedCookie] },
   } });
@@ -47,9 +47,9 @@ test("groups cookies, network requests and third-party services after scan compl
   getCookieObservations.mockResolvedValue({ observations: [baselineCookie] });
   getNetworkObservations.mockResolvedValue({ observations: [
     { id: "request", domain: "cdn.example.com", resourceType: "script", requestUrl: "https://cdn.example.com/script.js", partyType: "ThirdParty", occurrenceCount: 3,
-      assessment: { kind: "unknown", label: "Purpose unknown · Manual review", path: "/script.js", reason: "Purpose could not be identified.", reviewFirst: false } },
+      assessment: { kind: "unknown", label: "Purpose unknown · Manual review", path: "/script.js", reasonCode: "insufficientEvidence", reason: "Purpose could not be identified.", reviewFirst: false } },
     { id: "analytics-before", domain: "www.google-analytics.com", resourceType: "fetch", requestUrl: "https://www.google-analytics.com/g/collect?private=example", partyType: "ThirdParty",
-      assessment: { kind: "analytics", label: "Likely analytics", path: "/g/collect", reason: "Matches an Analytics collection endpoint.", reviewFirst: true } },
+      assessment: { kind: "analytics", label: "Likely analytics", path: "/g/collect", reasonCode: "googleAnalyticsCollection", reason: "Matches an Analytics collection endpoint.", reviewFirst: true } },
   ] });
   getConsentResult.mockResolvedValue({ consent: {
     detectionStatus: "Detected", acceptControlDetected: true, rejectControlDetected: true,
@@ -139,7 +139,7 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(externalDomainDetails.getByText("Review first")).toBeVisible();
   expect(externalDomainDetails.getAllByText("Likely analytics")).toHaveLength(2);
   expect(externalDomainDetails.getByText("/g/collect")).toBeVisible();
-  expect(externalDomainDetails.getByText("Matches an Analytics collection endpoint.")).toBeVisible();
+  expect(externalDomainDetails.getByText("The host and path match a Google Analytics collection endpoint.")).toBeVisible();
   expect(externalDomainDetails.queryByText(/private=example/)).not.toBeInTheDocument();
   const analyticsDomain = externalDomainDetails.getByText("www.google-analytics.com");
   const cdnDomain = externalDomainDetails.getByText("cdn.example.com");
@@ -234,8 +234,16 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(getAcceptResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
   fireEvent.click(await tracking.findByText("View all network requests (4)"));
   const requestDetails = within(tracking.getByText("View all network requests (4)").closest("details"));
-  expect(requestDetails.getByText("cdn.example.com")).toBeVisible();
-  expect(tracking.getByText("https://cdn.example.com/script.js")).toBeVisible();
+  const cdnRequests = requestDetails.getByText("cdn.example.com · 3 requests");
+  expect(cdnRequests).toBeVisible();
+  fireEvent.click(cdnRequests);
+  fireEvent.click(requestDetails.getByText("View individual requests (3)"));
+  expect(requestDetails.getByDisplayValue("https://cdn.example.com/script.js")).not.toBeVisible();
+  const requestSummary = requestDetails.getByText("/script.js", { selector: "summary code" }).closest("summary");
+  fireEvent.click(requestSummary);
+  expect(requestDetails.getByDisplayValue("https://cdn.example.com/script.js")).not.toBeVisible();
+  fireEvent.click(within(requestSummary.parentElement).getByText("Full URL"));
+  expect(requestDetails.getByDisplayValue("https://cdn.example.com/script.js")).toBeVisible();
   expect(requestDetails.getAllByText("Consent state unknown")[0]).toBeVisible();
   expect(getCookieObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getNetworkObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
@@ -249,6 +257,11 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(await screen.findByRole("heading", { name: "Cookies och externa tjänster" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Starta skanning" })).toBeVisible();
   expect(screen.getByRole("region", { name: "Externa anslutningar" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Nätverksanrop före valet" })).toBeVisible();
+  expect(screen.getByText("4 anrop · 2 domäner · 2 externa domäner")).toBeVisible();
+  expect(externalDomainDetails.getByText("Domänen och sökvägen matchar en adress som Google Analytics använder för att samla in data.")).toBeVisible();
+  expect(externalDomainDetails.getByText("Informationen från anropet räcker inte för att avgöra vad det används till.")).toBeVisible();
+  expect(externalDomainDetails.getByText("Legacy explanation.")).toHaveAttribute("lang", "en");
   expect(screen.getByRole("region", { name: "Cookiebanner" })).toBe(bannerRegion);
   expect(banner.getByRole("columnheader", { name: "Kontroll" })).toBeVisible();
   expect(banner.getByRole("columnheader", { name: "Status" })).toBeVisible();

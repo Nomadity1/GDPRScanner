@@ -116,12 +116,16 @@ public class NetworkMetadataEndpointTests
         var assessment = Assert.Single(raw, value => value.GetProperty("id").GetGuid() == added.Id)
             .GetProperty("assessment");
         Assert.Equal("analytics", assessment.GetProperty("kind").GetString());
+        Assert.Equal("googleAnalyticsCollection", assessment.GetProperty("reasonCode").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(assessment.GetProperty("reason").GetString()));
         Assert.True(assessment.GetProperty("reviewFirst").GetBoolean());
         Assert.Equal("/g/collect", assessment.GetProperty("path").GetString());
         if (endpoint != "network")
         {
             var comparison = body.GetProperty(endpoint).GetProperty("comparison");
-            AssertRequest(added, Assert.Single(comparison.GetProperty("addedRequests").EnumerateArray()));
+            var compared = Assert.Single(comparison.GetProperty("addedRequests").EnumerateArray());
+            AssertRequest(added, compared);
+            Assert.Equal("googleAnalyticsCollection", compared.GetProperty("assessment").GetProperty("reasonCode").GetString());
             AssertRequest(remaining, Assert.Single(comparison.GetProperty("remainingRequests").EnumerateArray()));
             AssertRequest(removed, Assert.Single(comparison.GetProperty("removedRequests").EnumerateArray()));
         }

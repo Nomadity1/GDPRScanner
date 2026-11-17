@@ -1,8 +1,7 @@
-using System.Diagnostics;
-
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
@@ -10,21 +9,19 @@ using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Application.Services.Forms;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Services.Scanning;
-
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Domain.Enums.Consent;
-
 using GDPRScanner.Infrastructure.Diagnostics;
 using GDPRScanner.Infrastructure.Storage.Findings;
-
 using GDPRScanner.Shared.Enums;
-
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 
 namespace GDPRScanner.Infrastructure.Workers;
 
@@ -141,6 +138,17 @@ public class ScanWorker : BackgroundService
                     var scanner = scope.ServiceProvider
                         .GetRequiredService<IWebsiteScanner>();
 
+                    // ----------------------------------------------- 
+                    // -------------- FORM OBSERVATIONS -------------- 
+                    // ----------------------------------------------- 
+                    // Register form observations collected
+                    var formRulesEngine = scope.ServiceProvider
+                        .GetRequiredService<FormRulesEngine>();
+                    // Call the rules engine to evaluate form scan results
+                    var formStore = scope.ServiceProvider
+                        .GetRequiredService<IFormObservationStore>();
+                    // ----------------------------------------------- 
+
                     var privacyPolicyService = scope.ServiceProvider
                         .GetRequiredService<PrivacyPolicyService>();
 
@@ -240,9 +248,13 @@ public class ScanWorker : BackgroundService
                         ConsentObservation = scanResult.ConsentObservation
                     };
 
-                    // Register observations collected
+                    // ----------------------------------------------- 
+                    // ------- REGISTER OBSERVATIONS COLLECTED -------
+                    // ----------------------------------------------- 
+
                     context.AddCookieObservations(scanResult.CookieObservations);
                     context.AddNetworkRequestObservations(scanResult.NetworkRequestObservations);
+                    context.AddFormObservations(scanResult.FormObservations);
 
                     if (scanResult.RejectResult is { } rejectResult)
                     {
@@ -290,7 +302,9 @@ public class ScanWorker : BackgroundService
                     await (progress?.ReportAsync(ScanPhase.SavingResults, timeoutCts.Token) ?? Task.CompletedTask);
 
                     // Call the rules engine to evaluate scan results
+                    formRulesEngine.Evaluate(context);
                     policyRulesEngine.Evaluate(context);
+
                     // Call the consent analyzer to evaluate scan results
                     var policyFindings = context.Findings.ToArray();
 

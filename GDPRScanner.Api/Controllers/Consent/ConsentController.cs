@@ -28,30 +28,38 @@ public sealed class ConsentController(
         if (scan is null)
             return NotFound(new { message = "Scan not found." });
 
-        var observation = await results.GetAsync(id, cancellationToken);
-
-        // Known scans return 200 even when no consent observation has been saved.
-        // The frontend can use Status to distinguish pending and completed scans.
-        return Ok(new AcceptResultResponse
+        try
         {
-            ScanId = scan.Id,
-            ScannedUrl = scan.Url,
-            Status = scan.Status,
-            ErrorMessage = scan.ErrorMessage,
-            Consent = observation is null ? null : new ConsentObservationDto
+            var observation = await results.GetAsync(id, cancellationToken);
+
+            // Known scans return 200 even when no consent observation has been saved.
+            // The frontend can use Status to distinguish pending and completed scans.
+            return Ok(new AcceptResultResponse
             {
-                Id = observation.Id,
-                ScanId = observation.ScanId,
-                SourcePageUrl = observation.SourcePageUrl,
-                ObservedAtUtc = observation.ObservedAtUtc,
-                DetectionStatus = observation.DetectionStatus.ToString(),
-                AcceptControlDetected = observation.AcceptControlDetected,
-                RejectControlDetected = observation.RejectControlDetected,
-                SettingsControlDetected = observation.SettingsControlDetected,
-                PassiveConsentWordingDetected = observation.PassiveConsentWordingDetected,
-                PassiveConsentWordingText = observation.PassiveConsentWordingText,
-                ErrorMessage = observation.ErrorMessage
-            }
-        });
+                ScanId = scan.Id,
+                ScannedUrl = scan.Url,
+                Status = scan.Status,
+                ErrorMessage = scan.ErrorMessage,
+                Consent = observation is null ? null : new ConsentObservationDto
+                {
+                    Id = observation.Id,
+                    ScanId = observation.ScanId,
+                    SourcePageUrl = observation.SourcePageUrl,
+                    ObservedAtUtc = observation.ObservedAtUtc,
+                    DetectionStatus = observation.DetectionStatus.ToString(),
+                    AcceptControlDetected = observation.AcceptControlDetected,
+                    RejectControlDetected = observation.RejectControlDetected,
+                    SettingsControlDetected = observation.SettingsControlDetected,
+                    PassiveConsentWordingDetected = observation.PassiveConsentWordingDetected,
+                    PassiveConsentWordingText = observation.PassiveConsentWordingText,
+                    ErrorMessage = observation.ErrorMessage
+                }
+            });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // Treat client-aborted polling/fetch requests as non-errors.
+            return new EmptyResult();
+        }
     }
 }

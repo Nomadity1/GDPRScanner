@@ -7,10 +7,12 @@ namespace GDPRScanner.Api.Hubs;
 public class ScanHub : Hub
 {
     private readonly ScanService _scanService;
+    private readonly ILogger<ScanHub> _logger;
 
-    public ScanHub(ScanService scanService)
+    public ScanHub(ScanService scanService, ILogger<ScanHub> logger)
     {
         _scanService = scanService;
+        _logger = logger;
     }
 
     public async Task SubscribeToScan(string scanId)
@@ -21,12 +23,16 @@ public class ScanHub : Hub
             throw new HubException("Invalid scan ID.");
         }
 
-        // Only allow subscriptions to existing scans.
+        // Allow race-safe subscription behavior: clients may reconnect or
+        // attempt to subscribe before a freshly started scan is visible.
         var scan = _scanService.GetScanStatus(parsedScanId);
-
         if (scan is null)
         {
-            throw new HubException("Scan not found.");
+            _logger.LogInformation(
+                "Ignoring subscription for missing scan {ScanId}. ConnectionId={ConnectionId}",
+                parsedScanId,
+                Context.ConnectionId);
+            return;
         }
 
         // Add this connection to the group for the requested scan.

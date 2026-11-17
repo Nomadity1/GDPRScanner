@@ -33,38 +33,46 @@ public sealed class RejectController(
         if (scan is null)
             return NotFound(new { message = "Scan not found." });
 
-        var result = await results.GetAsync(id, cancellationToken);
-        var comparison = result?.Comparison;
-        var baselineRequests = result?.Scenario.Status == RejectScenarioStatus.Completed && result.Scenario.Cookies.Count > 0
-            ? await networkResults.GetAsync(id, cancellationToken)
-            : [];
-        return Ok(new RejectResultResponse
+        try
         {
-            ScanId = scan.Id,
-            ScannedUrl = scan.Url,
-            Status = scan.Status,
-            ErrorMessage = scan.ErrorMessage,
-            Reject = result is null ? null : new RejectScenarioDto
+            var result = await results.GetAsync(id, cancellationToken);
+            var comparison = result?.Comparison;
+            var baselineRequests = result?.Scenario.Status == RejectScenarioStatus.Completed && result.Scenario.Cookies.Count > 0
+                ? await networkResults.GetAsync(id, cancellationToken)
+                : [];
+            return Ok(new RejectResultResponse
             {
-                Status = result.Scenario.Status.ToString(),
-                RejectionMethod = result.Scenario.RejectionMethod.ToString(),
-                ErrorMessage = result.Scenario.ErrorMessage,
-                Cookies = result.Scenario.Status == RejectScenarioStatus.Completed
-                    ? TrackingObservationMapper.MapMeasuredCookies(
-                        result.Scenario.Cookies, result.Scenario.NetworkRequests, ConsentState.Rejected, baselineRequests)
-                    : result.Scenario.Cookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
-                NetworkRequests = result.Scenario.NetworkRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
-                // Preserve null instead of fabricating an empty comparison after failure.
-                Comparison = comparison is null ? null : new RejectComparisonDto
+                ScanId = scan.Id,
+                ScannedUrl = scan.Url,
+                Status = scan.Status,
+                ErrorMessage = scan.ErrorMessage,
+                Reject = result is null ? null : new RejectScenarioDto
                 {
-                    AddedCookies = comparison.AddedCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
-                    RemovedCookies = comparison.RemovedCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
-                    RemainingCookies = comparison.RemainingCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
-                    AddedRequests = comparison.AddedRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
-                    RemovedRequests = comparison.RemovedRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
-                    RemainingRequests = comparison.RemainingRequests.Select(TrackingObservationMapper.MapRequest).ToArray()
+                    Status = result.Scenario.Status.ToString(),
+                    RejectionMethod = result.Scenario.RejectionMethod.ToString(),
+                    ErrorMessage = result.Scenario.ErrorMessage,
+                    Cookies = result.Scenario.Status == RejectScenarioStatus.Completed
+                        ? TrackingObservationMapper.MapMeasuredCookies(
+                            result.Scenario.Cookies, result.Scenario.NetworkRequests, ConsentState.Rejected, baselineRequests)
+                        : result.Scenario.Cookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                    NetworkRequests = result.Scenario.NetworkRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
+                    // Preserve null instead of fabricating an empty comparison after failure.
+                    Comparison = comparison is null ? null : new RejectComparisonDto
+                    {
+                        AddedCookies = comparison.AddedCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                        RemovedCookies = comparison.RemovedCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                        RemainingCookies = comparison.RemainingCookies.Select(TrackingObservationMapper.MapCookie).ToArray(),
+                        AddedRequests = comparison.AddedRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
+                        RemovedRequests = comparison.RemovedRequests.Select(TrackingObservationMapper.MapRequest).ToArray(),
+                        RemainingRequests = comparison.RemainingRequests.Select(TrackingObservationMapper.MapRequest).ToArray()
+                    }
                 }
-            }
-        });
+            });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // Treat client-aborted polling/fetch requests as non-errors.
+            return new EmptyResult();
+        }
     }
 }

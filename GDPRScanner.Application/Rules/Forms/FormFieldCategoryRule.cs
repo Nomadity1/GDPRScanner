@@ -1,4 +1,4 @@
-﻿
+
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Domain.Entities.Findings;
@@ -50,7 +50,10 @@ public sealed class FormFieldCategoryRule : IFormAnalysisRule
                 "metadata and do not establish the actual data collected. " + 
                 "Manual review is advised.",
                 classifiedFields.Select(field => field.FormFieldId)
-            ));
+            )
+            {
+                FormFieldCategories = categories
+            });
         }
 
         return findings;

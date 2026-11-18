@@ -42,6 +42,7 @@ public class PrivacyPolicyController(PrivacyPolicyResultService results)
                     Type = finding.Type.ToString(),
                     Title = finding.Title,
                     Description = finding.Description,
+                    FormFieldCategories = finding.FormFieldCategories,
 
                     // Include available evidence for each supporting observation.
                     Evidence = finding.SupportingObservationIds

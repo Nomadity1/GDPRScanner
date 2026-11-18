@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getPrivacyPolicyResult } from "../api/scanApi";
 import { changeReportLanguage } from "../i18n";
@@ -78,7 +78,7 @@ test("shows an error when loading the result fails", async () => {
   ).not.toBeInTheDocument();
 });
 
-test("localizes the report and its findings without reloading the original evidence", async () => {
+test("localizes the policy report and hides the duplicate link finding", async () => {
   const policyUrl = "https://example.com/privacy";
   const excerpt = "You can ask for a copy of your personal data.";
   getPrivacyPolicyResult.mockResolvedValue({
@@ -103,7 +103,9 @@ test("localizes the report and its findings without reloading the original evide
   });
 
   render(<PrivacyPolicyResultLoader scanId="completed-scan" />);
-  const evidenceLink = await screen.findByRole("link", { name: "Open evidence ↗" });
+  expect(await screen.findByRole("table", { name: "Policy analysis" })).toBeVisible();
+  fireEvent.click(screen.getAllByText("View details")[0]);
+  const evidenceLink = screen.getByRole("link", { name: "Open evidence ↗" });
   const evidenceHref = evidenceLink.getAttribute("href");
 
   await act(async () => changeReportLanguage("sv"));
@@ -111,13 +113,21 @@ test("localizes the report and its findings without reloading the original evide
   expect(screen.getByRole("heading", { name: "Skanningsresultat" })).toBeVisible();
   expect(screen.getByRole("region", { name: "Resultat för integritetspolicy" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Öppna integritetspolicyn" })).toHaveAttribute("href", policyUrl);
-  expect(screen.getByText("Registrerades rättigheter")).toBeVisible();
+  expect(screen.getByRole("table", { name: "Analys av integritetspolicyn" })).toBeVisible();
+  expect(screen.getAllByRole("columnheader").map(header => header.textContent))
+    .toEqual(["Kontroll", "Status", "Detaljer"]);
+  const rightsRow = screen.getByRole("rowheader", { name: "Registrerades rättigheter" }).closest("tr");
+  const [, detailsCell] = within(rightsRow).getAllByRole("cell");
+  const toggle = within(detailsCell).getByRole("button", { name: "Dölj detaljer" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByText("Behöver bedömas")).toHaveAttribute("data-status", "ManualReviewRequired");
-  expect(screen.getByRole("heading", { name: "Länk till integritetspolicy hittades" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Underlag" })).toBeVisible();
-  expect(screen.getByText("Privacy notice")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Fynd" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Privacy notice")).not.toBeInTheDocument();
   expect(screen.getByText(excerpt)).toBeVisible();
   expect(screen.getByRole("link", { name: "Öppna textutdraget på källsidan ↗" })).toHaveAttribute("href", evidenceHref);
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByText(excerpt)).not.toBeVisible();
   expect(getPrivacyPolicyResult).toHaveBeenCalledTimes(1);
 });
 

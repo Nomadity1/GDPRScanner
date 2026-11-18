@@ -1,9 +1,43 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import FindingsList from "./FindingsList";
+import { changeReportLanguage } from "../i18n";
 
 // Verify presentation independently of the rules that generate findings.
 describe("FindingsList", () => {
+  test("translates form findings and field categories by rule ID", async () => {
+    const formFindings = [
+      { ruleId: "FORM-001", type: "Observed" },
+      { ruleId: "FORM-002", type: "PotentialIssue" },
+      { ruleId: "FORM-003", type: "ManualReviewRequired" },
+      { ruleId: "FORM-004", type: "Observed", formFieldCategories: ["Email", "Name"],
+        evidence: [{ observationId: "email" }, { observationId: "name" }] },
+      { ruleId: "FORM-004", type: "Observed" },
+    ];
+    render(<FindingsList findings={formFindings.map((finding, index) => ({
+      id: index,
+      title: "English title from the API",
+      description: "English description from the API",
+      ...finding,
+    }))} />);
+
+    try {
+      await act(async () => changeReportLanguage("sv"));
+      expect(screen.getByRole("heading", { name: "Formulär hittades" })).toBeVisible();
+      expect(screen.getByRole("heading", { name: "Ingen integritetsinformation hittades nära formuläret" })).toBeVisible();
+      expect(screen.getByRole("heading", { name: "Oklart om integritetsinformationen gäller formuläret" })).toBeVisible();
+      expect(screen.getByText(/2 fält inom följande kategorier: e-postadress och namn/)).toBeVisible();
+      expect(screen.getByText(/Fältens tekniska egenskaper tyder på/)).toBeVisible();
+      expect(screen.queryByText(/English .* from the API/)).not.toBeInTheDocument();
+
+      await act(async () => changeReportLanguage("en"));
+      expect(screen.getByRole("heading", { name: "Form detected" })).toBeVisible();
+      expect(screen.getByText(/2 fields into these categories: email address and name/)).toBeVisible();
+    } finally {
+      await act(async () => changeReportLanguage("en"));
+    }
+  });
+
   test("groups findings by type", () => {
     render(
       <FindingsList

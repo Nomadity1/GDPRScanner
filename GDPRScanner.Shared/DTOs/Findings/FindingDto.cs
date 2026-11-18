@@ -17,6 +17,8 @@ public sealed class FindingDto
 
     public string Description { get; init; } = string.Empty;
 
+    public IReadOnlyCollection<string>? FormFieldCategories { get; init; }
+
     // Supporting observations, including source and text when available.
     public IReadOnlyCollection<FindingEvidenceDto> Evidence { get; init; }
         = Array.Empty<FindingEvidenceDto>();

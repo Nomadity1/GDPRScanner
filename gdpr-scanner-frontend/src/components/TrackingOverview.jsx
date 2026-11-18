@@ -10,6 +10,7 @@ import NetworkObservations from "./NetworkObservations";
 import RejectResult from "./RejectResult";
 import ThirdPartyOverviewLoader from "./ThirdPartyOverviewLoader";
 import { countNetworkRequests } from "./countNetworkRequests";
+import "./ConsentResult.css";
 import "./TrackingOverview.css";
 
 function cookieList(value) {
@@ -32,55 +33,57 @@ function CookieMeasurements({ cookies, reject, accept, snapshotCount }) {
   return (
     <section aria-label={t("tracking.cookies")}>
       <h3>{t("tracking.cookies")}</h3>
-      <table className="tracking-measurements" aria-label={t("tracking.table")}>
-        <thead><tr><th scope="col">{t("tracking.choice")}</th><th scope="col">{t("tracking.observed")}</th></tr></thead>
-        <tbody>
-          {rows.map(key => {
-            const observations = cookies[key];
-            const measuredWithoutChoice = key === "before" && snapshotCount > 1 && observations !== null;
-            const label = t(measuredWithoutChoice ? "tracking.withoutChoice" : `tracking.${key}`);
-            const scenario = key === "reject" ? reject : key === "accept" ? accept : null;
-            // The comparison references the same observations as the measured scenario.
-            const addedIds = new Set(cookieList(scenario?.comparison?.addedCookies)?.map(cookie => cookie.id));
-            const ordered = addedIds.size > 0 && observations
-              ? [...observations].sort((left, right) => Number(addedIds.has(right.id)) - Number(addedIds.has(left.id)))
-              : observations;
-            const reason = key === "both" ? "tracking.reason.both" : unavailableReason(key, scenario?.status);
-            return (
-              <tr key={key}>
-                <th scope="row">{label}</th>
-                <td>
-                  {observations?.length > 0 ? (
-                    <details className="tracking-cookie-count">
-                      <summary aria-label={t("tracking.cookieToggle", {
-                        countLabel: t("tracking.cookieCount", { count: observations.length }),
-                        scenario: label,
-                      })}>{observations.length}</summary>
-                      <ul>
-                        {ordered.map(cookie => (
-                          <li key={cookie.id}>
-                            <CookieDetails cookie={cookie} addedSinceBefore={addedIds.has(cookie.id)} />
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  ) : observations ? 0 : (
-                    <>
-                      <strong>{t("tracking.unmeasured")}</strong>
-                      <span className="tracking-measurement-reason">
-                        {t(key === "before" ? "tracking.reason.unavailable" : reason, {
-                          defaultValue: t("tracking.reason.unavailable"),
-                        })}
-                      </span>
-                    </>
-                  )}
-                  {measuredWithoutChoice && <NoChoiceMeasurement cookies={observations} snapshotCount={snapshotCount} />}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="consent-table-frame">
+        <table className="consent-table tracking-measurements" aria-label={t("tracking.table")}>
+          <thead><tr><th scope="col">{t("tracking.choice")}</th><th scope="col">{t("tracking.observed")}</th></tr></thead>
+          <tbody>
+            {rows.map(key => {
+              const observations = cookies[key];
+              const measuredWithoutChoice = key === "before" && snapshotCount > 1 && observations !== null;
+              const label = t(measuredWithoutChoice ? "tracking.withoutChoice" : `tracking.${key}`);
+              const scenario = key === "reject" ? reject : key === "accept" ? accept : null;
+              // The comparison references the same observations as the measured scenario.
+              const addedIds = new Set(cookieList(scenario?.comparison?.addedCookies)?.map(cookie => cookie.id));
+              const ordered = addedIds.size > 0 && observations
+                ? [...observations].sort((left, right) => Number(addedIds.has(right.id)) - Number(addedIds.has(left.id)))
+                : observations;
+              const reason = key === "both" ? "tracking.reason.both" : unavailableReason(key, scenario?.status);
+              return (
+                <tr key={key}>
+                  <th scope="row">{label}</th>
+                  <td>
+                    {observations?.length > 0 ? (
+                      <details className="tracking-cookie-count">
+                        <summary aria-label={t("tracking.cookieToggle", {
+                          countLabel: t("tracking.cookieCount", { count: observations.length }),
+                          scenario: label,
+                        })}>{observations.length}</summary>
+                        <ul>
+                          {ordered.map(cookie => (
+                            <li key={cookie.id}>
+                              <CookieDetails cookie={cookie} addedSinceBefore={addedIds.has(cookie.id)} />
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : observations ? 0 : (
+                      <>
+                        <strong>{t("tracking.unmeasured")}</strong>
+                        <span className="tracking-measurement-reason">
+                          {t(key === "before" ? "tracking.reason.unavailable" : reason, {
+                            defaultValue: t("tracking.reason.unavailable"),
+                          })}
+                        </span>
+                      </>
+                    )}
+                    {measuredWithoutChoice && <NoChoiceMeasurement cookies={observations} snapshotCount={snapshotCount} />}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

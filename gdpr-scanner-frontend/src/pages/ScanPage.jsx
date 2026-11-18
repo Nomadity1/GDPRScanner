@@ -11,8 +11,7 @@ import "../components/ResultGroups.css";
 import ScanStatus from "../components/ScanStatus";
 import PrivacyPolicyResultLoader from "../components/PrivacyPolicyResultLoader";
 import TrackingOverview from "../components/TrackingOverview";
-import ObservationResultsLoader from "../components/ObservationResultsLoader";
-
+import FormObservationsLoader from "../components/formComponents/FormObservationsLoader";
 
 export default function ScanPage() {
   const { t, i18n } = useTranslation();
@@ -67,9 +66,16 @@ export default function ScanPage() {
             <h1>GDPR Scanner</h1>
             <label className="report-language">
               <span>{t("language.label")}</span>
-              <select value={i18n.resolvedLanguage ?? "en"} onChange={event => changeReportLanguage(event.target.value)}>
-                <option value="en" lang="en">English</option>
-                <option value="sv" lang="sv">Svenska</option>
+              <select
+                value={i18n.resolvedLanguage ?? "en"}
+                onChange={(event) => changeReportLanguage(event.target.value)}
+              >
+                <option value="en" lang="en">
+                  English
+                </option>
+                <option value="sv" lang="sv">
+                  Svenska
+                </option>
               </select>
             </label>
           </header>
@@ -95,14 +101,12 @@ export default function ScanPage() {
           {/* Display live status and load the result after scan completion. */}
           {scanId && (
             <ScanStatus key={scanId} scanId={scanId}>
-              <PrivacyPolicyResultLoader scanId={scanId}>
-                {formFindings => (
-                  <>
-                    <TrackingOverview scanId={scanId} />
-                    <ObservationResultsLoader scanId={scanId} kind="forms" findings={formFindings} />
-                  </>
-                )}
-              </PrivacyPolicyResultLoader>
+              <PrivacyPolicyResultLoader scanId={scanId} />
+              <TrackingOverview scanId={scanId} />
+              {/* Återställ vid behov (och importera ObservationResultsLoader):
+                  <ObservationResultsLoader scanId={scanId} kind="cookies" />
+                  <ObservationResultsLoader scanId={scanId} kind="network" /> */}
+              <FormObservationsLoader scanId={scanId} />
             </ScanStatus>
           )}
 

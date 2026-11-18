@@ -6,7 +6,7 @@ import PrivacyPolicyResult from "./PrivacyPolicyResult";
 
 // Loads the privacy-policy result for a scan.
 // Cancels obsolete requests and ignores responses from previous scans.
-export default function PrivacyPolicyResultLoader({ scanId, children }) {
+export default function PrivacyPolicyResultLoader({ scanId }) {
   const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
 
@@ -50,15 +50,9 @@ export default function PrivacyPolicyResultLoader({ scanId, children }) {
   // Never display a previous scan's result while loading a new one.
   const current = snapshot?.scanId === scanId ? snapshot : null;
 
-  const formFindings = [];
-  const policyFindings = [];
-  for (const finding of current?.result?.findings ?? []) {
-    if (finding.ruleId?.startsWith("FORM-")) {
-      formFindings.push(finding);
-    } else if (finding.ruleId !== "PRIVACY_POLICY_FOUND") {
-      policyFindings.push(finding);
-    }
-  }
+  // Form findings are presented by the form results.
+  const policyFindings = (current?.result?.findings ?? []).filter(finding =>
+    !finding.ruleId?.startsWith("FORM-") && finding.ruleId !== "PRIVACY_POLICY_FOUND");
 
   return (
     <>
@@ -80,7 +74,6 @@ export default function PrivacyPolicyResultLoader({ scanId, children }) {
           </section>
         </>
       )}
-      {children?.(formFindings)}
     </>
   );
 }

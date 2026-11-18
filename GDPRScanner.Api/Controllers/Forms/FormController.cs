@@ -1,5 +1,7 @@
-﻿using GDPRScanner.Application.Abstractions.Forms;
+﻿using GDPRScanner.Application.Abstractions.Analysis;
+using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Abstractions.Scanning;
+using GDPRScanner.Shared.DTOs.Findings;
 using GDPRScanner.Shared.DTOs.Forms;
 using GDPRScanner.Shared.Responses.Forms;
 using Microsoft.AspNetCore.Mvc;
@@ -8,10 +10,14 @@ namespace GDPRScanner.Api.Controllers.Forms
 {
     [ApiController]
     [Route("api/scans")]
-    public sealed class FormController(IScanStateStore scanStateStore, IFormObservationStore formStore) : ControllerBase
+    public sealed class FormController(
+        IScanStateStore scanStateStore,
+        IFormObservationStore formStore,
+        IFindingStore findingStore) : ControllerBase
     {
         private readonly IScanStateStore _scanStateStore = scanStateStore;
         private readonly IFormObservationStore _formStore = formStore;
+        private readonly IFindingStore _findingStore = findingStore;
 
         [HttpGet("{scanId}/forms")]
         [ProducesResponseType(typeof(FormObservationResponse), StatusCodes.Status200OK)]
@@ -29,14 +35,7 @@ namespace GDPRScanner.Api.Controllers.Forms
             {
                 // Retrieve observations from form observation storage
                 var observations = await _formStore.GetFormObservationsAsync(scanId, cancellationToken);
-                if (observations.Count == 0)
-                {
-                    return Ok(new FormObservationResponse
-                    {
-                        ScanId = scanId,
-                        Observations = [],
-                    });
-                }
+                var findings = await _findingStore.GetAsync(scanId, cancellationToken);
 
                 // Return the form observations as response 
                 return Ok(new FormObservationResponse
@@ -59,7 +58,25 @@ namespace GDPRScanner.Api.Controllers.Forms
                             Label = field.Label,
                             Category = field.Category.ToString()
                         })],
-                    })]
+                    })],
+                    Findings = [.. findings
+                        .Where(finding => finding.RuleId.StartsWith("FORM-", StringComparison.Ordinal))
+                        .Select(finding => new FindingDto
+                        {
+                            Id = finding.Id,
+                            RuleId = finding.RuleId,
+                            Type = finding.Type.ToString(),
+                            Title = finding.Title,
+                            Description = finding.Description,
+                            FormFieldCategories = finding.FormFieldCategories,
+                            Evidence = [.. finding.SupportingObservationIds.Select(id => new FindingEvidenceDto
+                            {
+                                ObservationId = id,
+                                SourceUrl = observations.FirstOrDefault(form =>
+                                    form.FormId == id ||
+                                    form.FieldObservations.Any(field => field.FormFieldId == id))?.SourcePageUrl
+                            })]
+                        })]
                 });
             }
             catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)

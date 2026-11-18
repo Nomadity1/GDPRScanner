@@ -1,5 +1,4 @@
-﻿using GDPRScanner.Application.Abstractions.Analysis;
-using GDPRScanner.Application.Abstractions.Forms;
+﻿using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Domain.Entities.Findings;
 using GDPRScanner.Domain.Entities.Scanning;
 

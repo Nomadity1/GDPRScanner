@@ -1,152 +1,269 @@
 ﻿
-using GDPRScanner.Application.Rules.Forms;
-using GDPRScanner.Domain.Entities.Forms;
+using GDPRScanner.Application.Abstractions.Forms;
+using GDPRScanner.Application.Services.Forms;
+using GDPRScanner.Domain.Entities.Findings;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Domain.Enums.Findings;
-using Xunit;
 
-namespace GDPRScanner.Application.Tests.Rules.Forms;
+namespace GDPRScanner.Application.Tests.Services.Forms;
 
-public class UnclearPrivacyInformationRuleTests
+public class FormRulesEngineTests
 {
-    private readonly UnclearPrivacyInformationRule _rule = new();
-
     [Fact]
-    public void Evaluate_WhenPrivacyInformationAssociationIsUnclear_ReturnsManualReviewRequired()
+    public void Evaluate_ShouldRunAllRegisteredRules()
     {
         // Arrange
-        var formId = Guid.NewGuid();
+        var observationId = Guid.NewGuid();
 
-        var context = CreateContext(
-            new FormObservation
-            {
-                FormId = formId,
-                PrivacyInformationCheckCompleted = true,
-                AssociationIsUnclear = true
-            });
+        var firstFinding = CreateFinding(
+            "FORM-001",
+            observationId);
 
+        var secondFinding = CreateFinding(
+            "FORM-002",
+            observationId);
+
+        var firstRule = new TestRule(firstFinding);
+        var secondRule = new TestRule(secondFinding);
+
+        var engine = new FormRulesEngine(
+            [firstRule, secondRule]);
+
+        var context = new ScanAnalysisContext();
         // Act
-        var findings = _rule.Evaluate(context);
+        var result = engine.Evaluate(context);
 
         // Assert
-        var finding = Assert.Single(findings);
+        Assert.Equal(1, firstRule.CallCount);
+        Assert.Equal(1, secondRule.CallCount);
 
-        Assert.Equal("FORM-003", finding.RuleId);
-        Assert.Equal(FindingType.ManualReviewRequired, finding.Type);
-        Assert.Equal(
-            "Privacy information association is unclear",
-            finding.Title);
-
-        Assert.Contains(
-            formId,
-            finding.SupportingObservationIds);
+        Assert.Equal(2, result.Count);
     }
 
     [Fact]
-    public void Evaluate_WhenAssociationIsClear_ReturnsNoFinding()
+    public void Evaluate_ShouldAddNewFindingsToContext()
     {
         // Arrange
-        var context = CreateContext(
-            new FormObservation
-            {
-                PrivacyInformationCheckCompleted = true,
-                AssociationIsUnclear = false
-            });
+        var observationId = Guid.NewGuid();
 
+        var finding = CreateFinding(
+            "FORM-001",
+            observationId);
+
+        var engine = new FormRulesEngine(
+            [new TestRule(finding)]);
+
+        var context = new ScanAnalysisContext();
         // Act
-        var findings = _rule.Evaluate(context);
+        var result = engine.Evaluate(context);
 
         // Assert
-        Assert.Empty(findings);
+        Assert.Single(result);
+        Assert.Contains(finding, context.Findings);
     }
 
     [Fact]
-    public void Evaluate_WhenPrivacyInformationCheckIsNotCompleted_ReturnsNoFinding()
+    public void Evaluate_ShouldNotAddDuplicateFindingsFromDifferentRules()
     {
         // Arrange
-        var context = CreateContext(
-            new FormObservation
-            {
-                PrivacyInformationCheckCompleted = false,
-                AssociationIsUnclear = true
-            });
+        var observationId = Guid.NewGuid();
+
+        var firstFinding = CreateFinding(
+            "FORM-001",
+            observationId);
+
+        var duplicateFinding = CreateFinding(
+            "FORM-001",
+            observationId);
+
+        var engine = new FormRulesEngine(
+        [
+            new TestRule(firstFinding),
+            new TestRule(duplicateFinding)
+        ]);
+
+        var context = new ScanAnalysisContext();
 
         // Act
-        var findings = _rule.Evaluate(context);
+        var result = engine.Evaluate(context);
 
         // Assert
-        Assert.Empty(findings);
+        Assert.Single(result);
+        Assert.Single(context.Findings);
     }
 
     [Fact]
-    public void Evaluate_WhenFormIdIsEmpty_IgnoresForm()
+    public void Evaluate_ShouldNotAddFindingThatAlreadyExistsInContext()
     {
         // Arrange
-        var context = CreateContext(
-            new FormObservation
-            {
-                FormId = Guid.Empty,
-                PrivacyInformationCheckCompleted = true,
-                AssociationIsUnclear = true
-            });
+        var observationId = Guid.NewGuid();
+
+        var existingFinding = CreateFinding(
+            "FORM-001",
+            observationId);
+
+        var newFinding = CreateFinding(
+            "FORM-001",
+            observationId);
+
+        var engine = new FormRulesEngine(
+            [new TestRule(newFinding)]);
+
+        var context = new ScanAnalysisContext();
+        context.AddFindings([existingFinding]);
 
         // Act
-        var findings = _rule.Evaluate(context);
+        var result = engine.Evaluate(context);
 
         // Assert
-        Assert.Empty(findings);
+        Assert.Empty(result);
+        Assert.Single(context.Findings);
     }
 
     [Fact]
-    public void Evaluate_WhenMultipleFormsHaveUnclearAssociations_ReturnsOneFindingPerForm()
+    public void Evaluate_ShouldTreatSupportingObservationIdsAsOrderIndependent()
     {
         // Arrange
-        var firstFormId = Guid.NewGuid();
-        var secondFormId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
 
-        var context = CreateContext(
-            new FormObservation
-            {
-                FormId = firstFormId,
-                PrivacyInformationCheckCompleted = true,
-                AssociationIsUnclear = true
-            },
-            new FormObservation
-            {
-                FormId = secondFormId,
-                PrivacyInformationCheckCompleted = true,
-                AssociationIsUnclear = true
-            });
+        var existingFinding = CreateFinding(
+            "FORM-001",
+            firstId,
+            secondId);
+
+        var duplicateFinding = CreateFinding(
+            "FORM-001",
+            secondId,
+            firstId);
+
+        var engine = new FormRulesEngine(
+            [new TestRule(duplicateFinding)]);
+
+        var context = new ScanAnalysisContext();
+        context.AddFindings([existingFinding]);
 
         // Act
-        var findings = _rule.Evaluate(context);
+        var result = engine.Evaluate(context);
 
         // Assert
-        Assert.Equal(2, findings.Count);
-
-        Assert.Contains(
-            findings,
-            finding => finding.SupportingObservationIds.Contains(firstFormId));
-
-        Assert.Contains(
-            findings,
-            finding => finding.SupportingObservationIds.Contains(secondFormId));
+        Assert.Empty(result);
+        Assert.Single(context.Findings);
     }
 
     [Fact]
-    public void Evaluate_WhenContextIsNull_ThrowsArgumentNullException()
+    public void Evaluate_ShouldNotTreatFindingsWithDifferentRuleIdsAsDuplicates()
+    {
+        // Arrange
+        var observationId = Guid.NewGuid();
+
+        var firstFinding = CreateFinding(
+            "FORM-001",
+            observationId);
+
+        var secondFinding = CreateFinding(
+            "FORM-002",
+            observationId);
+
+        var engine = new FormRulesEngine(
+        [
+            new TestRule(firstFinding),
+            new TestRule(secondFinding)
+        ]);
+
+        var context = new ScanAnalysisContext();
+
+        // Act
+        var result = engine.Evaluate(context);
+
+        // Assert
+        Assert.Equal(2, result.Count);
+        Assert.Equal(2, context.Findings.Count);
+    }
+
+    [Fact]
+    public void Evaluate_ShouldReturnEmptyCollection_WhenNoRulesAreRegistered()
+    {
+        // Arrange
+        var engine = new FormRulesEngine(
+            Array.Empty<IFormAnalysisRule>());
+
+        var context = new ScanAnalysisContext();
+
+        // Act
+        var result = engine.Evaluate(context);
+
+        // Assert
+        Assert.Empty(result);
+        Assert.Empty(context.Findings);
+    }
+
+    [Fact]
+    public void Evaluate_ShouldReturnEmptyCollection_WhenRulesReturnNoFindings()
+    {
+        // Arrange
+        var engine = new FormRulesEngine(
+            [new TestRule()]);
+
+        var context = new ScanAnalysisContext();
+
+        // Act
+        var result = engine.Evaluate(context);
+
+        // Assert
+        Assert.Empty(result);
+        Assert.Empty(context.Findings);
+    }
+
+    [Fact]
+    public void Evaluate_ShouldThrowArgumentNullException_WhenContextIsNull()
+    {
+        // Arrange
+        var engine = new FormRulesEngine(
+            Array.Empty<IFormAnalysisRule>());
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(
+            () => engine.Evaluate(null!));
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrowArgumentNullException_WhenRulesAreNull()
     {
         // Act & Assert
         Assert.Throws<ArgumentNullException>(
-            () => _rule.Evaluate(null!));
+            () => new FormRulesEngine(null!));
     }
 
-    private static ScanAnalysisContext CreateContext(
-        params FormObservation[] forms)
+    private static Finding CreateFinding(
+        string ruleId,
+        params Guid[] observationIds)
     {
-        var context = new ScanAnalysisContext();
-        context.AddFormObservations(forms);
+        return new Finding(
+            ruleId,
+            FindingType.Observed,
+            "Test finding",
+            "Test description",
+            observationIds);
+    }
 
-        return context;
+    // Simple test implementation of IFormAnalysisRule
+    private sealed class TestRule : IFormAnalysisRule
+    {
+        private readonly IReadOnlyCollection<Finding> _findings;
+
+        public int CallCount { get; private set; }
+
+        public TestRule(params Finding[] findings)
+        {
+            _findings = findings;
+        }
+
+        public IReadOnlyCollection<Finding> Evaluate(
+            ScanAnalysisContext context)
+        {
+            CallCount++;
+            return _findings;
+        }
     }
 }

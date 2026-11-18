@@ -45,9 +45,11 @@ test("groups cookies, network requests and third-party services after scan compl
   } });
   getPrivacyPolicyResult.mockResolvedValue({ status: "Completed", policy: null, findings: [
     { id: "policy-review", ruleId: "PRIVACY_POLICY_NOT_FOUND", type: "Observed" },
-    { id: "form-detected", ruleId: "FORM-001", type: "Observed" },
   ] });
-  getFormObservations.mockResolvedValue({ observations: [{ formId: "contact", name: "Contact form" }] });
+  getFormObservations.mockResolvedValue({
+    observations: [{ formId: "contact", pageUrl: "https://example.com/contact", fieldObservations: [] }],
+    findings: [{ id: "form-detected", ruleId: "FORM-001", type: "Observed" }],
+  });
   getCookieObservations.mockResolvedValue({ observations: [baselineCookie] });
   getNetworkObservations.mockResolvedValue({ observations: [
     { id: "request", domain: "cdn.example.com", resourceType: "script", requestUrl: "https://cdn.example.com/script.js", partyType: "ThirdParty", occurrenceCount: 3,
@@ -114,9 +116,9 @@ test("groups cookies, network requests and third-party services after scan compl
   const formsRegion = screen.getByRole("region", { name: "Forms" });
   const forms = within(formsRegion);
   const policy = within(await screen.findByRole("region", { name: "Privacy policy", exact: true }));
-  expect(await forms.findByText("Contact form")).toBeVisible();
-  expect(forms.getByRole("heading", { name: "Form detected" })).toBeVisible();
-  expect(policy.queryByRole("heading", { name: "Form detected" })).not.toBeInTheDocument();
+  expect(await forms.findByText("Form 1")).toBeVisible();
+  expect(forms.getByText("Forms detected")).toBeVisible();
+  expect(policy.queryByText("Forms detected")).not.toBeInTheDocument();
   expect(policy.getByRole("heading", { name: "Privacy policy link not detected" })).toBeVisible();
   expect(forms.queryByRole("heading", { name: "Privacy policy link not detected" })).not.toBeInTheDocument();
   expect(formsRegion.parentElement).toBe(region.parentElement);

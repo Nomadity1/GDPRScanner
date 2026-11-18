@@ -1,63 +1,10 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { getCookieObservations, getFormObservations, getNetworkObservations } from "../api/scanApi";
-import { changeReportLanguage } from "../i18n";
+import { getCookieObservations, getNetworkObservations } from "../api/scanApi";
 import ObservationResultsLoader from "./ObservationResultsLoader";
 
 vi.mock("../api/scanApi");
 beforeEach(() => vi.resetAllMocks());
-
-test("translates form results without fetching them again when the language changes", async () => {
-  let resolve;
-  getFormObservations.mockReturnValue(new Promise(done => { resolve = done; }));
-  changeReportLanguage("sv");
-
-  try {
-    render(<ObservationResultsLoader scanId="one" kind="forms" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Laddar formulärresultatet...");
-    await act(async () => resolve({
-      observations: [{ formId: "contact", action: "/kontakt", method: "POST" }],
-    }));
-
-    expect(screen.getByRole("heading", { name: "Formulär" })).toBeVisible();
-    expect(screen.getByText("Formulär 1")).toBeVisible();
-    expect(screen.getByRole("listitem")).toHaveTextContent("Skickas till: /kontakt — Metod: POST");
-
-    await act(async () => changeReportLanguage("en"));
-    expect(screen.getByText("Form 1")).toBeVisible();
-    expect(screen.getByRole("listitem")).toHaveTextContent("Submits to: /kontakt — Method: POST");
-    expect(getFormObservations).toHaveBeenCalledTimes(1);
-  } finally {
-    await act(async () => changeReportLanguage("en"));
-  }
-});
-
-test.each([
-  [404, "Skanningen kunde inte hittas."],
-  [500, "Det gick inte att ladda formulärresultatet."],
-])("shows a Swedish form error for status %s", async (status, message) => {
-  getFormObservations.mockRejectedValue(Object.assign(new Error("API error"), { status }));
-  changeReportLanguage("sv");
-
-  try {
-    render(<ObservationResultsLoader scanId="one" kind="forms" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  } finally {
-    await act(async () => changeReportLanguage("en"));
-  }
-});
-
-test("shows a Swedish empty state for a successful scan with no forms", async () => {
-  getFormObservations.mockResolvedValue({ observations: [] });
-  changeReportLanguage("sv");
-
-  try {
-    render(<ObservationResultsLoader scanId="one" kind="forms" />);
-    expect(await screen.findByText("Inga formulär hittades.")).toBeVisible();
-  } finally {
-    await act(async () => changeReportLanguage("en"));
-  }
-});
 
 const types = [
   { kind: "cookies", api: getCookieObservations, title: "Cookies", empty: "No cookies were observed.", observation: { id: "cookie", name: "analytics-cookie", domain: "example.com", consentState: "BeforeConsent" }, evidence: "analytics-cookie" },

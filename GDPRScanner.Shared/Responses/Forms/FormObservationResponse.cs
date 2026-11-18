@@ -1,6 +1,7 @@
 ﻿
 
 using GDPRScanner.Shared.DTOs.Forms;
+using GDPRScanner.Shared.DTOs.Findings;
 
 namespace GDPRScanner.Shared.Responses.Forms
 {
@@ -10,6 +11,8 @@ namespace GDPRScanner.Shared.Responses.Forms
 
         // N.B. The list of forms includes list of fields of each form
         public IReadOnlyList<FormObservationDto> Observations
-        { get; init; } = []; 
+        { get; init; } = [];
+
+        public IReadOnlyList<FindingDto> Findings { get; init; } = [];
     }
 }

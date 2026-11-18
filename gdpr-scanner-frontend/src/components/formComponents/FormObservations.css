@@ -1,0 +1,41 @@
+.form-card .policy-status {
+  text-align: center;
+  margin-bottom: 16px;
+}
+.form-table td,
+.form-table th {
+  vertical-align: top;
+}
+.form-table tbody th {
+  font-weight: 400;
+}
+.consent-card .form-table thead th:first-child {
+  width: 12%;
+  min-width: 7rem;
+  white-space: nowrap;
+}
+.form-fields {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.form-assessment {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.form-assessment li + li {
+  margin-top: 8px;
+}
+.form-assessment li[data-type="ManualReviewRequired"] {
+  color: #694092;
+}
+.form-field-category {
+  display: inline-block;
+}
+.form-field-category::first-letter {
+  text-transform: uppercase;
+}
+.form-muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}

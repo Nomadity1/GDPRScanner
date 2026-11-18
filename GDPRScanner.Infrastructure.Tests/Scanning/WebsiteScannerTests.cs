@@ -1,6 +1,10 @@
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Application.Abstractions.Forms;
+using GDPRScanner.Application.Services.Forms;
+using GDPRScanner.Domain.Entities.Forms;
+using GDPRScanner.Infrastructure.Scanning.Forms;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
 using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
@@ -96,5 +100,167 @@ public class WebsiteScannerTests
         Assert.Equal(
             "The target URL is not allowed.",
             exception.Message);
+    }
+
+    // FORM INTEGRATION TESTS
+    // DOES WEBSITESCANNER FIND FORMS AND FIELDS?
+    [Fact]
+    public async Task ScanAsync_WhenPageContainsForm_ReturnsFormObservations()
+    {
+        // Arrange
+        await using var server = new PolicyTestServer();
+
+        server.HtmlPages["/"] = """
+        <html>
+            <body>
+                <form action="/contact" method="post">
+                    <label for="email">Email</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        required />
+
+                    <label for="message">Message</label>
+                    <textarea
+                        id="message"
+                        name="message"></textarea>
+
+                    <button type="submit">Send</button>
+                </form>
+            </body>
+        </html>
+        """;
+
+        var formScanner = new FormScanner(
+            new FormFieldClassifier());
+
+        var scanner = new WebsiteScanner(
+            new PrivacyPolicyLocator(),
+            server.IsAllowedAsync,
+            timeoutMs: 10_000,
+            formScanner: formScanner);
+
+        var scanId = Guid.NewGuid();
+
+        using var timeout =
+            new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        // Act
+        var result = await scanner.ScanAsync(
+            scanId,
+            server.Origin + "/",
+            timeout.Token);
+
+        // Assert
+        var form = Assert.Single(result.FormObservations);
+
+        Assert.Equal(scanId, form.ScanId);
+        Assert.Equal(server.Origin + "/", form.SourcePageUrl);
+        Assert.Equal(server.Origin + "/contact", form.Action);
+        Assert.Equal("POST", form.Method);
+
+        Assert.Equal(2, form.FieldObservations.Count);
+
+        var emailField = form.FieldObservations
+            .Single(field => field.FieldName == "email");
+
+        Assert.True(emailField.IsRequired);
+
+        var messageField = form.FieldObservations
+            .Single(field => field.FieldName == "message");
+
+        Assert.NotEqual(Guid.Empty, emailField.FormFieldId);
+        Assert.NotEqual(Guid.Empty, messageField.FormFieldId);
+    }
+
+    // DOES WEBSITESCANNER RETURN EMPTY LIST WHEN FORMS ARE NOT DETECTED?
+    [Fact]
+    public async Task ScanAsync_WhenPageContainsNoForms_ReturnsEmptyFormObservations()
+    {
+        // Arrange
+        await using var server = new PolicyTestServer();
+
+        server.HtmlPages["/"] = """
+        <html>
+            <body>
+                <h1>Welcome</h1>
+                <p>This page contains no forms.</p>
+            </body>
+        </html>
+        """;
+
+        var formScanner = new FormScanner(
+            new FormFieldClassifier());
+
+        var scanner = new WebsiteScanner(
+            new PrivacyPolicyLocator(),
+            server.IsAllowedAsync,
+            timeoutMs: 10_000,
+            formScanner: formScanner);
+
+        using var timeout =
+            new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        // Act
+        var result = await scanner.ScanAsync(
+            Guid.NewGuid(),
+            server.Origin + "/",
+            timeout.Token);
+
+        // Assert
+        Assert.NotNull(result.FormObservations);
+        Assert.Empty(result.FormObservations);
+    }
+    // DOES WEBSITESCANNER KEEP TRACK ON SEVERAL FORMS FROM THE SAME PAGE?
+    [Fact]
+    public async Task ScanAsync_WhenPageContainsMultipleForms_ReturnsAllForms()
+    {
+        // Arrange
+        await using var server = new PolicyTestServer();
+
+        server.HtmlPages["/"] = """
+        <html>
+            <body>
+                <form id="contact" action="/contact" method="post">
+                    <input type="email" name="email" />
+                </form>
+
+                <form id="login" action="/login" method="post">
+                    <input type="text" name="username" />
+                    <input type="password" name="password" />
+                </form>
+            </body>
+        </html>
+        """;
+
+        var formScanner = new FormScanner(
+            new FormFieldClassifier());
+
+        var scanner = new WebsiteScanner(
+            new PrivacyPolicyLocator(),
+            server.IsAllowedAsync,
+            timeoutMs: 10_000,
+            formScanner: formScanner);
+
+        using var timeout =
+            new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        // Act
+        var result = await scanner.ScanAsync(
+            Guid.NewGuid(),
+            server.Origin + "/",
+            timeout.Token);
+
+        // Assert
+        Assert.Equal(2, result.FormObservations.Count);
+
+        Assert.Contains(result.FormObservations, form =>
+            form.FieldObservations.Any(field =>
+                field.FieldName == "email"));
+
+        Assert.Contains(result.FormObservations, form =>
+            form.FieldObservations.Any(field =>
+                field.FieldName == "username"));
     }
 }

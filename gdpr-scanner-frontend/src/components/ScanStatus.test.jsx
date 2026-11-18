@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import ScanStatus from "./ScanStatus";
 import { cancelScan, getScanStatus, getPrivacyPolicyResult } from "../api/scanApi";
@@ -237,7 +237,8 @@ test("removes the status handler and stops the connection on unmount", async () 
     "ScanStatusChanged",
     handleStatusChanged,
   );
-  expect(connection.stop).toHaveBeenCalledTimes(1);
+  // stop() runs after start() has settled, so wait for it.
+  await waitFor(() => expect(connection.stop).toHaveBeenCalledTimes(1));
 });
 
 test("switches subscriptions and ignores updates from the previous scan", async () => {
@@ -407,7 +408,7 @@ test("StrictMode leaves one active handler and cleans up both connections", asyn
   expect(connections).toHaveLength(2);
   const [discarded, active] = connections;
   expect(discarded.handlers.size).toBe(0);
-  expect(discarded.stop).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(discarded.stop).toHaveBeenCalledTimes(1));
   expect(discarded.invoke).not.toHaveBeenCalled();
   expect(active.handlers.size).toBe(1);
   expect(active.invoke).toHaveBeenCalledTimes(1);
@@ -422,7 +423,7 @@ test("StrictMode leaves one active handler and cleans up both connections", asyn
 
   unmount();
   expect(active.handlers.size).toBe(0);
-  expect(active.stop).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(active.stop).toHaveBeenCalledTimes(1));
 });
 
 test("cancels a queued scan without requesting results", async () => {

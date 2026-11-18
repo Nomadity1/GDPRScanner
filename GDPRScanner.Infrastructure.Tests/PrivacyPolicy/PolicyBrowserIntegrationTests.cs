@@ -176,6 +176,7 @@ public class PolicyBrowserIntegrationTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddFormServices();
         services.AddScoped<ConsentAnalyzer>();
         services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<ScanWorker>();

@@ -24,6 +24,7 @@ using GDPRScanner.Application.Abstractions.ThirdParties;
 using GDPRScanner.Application.Analysis;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
+using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Workers;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
@@ -108,6 +109,7 @@ public class CookiePartyPreservationTests
         services.AddScoped<IPrivacyPolicyAnalyzer, PrivacyPolicyAnalyzer>();
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
+        services.AddFormServices();
         services.AddScoped<ConsentAnalyzer>();
         services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();

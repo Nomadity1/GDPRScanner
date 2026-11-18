@@ -1,13 +1,10 @@
-import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 export default function FormObservations({ observations = [] }) {
   const { t } = useTranslation();
-  const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId}>{t("forms.title")}</h2>
+    <>
 
       {observations.length === 0 ? (
         <p>{t("forms.empty")}</p>
@@ -22,6 +19,6 @@ export default function FormObservations({ observations = [] }) {
           ))}
         </ul>
       )}
-    </section>
+    </>
   );
 }

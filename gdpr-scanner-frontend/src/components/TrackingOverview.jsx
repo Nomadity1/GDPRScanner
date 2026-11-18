@@ -190,7 +190,7 @@ export default function TrackingOverview({ scanId }) {
     <ConsentFindings
       scanId={current?.scanId} scenarioResults={current?.scenarios} summarizeNetwork={Array.isArray(current?.requests)}
     >
-      {({ bannerFinding, analysis, hasNetworkReview }) => (
+      {({ bannerFinding, analysis }) => (
         <section className="result-group tracking-overview" aria-label={t("tracking.title")}>
           <header className="result-group-heading"><h2>{t("tracking.title")}</h2></header>
           {current ? (
@@ -201,7 +201,7 @@ export default function TrackingOverview({ scanId }) {
                 <CookieMeasurements cookies={cookies} reject={reject} accept={accept}
                   snapshotCount={current.beforeChoiceCookieSnapshotCount} />
                 <CookieInformationOverview scanId={scanId} compact />
-                <ThirdPartyOverviewLoader scanId={scanId} needsReview={hasNetworkReview} requestsByState={{
+                <ThirdPartyOverviewLoader scanId={scanId} requestsByState={{
                   BeforeConsent: current.requests,
                   Rejected: reject?.status === "Completed" ? reject.networkRequests : null,
                   Accepted: accept?.status === "Completed" ? accept.networkRequests : null,

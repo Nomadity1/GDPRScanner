@@ -10,9 +10,7 @@ using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Rules.Consent;
-using GDPRScanner.Application.Rules.Forms;
 using GDPRScanner.Application.Services.Consent;
-using GDPRScanner.Application.Services.Forms;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Services.ThirdParties;
 
@@ -30,12 +28,12 @@ using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
 using GDPRScanner.Infrastructure.Storage.Findings;
-using GDPRScanner.Infrastructure.Storage.Forms;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
 using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Tests.TestDoubles;
+using GDPRScanner.Infrastructure.Tests.TestSupport;
 using GDPRScanner.Infrastructure.Workers;
 
 using GDPRScanner.Shared.Enums;
@@ -63,7 +61,7 @@ public class ScanWorkerTests
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         services.AddLogging();
-        AddFormServices(services);
+        services.AddFormServices();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
         services.AddScoped<RejectComparisonService>();
@@ -149,7 +147,7 @@ public class ScanWorkerTests
         var scanner = new ControlledWebsiteScanner();
 
         var services = new ServiceCollection();
-        AddFormServices(services);
+        services.AddFormServices();
         services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
@@ -258,7 +256,7 @@ public class ScanWorkerTests
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
         
-        AddFormServices(services);
+        services.AddFormServices();
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
@@ -356,7 +354,7 @@ public class ScanWorkerTests
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
 
         services.AddLogging();
-        AddFormServices(services);
+        services.AddFormServices();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
         services.AddScoped<RejectComparisonService>();
@@ -459,7 +457,7 @@ public class ScanWorkerTests
         services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
-        AddFormServices(services);
+        services.AddFormServices();
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
@@ -657,8 +655,7 @@ public class ScanWorkerTests
         services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
 
-        // Local Service for form observations, rules and findings (helper method below)
-        AddFormServices(services);
+        services.AddFormServices();
 
         // The Scan Worker with queue and state storage
         services.AddSingleton<ScanWorker>();
@@ -777,16 +774,5 @@ public class ScanWorkerTests
             using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await worker.StopAsync(stopTimeout.Token);
         }
-    }
-    // HELPER METHOD FOR FORMS AND FIELDS 
-    private static void AddFormServices(IServiceCollection services)
-    {
-        services.AddSingleton<IFormObservationStore,InMemoryFormObservationStore>();
-        services.AddScoped<IFormAnalysisRule, FormDetectedRule>();
-        services.AddScoped<IFormAnalysisRule, UnclearPrivacyInformationRule>();
-        services.AddScoped<IFormAnalysisRule, FormWithoutPrivacyInformationRule>();
-        services.AddScoped<IFormAnalysisRule, FormFieldObviousCategoryRule>();
-        services.AddScoped<IFormAnalysisRule, FormFieldUnclassifiedCategoryRule>();
-        services.AddScoped<FormRulesEngine>();
     }
 }

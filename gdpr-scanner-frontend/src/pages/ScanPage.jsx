@@ -95,9 +95,14 @@ export default function ScanPage() {
           {/* Display live status and load the result after scan completion. */}
           {scanId && (
             <ScanStatus key={scanId} scanId={scanId}>
-              <PrivacyPolicyResultLoader scanId={scanId} />
-             <TrackingOverview scanId={scanId} />
-             <ObservationResultsLoader scanId={scanId} kind="forms" />
+              <PrivacyPolicyResultLoader scanId={scanId}>
+                {formFindings => (
+                  <>
+                    <TrackingOverview scanId={scanId} />
+                    <ObservationResultsLoader scanId={scanId} kind="forms" findings={formFindings} />
+                  </>
+                )}
+              </PrivacyPolicyResultLoader>
             </ScanStatus>
           )}
 

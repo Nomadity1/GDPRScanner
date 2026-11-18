@@ -2,12 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Abstractions.ThirdParties;
 
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Domain.Entities.ThirdParties;
 using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
 
 using GDPRScanner.Shared.Enums;
 
@@ -46,6 +49,24 @@ public class ThirdPartyEndpointTests
             new("unknown-vendor.example", ConsentState.BeforeConsent, 1, 0)];
         await factory.Services.GetRequiredService<IThirdPartyDomainStore>().SaveAsync(id, saved);
 
+        var policyUrl = "https://example.com/privacy";
+        var policyObservation = new PrivacyPolicyObservation(PolicyDetectionStatus.Found, true)
+        {
+            ScanId = id,
+            PolicyUrl = policyUrl,
+            RetrievalStatus = PolicyRetrievalStatus.Succeeded
+        };
+        factory.Services.GetRequiredService<IPrivacyPolicyStore>().Save(new PrivacyPolicyResult
+        {
+            Observation = policyObservation,
+            Content = new PrivacyPolicy
+            {
+                ObservationId = policyObservation.Id,
+                FinalUrl = policyUrl,
+                Text = "Vi delar uppgifter med analysleverantörer. Vi har inbäddade videor från YouTube."
+            }
+        });
+
         // Repeated reads use the same saved evidence and do not regenerate observation IDs.
         for (var read = 0; read < 2; read++)
         {
@@ -57,6 +78,14 @@ public class ThirdPartyEndpointTests
             Assert.Equal("Completed", body.GetProperty("status").GetString());
             Assert.Equal(4, body.GetProperty("thirdPartyDomainCount").GetInt32());
             Assert.Equal(2, body.GetProperty("knownServiceCount").GetInt32());
+            var references = body.GetProperty("policyReferences").EnumerateArray().ToArray();
+            Assert.Equal(2, references.Length);
+            var analyticsReference = Assert.Single(references, item => item.GetProperty("serviceName").GetString() == "Google Analytics");
+            Assert.Equal("CategoryMentioned", analyticsReference.GetProperty("status").GetString());
+            Assert.Contains("analysleverantörer", analyticsReference.GetProperty("excerpt").GetString());
+            Assert.Equal(policyUrl, analyticsReference.GetProperty("sourceUrl").GetString());
+            var youtubeReference = Assert.Single(references, item => item.GetProperty("serviceName").GetString() == "YouTube");
+            Assert.Equal("ServiceMentioned", youtubeReference.GetProperty("status").GetString());
             var rows = body.GetProperty("observations").EnumerateArray().ToArray();
             Assert.Equal(6, rows.Length);
             foreach (var expected in saved)

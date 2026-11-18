@@ -111,7 +111,8 @@ test("localizes the policy report and hides the duplicate link finding", async (
   await act(async () => changeReportLanguage("sv"));
 
   expect(screen.getByRole("heading", { name: "Skanningsresultat" })).toBeVisible();
-  expect(screen.getByRole("region", { name: "Resultat för integritetspolicy" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Integritetspolicy" })).toBeVisible();
+  expect(screen.getAllByRole("heading", { name: "Integritetspolicy", exact: true })).toHaveLength(1);
   expect(screen.getByRole("link", { name: "Öppna integritetspolicyn" })).toHaveAttribute("href", policyUrl);
   expect(screen.getByRole("table", { name: "Analys av integritetspolicyn" })).toBeVisible();
   expect(screen.getAllByRole("columnheader").map(header => header.textContent))

@@ -14,8 +14,6 @@
 .tracking-no-choice { color: var(--muted); font-size: .875rem; }
 .tracking-no-choice p { margin: 6px 0 0; }
 .tracking-no-choice ul { margin: 6px 0 0; padding-inline-start: 18px; }
-.external-stage { margin: 8px 0 10px; }
-.external-stage + .external-stage { border-top: 1px solid var(--border); padding-top: 8px; }
 .tracking-measurements td { font-variant-numeric: tabular-nums; }
 .tracking-note { color: var(--muted); font-size: .9rem; margin-bottom: 0; }
 .tracking-policy { margin: 16px 0; overflow-wrap: anywhere; }
@@ -45,18 +43,7 @@
 }
 .tracking-cookie-count .tracking-cookie dl { grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr)); }
 
-.tracking-cookie-review ul, .tracking-domain-review ul { margin: 8px 0; padding-left: 22px; }
-.tracking-domain-review { margin-bottom: 16px; }
-.tracking-domain-review p { margin-bottom: 6px; }
-.tracking-domain-review .external-service-contacts { margin-block: 0 12px; }
-.tracking-domain-review summary { cursor: pointer; width: fit-content; color: #303c9d; font-weight: 650; }
-.tracking-domain-review li { overflow-wrap: anywhere; }
-.tracking-domain-review .external-domain-list {
-  list-style: none;
-  padding-inline-start: 20px;
-}
-.tracking-domain-review .external-domain-list summary { font-weight: 400; }
-.external-domain-list > li { padding: 6px 0; }
+.tracking-cookie-review ul { margin: 8px 0; padding-left: 22px; }
 .network-review-badge {
   display: inline-block;
   margin-left: 8px;

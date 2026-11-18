@@ -32,7 +32,7 @@ export default function ConsentResult({ consent, loading = false, requestError, 
   return (
     <section className="consent-card" aria-labelledby={headingId}>
       <header className="consent-card-heading">
-        <span className="consent-cookie-tile" aria-hidden="true"><span className="consent-cookie-icon" /></span>
+        <span className="consent-card-icon" aria-hidden="true"><span className="consent-cookie-icon" /></span>
         <h3 id={headingId}>{t("banner.title")}</h3>
       </header>
       {loading ? <p role="status">{t("banner.loading")}</p> : (

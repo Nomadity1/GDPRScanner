@@ -8,6 +8,7 @@ import {
 import CookieObservations from "./CookieObservations";
 import NetworkObservations from "./NetworkObservations";
 import FormObservations from "./FormObservations";
+import FindingsList from "./FindingsList";
 import "./ObservationResultsLoader.css";
 
 const resultTypes = {
@@ -26,7 +27,7 @@ const resultTypes = {
 
 // Fetch results only when ScanStatus mounts this component after completion.
 // The existing display components still receive observation arrays, not scan IDs.
-export default function ObservationResultsLoader({ scanId, kind }) {
+export default function ObservationResultsLoader({ scanId, kind, findings = [] }) {
   const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
   const { title, load, View } = resultTypes[kind];
@@ -76,18 +77,29 @@ export default function ObservationResultsLoader({ scanId, kind }) {
   const current =
     snapshot?.scanId === scanId && snapshot.kind === kind ? snapshot : null;
 
-  const isForms = kind === "forms";
-  const heading = isForms ? t("forms.title") : title;
+  if (kind === "forms") {
+    return (
+      <section className="result-group" aria-label={t("forms.title")}>
+        <header className="result-group-heading"><h2>{t("forms.title")}</h2></header>
+        <div className="observation-card">
+          {!current || current.error ? (
+            <p role={current?.error ? "alert" : "status"}>{t(current?.error ?? "forms.loading")}</p>
+          ) : (
+            <View observations={current.observations} />
+          )}
+        </div>
+        {findings.length > 0 && <FindingsList findings={findings} />}
+      </section>
+    );
+  }
 
   return (
     <div className="observation-card">
       {!current || current.error ? (
-        <section aria-label={isForms ? t("forms.result") : `${title} result`}>
-          <h2>{heading}</h2>
+        <section aria-label={`${title} result`}>
+          <h2>{title}</h2>
           <p role={current?.error ? "alert" : "status"}>
-            {isForms
-              ? t(current?.error ?? "forms.loading")
-              : current?.error || `Loading ${title.toLowerCase()}...`}
+            {current?.error || `Loading ${title.toLowerCase()}...`}
           </p>
         </section>
       ) : (

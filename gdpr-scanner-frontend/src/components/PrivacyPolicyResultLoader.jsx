@@ -58,6 +58,10 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
     return <p role="alert">{t(current.error)}</p>;
   }
 
+  const findings = (current.result.findings ?? []).filter(
+    finding => finding.ruleId !== "PRIVACY_POLICY_FOUND",
+  );
+
   return (
     <>
       {/* Show the URL belonging to the fetched scan result. */}
@@ -76,7 +80,7 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
           <h2>{t("policy.groupTitle")}</h2>
         </header>
         <PrivacyPolicyResult policy={current.result.policy} />
-        <FindingsList findings={current.result.findings} />
+        {findings.length > 0 && <FindingsList findings={findings} />}
       </section>
     </>
   );

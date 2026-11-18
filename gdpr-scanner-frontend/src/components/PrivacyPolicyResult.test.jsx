@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import PrivacyPolicyResult from "./PrivacyPolicyResult";
 
@@ -131,6 +131,10 @@ function renderEvidence(evidenceText, finalUrl = "https://example.com/privacy") 
     finalUrl,
     analysis: [{ category: "DataSubjectRights", status: "Found", evidenceText }],
   }} />);
+  const excerpt = screen.getByText(evidenceText.replace(/\s+/g, " "));
+  expect(excerpt).not.toBeVisible();
+  fireEvent.click(screen.getByText("View details"));
+  expect(excerpt).toBeVisible();
 }
 
 test("evidence links target a single list item instead of crossing an introduction and list block", () => {
@@ -141,7 +145,7 @@ test("evidence links target a single list item instead of crossing an introducti
   expect(link).toHaveAttribute("href", `https://example.com/privacy#:~:text=${encodeURIComponent("få veta vilka personuppgifter vi behandlar")}`);
   expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
-  expect(screen.getByText(/rätt att:/).tagName).toBe("SPAN");
+  expect(screen.getByText(/rätt att:/).tagName).toBe("BLOCKQUOTE");
 });
 
 test("English evidence links skip list introductions too", () => {
@@ -167,7 +171,7 @@ test.each(["javascript:alert(1)", "https://", "not a URL"])(
   "keeps evidence visible without a source link for an invalid final URL: %s", (url) => {
     renderEvidence("Access the personal data we process", url);
     expect(screen.queryByRole("link", { name: "Open evidence ↗" })).not.toBeInTheDocument();
-    expect(screen.getByText("Access the personal data we process").tagName).toBe("SPAN");
+    expect(screen.getByText("Access the personal data we process").tagName).toBe("BLOCKQUOTE");
     expect(screen.getByText(/Highlighting on the source page/)).toBeInTheDocument();
   },
 );
@@ -179,6 +183,7 @@ test("evidence stays readable without yellow mark elements", () => {
     analysis: [{ category: "ContactOrDataProtectionOfficer", status: "Found",
       evidenceText: "For privacy questions, contact us at privacy@example.com." }],
   }} />);
+  fireEvent.click(screen.getByText("View details"));
   expect(container.querySelector("mark")).not.toBeInTheDocument();
   expect(screen.getByText("For privacy questions, contact us at privacy@example.com.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open evidence ↗" })).toHaveAttribute("href",
@@ -194,6 +199,7 @@ test.each(["ManualReviewRequired", "NotFound"])(
     expect(screen.getByText("Transfers outside the EU/EEA")).toBeInTheDocument();
     expect(screen.getByText("Needs assessment")).toHaveAttribute("data-status", "ManualReviewRequired");
     expect(screen.queryByText("Not found")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("View details"));
     expect(screen.getByText(/This is not necessarily a deficiency/)).toBeInTheDocument();
     expect(screen.getByText(/Check whether your organisation transfers personal data/)).toBeInTheDocument();
   },
@@ -204,6 +210,7 @@ test("a policy stating no transfers is information, not a not-applicable or lega
     { category: "InternationalTransfers", status: "Found", evidenceText: "We do not transfer personal data outside the EEA." },
   ] }} />);
   expect(screen.getByText("Information identified")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("View details"));
   expect(screen.getByText("We do not transfer personal data outside the EEA.")).toBeInTheDocument();
   expect(screen.getByText(/This may also state that no transfers take place/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open evidence ↗" })).toBeInTheDocument();
@@ -215,5 +222,6 @@ test("other categories retain their Not found presentation", () => {
     { category: "LegalBases", status: "NotFound" },
   ] }} />);
   expect(screen.getByText("Not found")).toHaveAttribute("data-status", "NotFound");
+  expect(screen.queryByText("View details")).not.toBeInTheDocument();
   expect(screen.queryByText("Needs assessment")).not.toBeInTheDocument();
 });

@@ -6,6 +6,21 @@ import { useTranslation } from "react-i18next";
 
 const findingGroups = ["Observed", "PotentialIssue", "ManualReviewRequired"];
 
+function findingDescription(finding, t, language) {
+  const key = `policy.finding.${finding.ruleId}.description`;
+  if (finding.ruleId === "FORM-004" && finding.formFieldCategories?.length > 0 && finding.evidence?.length > 0) {
+    const categories = finding.formFieldCategories.map(category =>
+      t(`forms.category.${category}`, { defaultValue: t("forms.category.Unknown") }),
+    );
+    return t("policy.finding.FORM-004.withCategories", {
+      count: finding.evidence.length,
+      categories: new Intl.ListFormat(language).format(categories),
+    });
+  }
+
+  return t(key, { defaultValue: finding.description });
+}
+
 // Only allow HTTP and HTTPS source links.
 function isSafeSourceUrl(value) {
   try {
@@ -17,7 +32,7 @@ function isSafeSourceUrl(value) {
 }
 
 export default function FindingsList({ findings = [] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const items = findings ?? [];
 
   if (items.length === 0) {
@@ -61,7 +76,7 @@ export default function FindingsList({ findings = [] }) {
             {group.items.map((finding) => (
               <article className="finding-card" key={finding.id}>
                 <h4>{t(`policy.finding.${finding.ruleId}.title`, { defaultValue: finding.title })}</h4>
-                <p>{t(`policy.finding.${finding.ruleId}.description`, { defaultValue: finding.description })}</p>
+                <p>{findingDescription(finding, t, i18n.resolvedLanguage)}</p>
 
                 {/* Evidence may contain text, a source URL, or both. */}
                 {finding.evidence?.length > 0 && (

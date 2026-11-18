@@ -190,6 +190,13 @@ public class ScanWorker : BackgroundService
                     var scanResult = await AwaitOperationAsync(scanner.ScanAsync(
                         job.ScanId, job.Url, timeoutCts.Token), timeoutCts.Token);
 
+                    // Save the form observations for later retrieval
+                    var formResultStore = scope.ServiceProvider.GetRequiredService<IFormObservationStore>();
+                    await formResultStore.SaveFormObservationsAsync(
+                        job.ScanId,
+                        scanResult.FormObservations,
+                        timeoutCts.Token);
+
                     // Save the Accept scenario result and comparison for later retrieval
                     AcceptComparisonResult? acceptComparisonResult = null;
 

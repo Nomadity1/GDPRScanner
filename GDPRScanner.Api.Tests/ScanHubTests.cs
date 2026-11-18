@@ -12,17 +12,31 @@ namespace GDPRScanner.Api.Tests;
 // Exercises the real hub, group routing and notifier over TestServer WebSockets.
 public class ScanHubTests
 {
-    [Theory]
-    [InlineData("not-a-guid", "Invalid scan ID.")]
-    [InlineData("00000000-0000-0000-0000-000000000001", "Scan not found.")]
-    public async Task Subscribe_InvalidOrUnknownId_ReturnsError(string id, string message)
+    [Fact]
+    public async Task Subscribe_InvalidId_ReturnsError()
     {
         await using var factory = new WebApplicationFactory<Program>();
         using var socket = await Connect(factory);
-        await Invoke(socket, "SubscribeToScan", id);
+        await Invoke(socket, "SubscribeToScan", "not-a-guid");
         var reply = await Receive(socket);
         Assert.Equal(3, reply.GetProperty("type").GetInt32());
-        Assert.Contains(message, reply.GetProperty("error").GetString());
+        Assert.Contains("Invalid scan ID.", reply.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task Subscribe_UnknownScan_CompletesWithoutJoiningGroup()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var socket = await Connect(factory);
+        var id = Guid.NewGuid();
+        await Subscribe(socket, id);
+
+        // An ignored subscription must not receive updates if the scan later becomes available.
+        AddScan(factory, id);
+        SetStatus(factory, id, ScanStatus.Running);
+        await factory.Services.GetRequiredService<IScanStatusNotifier>()
+            .NotifyStatusChangedAsync(id, ScanStatus.Running, null);
+        await Subscribe(socket, id);
     }
 
     [Fact]
@@ -114,9 +128,9 @@ public class ScanHubTests
         states.Update(state);
     }
 
-    private static Guid AddScan(WebApplicationFactory<Program> factory)
+    private static Guid AddScan(WebApplicationFactory<Program> factory, Guid? scanId = null)
     {
-        var id = Guid.NewGuid();
+        var id = scanId ?? Guid.NewGuid();
         factory.Services.GetRequiredService<IScanStateStore>().Add(new ScanState
         {
             Id = id, Url = "https://example.com", Status = ScanStatus.Queued,

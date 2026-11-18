@@ -1,5 +1,4 @@
 ﻿using GDPRScanner.Domain.Entities.PrivacyPolicies;
-using GDPRScanner.Domain.Enums.Forms;
 
 namespace GDPRScanner.Domain.Entities.Forms
 {
@@ -13,19 +12,25 @@ namespace GDPRScanner.Domain.Entities.Forms
 
         // URL of the page containing the form
         public string SourcePageUrl { get; init; } = string.Empty;
- 
-        // List of identified form fields
-        public List<FormFieldObservation> FieldObservations { get; init; }
-            = [];
-
+        
         // HTML form attributes
         public string? Action { get; set; }
         public string? Method { get; set; }
 
+        // List of identified form fields
+        public List<FormFieldObservation> FieldObservations { get; init; }
+            = [];
+
+        // Privacy information associated with the form
+        public bool PrivacyLinkFound { get; set; }
+
+        public bool PrivacyTextFound { get; set; }
+
+        public bool AssociationIsUnclear { get; set; }
+
+        public bool PrivacyInformationCheckCompleted { get; set; }
+
         // Privacy information associated with the form
         public PrivacyPolicyObservation? PrivacyInformation { get; set; }
-       
-        //// How closely privacy information is associated with the form
-        //public string? PrivacyInformationContext { get; set; }
     }
 }

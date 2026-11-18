@@ -16,7 +16,7 @@ namespace GDPRScanner.Application.Services.Forms
             ArgumentNullException.ThrowIfNull(field);
 
             // Normalize the field properties to lower case and trim whitespace for consistent comparison
-            var type = Normalize(field.Type);
+            var type = Normalize(field.FieldType);
             var autocomplete = Normalize(field.Autocomplete);
             var name = Normalize(field.FieldName);
             var htmlId = Normalize(field.HtmlId);

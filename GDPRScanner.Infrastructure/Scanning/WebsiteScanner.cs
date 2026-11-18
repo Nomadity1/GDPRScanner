@@ -256,9 +256,10 @@ public class WebsiteScanner : IWebsiteScanner
                 var renderedHtml = await page.ContentAsync()
                     .WaitAsync(cancellationToken);
 
-                formObservations = await _formScanner.ScanFormsAsync(
+                formObservations = await _formScanner.CreateFormObservation(
                     scanId,
                     finalUrl,
+                    renderedHtml,
                     cancellationToken);
             }
         }
@@ -343,8 +344,8 @@ public class WebsiteScanner : IWebsiteScanner
     private async Task<IPage> OpenScenarioPageAsync(
         IBrowserContext context,
         string url,
-        CancellationToken cancellationToken,
-        Action<IPage> observePage)
+        Action<IPage> observePage,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -394,7 +395,7 @@ public class WebsiteScanner : IWebsiteScanner
 
             using var pageDiagnostics = new PlaywrightPageDiagnostics(_logger, scanId, "Reject", cancellationToken);
             var page = await OpenScenarioPageAsync(
-                context, url, cancellationToken, pageDiagnostics.Watch);
+                context, url, pageDiagnostics.Watch, cancellationToken);
 
             var consentResult = await _consentScanner.ScanPageAsync(
                 scanId, page, cancellationToken);
@@ -439,7 +440,7 @@ public class WebsiteScanner : IWebsiteScanner
 
             using var pageDiagnostics = new PlaywrightPageDiagnostics(_logger, scanId, "Accept", cancellationToken);
             var page = await OpenScenarioPageAsync(
-                context, url, cancellationToken, pageDiagnostics.Watch);
+                context, url, pageDiagnostics.Watch, cancellationToken);
 
             var consentResult = await _consentScanner.ScanPageAsync(
                 scanId, page, cancellationToken);

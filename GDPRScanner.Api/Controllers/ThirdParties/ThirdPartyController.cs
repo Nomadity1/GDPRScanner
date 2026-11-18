@@ -23,27 +23,35 @@ public sealed class ThirdPartyController(
         if (scan is null)
             return NotFound(new { message = "Scan not found." });
 
-        var observations = await results.GetAsync(scanId, cancellationToken);
-        return Ok(new ThirdPartyServicesResponse
+        try
         {
-            ScanId = scanId,
-            ScannedUrl = scan.Url,
-            Status = scan.Status,
-            ErrorMessage = scan.ErrorMessage,
-            ThirdPartyDomainCount = observations?.Select(item => item.Domain)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Count(),
-            KnownServiceCount = observations?.Where(item => item.ServiceName is not null)
-                .Select(item => item.ServiceName).Distinct(StringComparer.Ordinal).Count(),
-            Observations = observations?.Select(item => new ThirdPartyServiceDto
+            var observations = await results.GetAsync(scanId, cancellationToken);
+            return Ok(new ThirdPartyServicesResponse
             {
-                Id = item.Id,
-                Domain = item.Domain,
-                ConsentState = item.ConsentState.ToString(),
-                ObservationCount = item.ObservationCount,
-                RequestCount = item.RequestCount,
-                ServiceName = item.ServiceName,
-                ServiceCategory = item.ServiceCategory
-            }).ToArray()
-        });
+                ScanId = scanId,
+                ScannedUrl = scan.Url,
+                Status = scan.Status,
+                ErrorMessage = scan.ErrorMessage,
+                ThirdPartyDomainCount = observations?.Select(item => item.Domain)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                KnownServiceCount = observations?.Where(item => item.ServiceName is not null)
+                    .Select(item => item.ServiceName).Distinct(StringComparer.Ordinal).Count(),
+                Observations = observations?.Select(item => new ThirdPartyServiceDto
+                {
+                    Id = item.Id,
+                    Domain = item.Domain,
+                    ConsentState = item.ConsentState.ToString(),
+                    ObservationCount = item.ObservationCount,
+                    RequestCount = item.RequestCount,
+                    ServiceName = item.ServiceName,
+                    ServiceCategory = item.ServiceCategory
+                }).ToArray()
+            });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // Treat client-aborted polling/fetch requests as non-errors.
+            return new EmptyResult();
+        }
     }
 }

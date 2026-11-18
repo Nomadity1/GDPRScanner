@@ -5,7 +5,10 @@ namespace GDPRScanner.Application.Abstractions.Forms
     // Defines how the application requests form detection
     public interface IFormScanner
     {
-        Task<IReadOnlyList<FormObservation>> ScanFormsAsync(Guid scanId,
-        string url, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<FormObservation>> CreateFormObservation(
+            Guid scanId,
+            string url, 
+            string renderedHtml, 
+            CancellationToken cancellationToken = default);
     }
 }

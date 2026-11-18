@@ -17,7 +17,7 @@ public class FormFieldClassifierTests
     [InlineData("text", "unrelated", FormFieldCategory.Unknown)]
     public void Classify_ReturnsMatchingCategory(string? type, string? fieldName, FormFieldCategory expected)
     {
-        var field = new FormFieldObservation { Type = type, FieldName = fieldName };
+        var field = new FormFieldObservation { FieldType = type, FieldName = fieldName };
 
         Assert.Equal(expected, _classifier.Classify(field));
     }
@@ -25,7 +25,7 @@ public class FormFieldClassifierTests
     [Fact]
     public void Classify_UsesFirstMatchingCategory()
     {
-        var field = new FormFieldObservation { Type = "email", FieldName = "phone" };
+        var field = new FormFieldObservation { FieldType = "email", FieldName = "phone" };
 
         Assert.Equal(FormFieldCategory.Email, _classifier.Classify(field));
     }

@@ -87,6 +87,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
             var draft = new FormFieldObservation
             {
                 ScanId = scanId,
+                HtmlId = element.GetAttribute("id"),
                 FieldName = element.GetAttribute("name"),
                 FormFieldId = formFieldId,
                 FieldType = type,

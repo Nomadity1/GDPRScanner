@@ -30,6 +30,7 @@ using GDPRScanner.Infrastructure.Storage.Cookies;
 using GDPRScanner.Infrastructure.Storage.Findings;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
+using GDPRScanner.Infrastructure.Storage.Forms; 
 using GDPRScanner.Infrastructure.Storage.Scanning;
 using GDPRScanner.Infrastructure.Storage.ThirdParties;
 using GDPRScanner.Infrastructure.Workers;
@@ -165,8 +166,15 @@ builder.Services.AddScoped<NetworkResultService>();
 // --------------------------------------------------------------
 // Classification service for form fields observed during a scan
 builder.Services.AddScoped<IFormFieldClassifier, FormFieldClassifier>();
+// Rule engine for forms
+builder.Services.AddScoped<FormRulesEngine>();
+// Memory management
+builder.Services.AddSingleton<IFormObservationStore, InMemoryFormObservationStore>();
 // Rules
-//builder.Services.AddScoped<IAnalysisRule, FormDetectedRule>();
+builder.Services.AddScoped<IFormAnalysisRule, FormDetectedRule>();
+builder.Services.AddScoped<IFormAnalysisRule, UnclearPrivacyInformationRule>();
+builder.Services.AddScoped<IFormAnalysisRule, FormWithoutPrivacyInformationRule>();
+builder.Services.AddScoped<IFormAnalysisRule, FormFieldCategoryRule>();
 // The form scanner
 builder.Services.AddScoped<IFormScanner, FormScanner>();
 // --------------------------------------------------------------
@@ -233,8 +241,8 @@ if (app.Environment.IsDevelopment())
             "GDPR Scanner API");
     });
 }
-// ADDED LINE 191 - 210 FOR FAILING DIAGNOSTICS 
-// Log request-abort context to help correlate canceled API calls with clients.
+// Log request-abort context to help correlate unexpected client disconnects.
+// Polling endpoints may be canceled by design, so keep those as Debug noise.
 app.Use(async (context, next) =>
 {
     var method = context.Request.Method;
@@ -245,8 +253,28 @@ app.Use(async (context, next) =>
     var origin = context.Request.Headers["Origin"].ToString();
     var userAgent = context.Request.Headers["User-Agent"].ToString();
 
+    var isExpectedPollingAbort = HttpMethods.IsGet(method)
+        && path is not null
+        && path.StartsWith("/api/scans/", StringComparison.OrdinalIgnoreCase);
+
     using var abortRegistration = context.RequestAborted.Register(() =>
-        app.Logger.LogInformation(
+    {
+        if (isExpectedPollingAbort)
+        {
+            app.Logger.LogDebug(
+                "HTTP request aborted. Method={Method} Path={Path} TraceId={TraceId} " +
+                "ConnectionId={ConnectionId} RemoteIp={RemoteIp} Origin={Origin} UserAgent={UserAgent}",
+                method,
+                path,
+                traceId,
+                connectionId,
+                remoteIp,
+                origin,
+                userAgent);
+            return;
+        }
+
+        app.Logger.LogWarning(
             "HTTP request aborted. Method={Method} Path={Path} TraceId={TraceId} " +
             "ConnectionId={ConnectionId} RemoteIp={RemoteIp} Origin={Origin} UserAgent={UserAgent}",
             method,
@@ -255,7 +283,8 @@ app.Use(async (context, next) =>
             connectionId,
             remoteIp,
             origin,
-            userAgent));
+            userAgent);
+    });
 
     await next(context);
 });

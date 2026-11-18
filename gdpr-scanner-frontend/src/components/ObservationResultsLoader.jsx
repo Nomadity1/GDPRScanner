@@ -1,13 +1,25 @@
 import { useEffect, useState } from "react";
-import { getCookieObservations, getNetworkObservations, getFormObservations } from "../api/scanApi";
+import {
+  getCookieObservations,
+  getNetworkObservations,
+  getFormObservations,
+} from "../api/scanApi";
 import CookieObservations from "./CookieObservations";
 import NetworkObservations from "./NetworkObservations";
 import FormObservations from "./FormObservations";
 import "./ObservationResultsLoader.css";
 
 const resultTypes = {
-  cookies: { title: "Cookies", load: getCookieObservations, View: CookieObservations },
-  network: { title: "Network requests", load: getNetworkObservations, View: NetworkObservations },
+  cookies: {
+    title: "Cookies",
+    load: getCookieObservations,
+    View: CookieObservations,
+  },
+  network: {
+    title: "Network requests",
+    load: getNetworkObservations,
+    View: NetworkObservations,
+  },
   forms: { title: "Forms", load: getFormObservations, View: FormObservations },
 };
 
@@ -26,13 +38,25 @@ export default function ObservationResultsLoader({ scanId, kind }) {
       try {
         const result = await load(scanId, controller.signal);
         // Do not turn missing or malformed data into a misleading empty result.
-        if (!Array.isArray(result.observations)) throw new Error(`Could not load ${title.toLowerCase()}.`);
-        if (isActive) setSnapshot({ scanId, kind, observations: result.observations, error: null });
+        if (!Array.isArray(result.observations))
+          throw new Error(`Could not load ${title.toLowerCase()}.`);
+        if (isActive)
+          setSnapshot({
+            scanId,
+            kind,
+            observations: result.observations,
+            error: null,
+          });
       } catch (error) {
         if (!isActive || controller.signal.aborted) return;
         setSnapshot({
-          scanId, kind, observations: null,
-          error: error instanceof Error ? error.message : `Could not load ${title.toLowerCase()}.`,
+          scanId,
+          kind,
+          observations: null,
+          error:
+            error instanceof Error
+              ? error.message
+              : `Could not load ${title.toLowerCase()}.`,
         });
       }
     }
@@ -46,7 +70,8 @@ export default function ObservationResultsLoader({ scanId, kind }) {
   }, [scanId, kind, load, title]);
 
   if (!scanId) return null;
-  const current = snapshot?.scanId === scanId && snapshot.kind === kind ? snapshot : null;
+  const current =
+    snapshot?.scanId === scanId && snapshot.kind === kind ? snapshot : null;
 
   return (
     <div className="observation-card">

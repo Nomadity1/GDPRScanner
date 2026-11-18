@@ -35,20 +35,28 @@ public sealed class CookieController(
             });
         }
 
-        var observations = await results.GetAsync(
-            scanId,
-            cancellationToken);
-
-        var requests = observations.Count > 0
-            ? await networkResults.GetAsync(scanId, cancellationToken)
-            : [];
-
-        return Ok(new CookieObservationsResponse
+        try
         {
-            ScanId = scanId,
-            BeforeChoiceCookieSnapshotCount = scan.Status == ScanStatus.Completed ? scan.BeforeChoiceCookieSnapshotCount : null,
+            var observations = await results.GetAsync(
+                scanId,
+                cancellationToken);
 
-            Observations = TrackingObservationMapper.MapMeasuredCookies(observations, requests, ConsentState.BeforeConsent)
-        });
+            var requests = observations.Count > 0
+                ? await networkResults.GetAsync(scanId, cancellationToken)
+                : [];
+
+            return Ok(new CookieObservationsResponse
+            {
+                ScanId = scanId,
+                BeforeChoiceCookieSnapshotCount = scan.Status == ScanStatus.Completed ? scan.BeforeChoiceCookieSnapshotCount : null,
+
+                Observations = TrackingObservationMapper.MapMeasuredCookies(observations, requests, ConsentState.BeforeConsent)
+            });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // Treat client-aborted polling/fetch requests as non-errors.
+            return new EmptyResult();
+        }
     }
 }

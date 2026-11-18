@@ -5,7 +5,9 @@ import { createScanHubConnection } from "../api/signalRClient";
 
 function formatElapsed(seconds) {
   const whole = Math.max(0, Math.floor(seconds));
-  return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, "0")} s`;
+  return whole < 60
+    ? `${whole} s`
+    : `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, "0")} s`;
 }
 
 const finishedStatuses = new Set(["Completed", "Failed", "Cancelled"]);
@@ -13,25 +15,40 @@ const finishedStatuses = new Set(["Completed", "Failed", "Cancelled"]);
 // Late notifications or HTTP responses must not undo a final status or an accepted cancellation.
 function mergeSnapshot(previous, scanId, values) {
   const current = previous?.scanId === scanId ? previous : { scanId };
-  const olderRevision = typeof values.revision === "number" && typeof current.revision === "number"
-    && values.revision < current.revision;
-  const backwardsStatus = values.status && (
-    (finishedStatuses.has(current.status) && values.status !== current.status)
-    || (current.status === "Cancelling" && ["Queued", "Running"].includes(values.status)));
+  const olderRevision =
+    typeof values.revision === "number" &&
+    typeof current.revision === "number" &&
+    values.revision < current.revision;
+  const backwardsStatus =
+    values.status &&
+    ((finishedStatuses.has(current.status) &&
+      values.status !== current.status) ||
+      (current.status === "Cancelling" &&
+        ["Queued", "Running"].includes(values.status)));
   if (olderRevision || backwardsStatus) {
     // Connection information can still change after a scan finishes; stale progress cannot.
-    const connectionValues = Object.fromEntries(Object.entries(values)
-      .filter(([key]) => key === "connectionState" || key === "connectionError"));
+    const connectionValues = Object.fromEntries(
+      Object.entries(values).filter(
+        ([key]) => key === "connectionState" || key === "connectionError",
+      ),
+    );
     return { ...current, ...connectionValues };
   }
-  const receivedAt = typeof values.elapsedSeconds === "number" ? Date.now() : current.receivedAt;
+  const receivedAt =
+    typeof values.elapsedSeconds === "number" ? Date.now() : current.receivedAt;
   let elapsedSeconds = values.elapsedSeconds ?? current.elapsedSeconds;
-  if (["Running", "Cancelling"].includes(values.status)
-    && typeof values.elapsedSeconds === "number" && typeof current.elapsedSeconds === "number"
-    && typeof current.receivedAt === "number") {
+  if (
+    ["Running", "Cancelling"].includes(values.status) &&
+    typeof values.elapsedSeconds === "number" &&
+    typeof current.elapsedSeconds === "number" &&
+    typeof current.receivedAt === "number"
+  ) {
     // Two snapshots of the same phase can arrive out of order without changing revision.
-    elapsedSeconds = Math.max(values.elapsedSeconds,
-      current.elapsedSeconds + Math.max(0, receivedAt - current.receivedAt) / 1000);
+    elapsedSeconds = Math.max(
+      values.elapsedSeconds,
+      current.elapsedSeconds +
+        Math.max(0, receivedAt - current.receivedAt) / 1000,
+    );
   }
   return { ...current, ...values, elapsedSeconds, receivedAt };
 }
@@ -59,22 +76,29 @@ export default function ScanStatus({ scanId, children }) {
     async function refresh() {
       try {
         const result = await getScanStatus(scanId);
-        if (active) setSnapshot(previous => mergeSnapshot(previous, scanId, result));
+        if (active)
+          setSnapshot((previous) => mergeSnapshot(previous, scanId, result));
       } catch {
         // Keep the pending status and retry; never claim cleanup succeeded without confirmation.
       }
       if (active) timer = setTimeout(refresh, delay);
     }
     timer = setTimeout(refresh, delay);
-    return () => { active = false; clearTimeout(timer); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [scanId, currentStatus]);
 
   async function handleCancel() {
     setCancelRequest({ scanId, pending: true });
     try {
       const result = await cancelScan(scanId);
-      setSnapshot(previous => previous?.scanId === scanId
-        ? mergeSnapshot(previous, scanId, result) : previous);
+      setSnapshot((previous) =>
+        previous?.scanId === scanId
+          ? mergeSnapshot(previous, scanId, result)
+          : previous,
+      );
       setCancelRequest({ scanId, pending: false });
     } catch (error) {
       setCancelRequest({ scanId, pending: false, error: error.message });
@@ -91,7 +115,7 @@ export default function ScanStatus({ scanId, children }) {
 
     function updateView(values) {
       if (!isActive) return;
-      setSnapshot(previous => mergeSnapshot(previous, scanId, values));
+      setSnapshot((previous) => mergeSnapshot(previous, scanId, values));
     }
 
     function handleStatusChanged(update) {
@@ -171,42 +195,75 @@ export default function ScanStatus({ scanId, children }) {
   const current = snapshot?.scanId === scanId ? snapshot : {};
   const { status, errorMessage, connectionError } = current;
   const connectionState = current.connectionState ?? "Connecting";
-  const phaseMessage = current.phase ? t(`scan.phase.${current.phase}`, { defaultValue: "" }) : "";
+  const phaseMessage = current.phase
+    ? t(`scan.phase.${current.phase}`, { defaultValue: "" })
+    : "";
   const isProcessing = status === "Running" || status === "Cancelling";
-  const elapsedSeconds = typeof current.elapsedSeconds === "number"
-    ? current.elapsedSeconds + (isProcessing ? Math.max(0, clockNow - (current.receivedAt ?? clockNow)) / 1000 : 0)
-    : null;
+  const elapsedSeconds =
+    typeof current.elapsedSeconds === "number"
+      ? current.elapsedSeconds +
+        (isProcessing
+          ? Math.max(0, clockNow - (current.receivedAt ?? clockNow)) / 1000
+          : 0)
+      : null;
 
-  const cancellationPending = currentStatus === "Cancelling"
-    || (cancelRequest?.scanId === scanId && cancelRequest.pending);
-  const cancellationError = cancelRequest?.scanId === scanId ? cancelRequest.error : null;
-  const canCancel = status === "Queued" || status === "Running" || status === "Cancelling";
+  const cancellationPending =
+    currentStatus === "Cancelling" ||
+    (cancelRequest?.scanId === scanId && cancelRequest.pending);
+  const cancellationError =
+    cancelRequest?.scanId === scanId ? cancelRequest.error : null;
+  const canCancel =
+    status === "Queued" || status === "Running" || status === "Cancelling";
 
-  let message = t(`scan.status.${status ?? "fetching"}`, { defaultValue: t("scan.status.fetching") });
+  let message = t(`scan.status.${status ?? "fetching"}`, {
+    defaultValue: t("scan.status.fetching"),
+  });
   if (status === "Running" && phaseMessage) message = phaseMessage;
-  if (cancellationPending && !finishedStatuses.has(status)) message = t("scan.status.Cancelling");
+  if (cancellationPending && !finishedStatuses.has(status))
+    message = t("scan.status.Cancelling");
   if (status === "Failed" && errorMessage) message = errorMessage;
 
   return (
     <div className="scan-status" data-status={status}>
       <div className="scan-status-actions">
-        <p className="scan-status-message" role={status === "Failed" ? "alert" : "status"}>{message}</p>
+        <p
+          className="scan-status-message"
+          role={status === "Failed" ? "alert" : "status"}
+        >
+          {message}
+        </p>
       </div>
-      {status === "Cancelling" && phaseMessage && <p className="scan-progress-detail">{phaseMessage}</p>}
+      {status === "Cancelling" && phaseMessage && (
+        <p className="scan-progress-detail">{phaseMessage}</p>
+      )}
       {elapsedSeconds !== null && (
-        <p className="scan-progress-time" role="timer" aria-label={t("scan.timeLabel")} aria-live="off">
-          {t(isProcessing ? "scan.elapsed" : "scan.duration", { time: formatElapsed(elapsedSeconds) })}
+        <p
+          className="scan-progress-time"
+          role="timer"
+          aria-label={t("scan.timeLabel")}
+          aria-live="off"
+        >
+          {t(isProcessing ? "scan.elapsed" : "scan.duration", {
+            time: formatElapsed(elapsedSeconds),
+          })}
         </p>
       )}
       {/* A separate row keeps the cancel button from moving with the status text. */}
       {canCancel && (
         <div className="scan-cancel-action">
-          <button type="button" className="scan-cancel-button" onClick={handleCancel} disabled={cancellationPending}>
+          <button
+            type="button"
+            className="scan-cancel-button"
+            onClick={handleCancel}
+            disabled={cancellationPending}
+          >
             {t(cancellationPending ? "scan.cancelling" : "scan.cancel")}
           </button>
         </div>
       )}
-      {cancellationError && !finishedStatuses.has(status) && <p role="alert">{cancellationError}</p>}
+      {cancellationError && !finishedStatuses.has(status) && (
+        <p role="alert">{cancellationError}</p>
+      )}
       {connectionState !== "Connected" && (
         <p>{t(`scan.live.${connectionState}`)}</p>
       )}

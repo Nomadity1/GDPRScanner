@@ -31,15 +31,23 @@ public sealed class NetworkController(
             });
         }
 
-        var observations = await results.GetAsync(
-            scanId,
-            cancellationToken);
-
-        return Ok(new NetworkObservationsResponse
+        try
         {
-            ScanId = scanId,
+            var observations = await results.GetAsync(
+                scanId,
+                cancellationToken);
 
-            Observations = observations.Select(TrackingObservationMapper.MapRequest).ToArray()
-        });
+            return Ok(new NetworkObservationsResponse
+            {
+                ScanId = scanId,
+
+                Observations = observations.Select(TrackingObservationMapper.MapRequest).ToArray()
+            });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // Treat client-aborted polling/fetch requests as non-errors.
+            return new EmptyResult();
+        }
     }
 }

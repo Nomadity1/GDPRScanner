@@ -13,7 +13,7 @@ namespace GDPRScanner.Domain.Entities.Forms
         // Technical HTML attributes - Nullables if not found 
         public string? FieldName { get; init; } 
         public string? HtmlId { get; init; } 
-        public string? Type { get; init; } 
+        public string? FieldType { get; init; } 
         public string? Autocomplete { get; init; }
         public string? Placeholder { get; init; }
         public string? Label { get; init; }

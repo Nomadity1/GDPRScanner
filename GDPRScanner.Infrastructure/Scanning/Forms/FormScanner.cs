@@ -18,14 +18,15 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
         }
 
         // Implement IFormScanner interface to scan forms on a website and collect form metadata
-        public Task<IReadOnlyList<FormObservation>> ScanFormsAsync(Guid scanId, string url, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<FormObservation>> CreateFormObservation(Guid scanId, string url, string renderedHtml, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(url);
+            ArgumentNullException.ThrowIfNull(renderedHtml); 
             cancellationToken.ThrowIfCancellationRequested();
 
             // Create local parser and document of the source page
             var parser = CreateParser();
-            var document = parser.ParseDocument(url);
+            var document = parser.ParseDocument(renderedHtml);
 
             // List observations 
             var observations = new List<FormObservation>();
@@ -41,6 +42,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                 // Local variable for form observations
                 var observation = new FormObservation
                 {
+                    ScanId = scanId,
                     SourcePageUrl = url,
                     Action = GetFormAction(form, new Uri(url)),
                     Method = GetFormMethod(form),
@@ -55,7 +57,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                     cancellationToken.ThrowIfCancellationRequested();
 
                     // Local variable for fields in forms
-                    var field = CreateFieldObservation(element, form, _classifier);
+                    var field = CreateFieldObservation(scanId, element, form, _classifier);
                     // Add to observation
                     observation.FieldObservations.Add(field);
                 }
@@ -66,6 +68,49 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
             return Task.FromResult<IReadOnlyList<FormObservation>>(
                 observations);
         }
+
+        // Method to create Form Field Observations from the HTML elements
+        // and classify them using the provided classifier
+        private static FormFieldObservation CreateFieldObservation(
+            Guid scanId,
+            AngleSharp.Dom.IElement element,
+            AngleSharp.Dom.IElement form,
+            IFormFieldClassifier classifier)
+        {
+            var type = GetFieldType(element);
+
+            var elementId = element.GetAttribute("id");
+            var formFieldId = Guid.TryParse(elementId, out var parsedId)
+                ? parsedId
+                : Guid.NewGuid();
+
+            var draft = new FormFieldObservation
+            {
+                ScanId = scanId,
+                FieldName = element.GetAttribute("name"),
+                FormFieldId = formFieldId,
+                FieldType = type,
+                Autocomplete = element.GetAttribute("autocomplete"),
+                Placeholder = element.GetAttribute("placeholder"),
+                Label = GetFieldLabel(element, form),
+                IsRequired = element.HasAttribute("required")
+            };
+
+            return new FormFieldObservation
+            {
+                ScanId = draft.ScanId,
+                FieldName = draft.FieldName,
+                FormFieldId = draft.FormFieldId,
+                FieldType = draft.FieldType,
+                Autocomplete = draft.Autocomplete,
+                Placeholder = draft.Placeholder,
+                Label = draft.Label,
+                IsRequired = draft.IsRequired,
+                Category = classifier.Classify(draft)
+            };
+        }
+
+        // ---------- HELPER METHODS ----------
 
         // Helper method to create a parser for the source page
         private static AngleSharp.Html.Parser.HtmlParser CreateParser()
@@ -105,41 +150,6 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                 : method.Trim().ToUpperInvariant();
         }
 
-        private static FormFieldObservation CreateFieldObservation(
-            AngleSharp.Dom.IElement element,
-            AngleSharp.Dom.IElement form,
-            IFormFieldClassifier classifier)
-        {
-            var type = GetFieldType(element);
-
-            var elementId = element.GetAttribute("id");
-            var formFieldId = Guid.TryParse(elementId, out var parsedId)
-                ? parsedId
-                : Guid.NewGuid();
-
-            var draft = new FormFieldObservation
-            {
-                FieldName = element.GetAttribute("name"),
-                FormFieldId = formFieldId,
-                Type = type,
-                Autocomplete = element.GetAttribute("autocomplete"),
-                Placeholder = element.GetAttribute("placeholder"),
-                Label = GetFieldLabel(element, form)
-            };
-
-            return new FormFieldObservation
-            {
-                FieldName = draft.FieldName,
-                FormFieldId = draft.FormFieldId,
-                ScanId = draft.ScanId,
-                Type = draft.Type,
-                Autocomplete = draft.Autocomplete,
-                Placeholder = draft.Placeholder,
-                Label = draft.Label,
-                Category = classifier.Classify(draft)
-            };
-        }
-
         private static string GetFieldType(
             AngleSharp.Dom.IElement element)
         {
@@ -157,7 +167,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                     : "select-one";
             }
 
-            // An input without an explicit type defaults to text.
+            // An input without an explicit type defaults to text
             var type = element.GetAttribute("type");
 
             return string.IsNullOrWhiteSpace(type)
@@ -171,7 +181,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
         {
             var id = element.GetAttribute("id");
 
-            // First, look for a label associated through its "for" attribute.
+            // First, look for a label associated through its "for" attribute
             if (!string.IsNullOrWhiteSpace(id))
             {
                 var matchingLabel = form
@@ -188,7 +198,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                 }
             }
 
-            // Otherwise, check whether the field is inside a label element.
+            // Otherwise, check whether the field is inside a label element
             var parentLabel = element.Closest("label");
 
             return parentLabel?.TextContent.Trim();

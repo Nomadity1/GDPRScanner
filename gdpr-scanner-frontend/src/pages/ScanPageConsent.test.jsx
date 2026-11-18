@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations, getConsentComparisonFindings, getThirdPartyServices, getAcceptResult, getCookieInformation } from "../api/scanApi";
+import { startScan, getScanStatus, getPrivacyPolicyResult, getConsentResult, getRejectResult, getCookieObservations, getNetworkObservations, getConsentComparisonFindings, getThirdPartyServices, getAcceptResult, getCookieInformation, getFormObservations } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
 import ScanPage from "./ScanPage";
 
@@ -43,7 +43,11 @@ test("groups cookies, network requests and third-party services after scan compl
     }],
     comparison: { addedCookies: [newRejectedCookie, analyticsCookie, unknownCookie], remainingCookies: [rejectedCookie] },
   } });
-  getPrivacyPolicyResult.mockResolvedValue({ status: "Completed", policy: null, findings: [] });
+  getPrivacyPolicyResult.mockResolvedValue({ status: "Completed", policy: null, findings: [
+    { id: "policy-review", ruleId: "PRIVACY_POLICY_NOT_FOUND", type: "Observed" },
+    { id: "form-detected", ruleId: "FORM-001", type: "Observed" },
+  ] });
+  getFormObservations.mockResolvedValue({ observations: [{ formId: "contact", name: "Contact form" }] });
   getCookieObservations.mockResolvedValue({ observations: [baselineCookie] });
   getNetworkObservations.mockResolvedValue({ observations: [
     { id: "request", domain: "cdn.example.com", resourceType: "script", requestUrl: "https://cdn.example.com/script.js", partyType: "ThirdParty", occurrenceCount: 3,
@@ -107,9 +111,19 @@ test("groups cookies, network requests and third-party services after scan compl
 
   const region = await screen.findByRole("region", { name: "Cookies and external services" });
   const tracking = within(region);
+  const formsRegion = screen.getByRole("region", { name: "Forms" });
+  const forms = within(formsRegion);
+  const policy = within(await screen.findByRole("region", { name: "Privacy policy", exact: true }));
+  expect(await forms.findByText("Contact form")).toBeVisible();
+  expect(forms.getByRole("heading", { name: "Form detected" })).toBeVisible();
+  expect(policy.queryByRole("heading", { name: "Form detected" })).not.toBeInTheDocument();
+  expect(policy.getByRole("heading", { name: "Privacy policy link not detected" })).toBeVisible();
+  expect(forms.queryByRole("heading", { name: "Privacy policy link not detected" })).not.toBeInTheDocument();
+  expect(formsRegion.parentElement).toBe(region.parentElement);
+  expect(getPrivacyPolicyResult).toHaveBeenCalledTimes(1);
   const cookieLink = await tracking.findByRole("link", { name: "Open cookie information" });
   expect(cookieLink).toHaveAttribute("href", "https://example.com/cookies");
-  expect(region.closest('[aria-label="Privacy policy results"]')).toBeNull();
+  expect(region.closest('[aria-label="Privacy policy"]')).toBeNull();
   expect(getCookieInformation).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
 
   const table = within(await tracking.findByRole("table", { name: "Cookie counts by visitor choice" }));
@@ -127,26 +141,50 @@ test("groups cookies, network requests and third-party services after scan compl
   const networkHeading = tracking.getByRole("heading", { name: "External connections" });
   const yesSummary = tracking.getByText("After “Yes”, the scanner saw 2 new cookies compared with the measurement before the choice.");
   expect(yesSummary.compareDocumentPosition(networkHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const externalDomainSummary = await tracking.findByText("4 external domains observed");
-  const serviceContacts = within(tracking.getByRole("list", { name: "When identified services were contacted" }));
-  expect(serviceContacts.getAllByRole("listitem")).toHaveLength(2);
-  expect(serviceContacts.getByText("The scanner saw requests to Google Analytics before the choice and after “No”.")).toBeVisible();
-  expect(serviceContacts.getByText("The scanner saw requests to Vimeo only after “Yes” in this scan.")).toBeVisible();
-  const externalDomainDetails = within(externalDomainSummary.closest("details"));
-  expect(externalDomainDetails.getByText("cdn.example.com")).not.toBeVisible();
-  fireEvent.click(externalDomainSummary);
-  expect(externalDomainDetails.getByText("cdn.example.com")).toBeVisible();
-  expect(externalDomainDetails.getByText("Review first")).toBeVisible();
-  expect(externalDomainDetails.getAllByText("Likely analytics")).toHaveLength(2);
-  expect(externalDomainDetails.getByText("/g/collect")).toBeVisible();
-  expect(externalDomainDetails.getByText("The host and path match a Google Analytics collection endpoint.")).toBeVisible();
-  expect(externalDomainDetails.queryByText(/private=example/)).not.toBeInTheDocument();
-  const analyticsDomain = externalDomainDetails.getByText("www.google-analytics.com");
-  const cdnDomain = externalDomainDetails.getByText("cdn.example.com");
-  expect(analyticsDomain.compareDocumentPosition(cdnDomain) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  fireEvent.click(cdnDomain.closest("summary"));
-  expect(externalDomainDetails.getByText("Purpose unknown · Manual review")).toBeVisible();
-  fireEvent.click(externalDomainSummary);
+  const external = within(tracking.getByRole("region", { name: "External connections" }));
+  await external.findByText("Vimeo");
+  expect(external.getByText("External domains").nextElementSibling).toHaveTextContent(/^4$/);
+  expect(external.getByText("Identified services").nextElementSibling).toHaveTextContent(/^2$/);
+  expect(external.getByText("Needs review").nextElementSibling).toHaveTextContent(/^1$/);
+  const reviewSection = within(external.getByRole("region", { name: "Review first" }));
+  expect(reviewSection.getByRole("heading", { name: "Google Analytics" })).toBeVisible();
+  const analyticsCard = reviewSection.getByRole("heading", { name: "Google Analytics" }).closest("article");
+  const observedPhases = within(analyticsCard.querySelector(".external-stages"));
+  expect(observedPhases.getAllByRole("listitem").map(item => item.textContent)).toEqual(["Before the choice", "After No"]);
+  expect(reviewSection.getByText("Likely analytics")).toBeVisible();
+  const otherExternal = within(external.getByRole("region", { name: "Other external domains" }));
+  expect(otherExternal.queryByText("www.google-analytics.com")).not.toBeInTheDocument();
+  fireEvent.click(otherExternal.getByText("View other external domains (2)"));
+
+  const analyticsSummary = reviewSection.getByText("www.google-analytics.com").closest("summary");
+  expect(within(analyticsSummary).getByText("/g/collect")).toBeVisible();
+  const analytics = within(analyticsSummary.closest("details"));
+  expect(analytics.getByDisplayValue(/private=example/)).not.toBeVisible();
+  fireEvent.click(analyticsSummary);
+  fireEvent.click(analytics.getByText("View individual requests (3)"));
+  for (const path of analytics.getAllByText("/g/collect", { selector: ".network-request summary code" })) {
+    fireEvent.click(path.closest("summary"));
+  }
+  expect(analytics.getByText("The host and path match a Google Analytics collection endpoint.")).toBeVisible();
+  expect(analytics.getByDisplayValue(/private=example/)).not.toBeVisible();
+
+  const cdnSummary = otherExternal.getByText("cdn.example.com").closest("summary");
+  expect(within(cdnSummary).getByText("3 requests")).toBeVisible();
+  const cdn = within(cdnSummary.closest("details"));
+  expect(cdn.getByText("Script · 3")).not.toBeVisible();
+  fireEvent.click(cdnSummary);
+  expect(cdn.getByText("Service not classified")).toBeVisible();
+  expect(cdn.getByText("Script · 3")).toBeVisible();
+  expect(cdn.getByText("/script.js")).not.toBeVisible();
+  fireEvent.click(cdn.getByText("View individual requests (3)"));
+  fireEvent.click(cdn.getByText("/script.js").closest("summary"));
+  expect(cdn.getByDisplayValue("https://cdn.example.com/script.js")).not.toBeVisible();
+  fireEvent.click(cdn.getByText("Full URL"));
+  expect(cdn.getByDisplayValue("https://cdn.example.com/script.js")).toBeVisible();
+  expect(cdn.getByRole("button", { name: "Copy full URL" })).toBeVisible();
+
+  fireEvent.click(otherExternal.getByText("Vimeo").closest("summary"));
+  expect(otherExternal.getByText("The scanner saw requests to Vimeo only after “Yes” in this scan.")).toBeVisible();
   expect(tracking.getByText("Cookies observed only after consent acceptance")).not.toBeVisible();
 
   expect(tracking.queryByText("View cookies")).not.toBeInTheDocument();
@@ -248,9 +286,6 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(getCookieObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getNetworkObservations).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
   expect(getConsentComparisonFindings).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
-  fireEvent.click(externalDomainSummary);
-  expect(externalDomainDetails.getByText("Vimeo")).toBeVisible();
-  expect(externalDomainDetails.getAllByText("www.google-analytics.com")).toHaveLength(1);
   expect(getThirdPartyServices).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
 
   fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "sv" } });
@@ -259,9 +294,9 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(screen.getByRole("region", { name: "Externa anslutningar" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Nätverksanrop före valet" })).toBeVisible();
   expect(screen.getByText("4 anrop · 2 domäner · 2 externa domäner")).toBeVisible();
-  expect(externalDomainDetails.getByText("Domänen och sökvägen matchar en adress som Google Analytics använder för att samla in data.")).toBeVisible();
-  expect(externalDomainDetails.getByText("Informationen från anropet räcker inte för att avgöra vad det används till.")).toBeVisible();
-  expect(externalDomainDetails.getByText("Legacy explanation.")).toHaveAttribute("lang", "en");
+  expect(analytics.getByText("Domänen och sökvägen matchar en adress som Google Analytics använder för att samla in data.")).toBeVisible();
+  expect(cdn.getByText("Informationen från anropet räcker inte för att avgöra vad det används till.")).toBeVisible();
+  expect(analytics.getByText("Legacy explanation.")).toHaveAttribute("lang", "en");
   expect(screen.getByRole("region", { name: "Cookiebanner" })).toBe(bannerRegion);
   expect(banner.getByRole("columnheader", { name: "Kontroll" })).toBeVisible();
   expect(banner.getByRole("columnheader", { name: "Status" })).toBeVisible();

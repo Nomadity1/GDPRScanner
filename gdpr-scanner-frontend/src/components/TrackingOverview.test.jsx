@@ -2,8 +2,75 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import * as api from "../api/scanApi";
 import TrackingOverview from "./TrackingOverview";
+import ExternalConnections from "./ExternalConnections";
 
 vi.mock("../api/scanApi");
+
+test.each([
+  ["BeforeConsent", true],
+  ["Rejected", true],
+  ["Accepted", false],
+])("prioritizes analytics according to the scenario %s and shows saved policy evidence", (state, reviewFirst) => {
+  const domain = "www.google-analytics.com";
+  const serviceName = "Google Analytics";
+  const requestsByState = {
+    BeforeConsent: [], Rejected: [], Accepted: [],
+    [state]: [{ id: "analytics", domain, partyType: "ThirdParty", assessment: { kind: "analytics", reviewFirst: true } }],
+  };
+  render(<ExternalConnections requestsByState={requestsByState} result={{
+    observations: [{ domain, serviceName, consentState: state, requestCount: 1 }],
+    policyReferences: [{ serviceName, status: "CategoryMentioned", excerpt: "We share data with analytics providers.",
+      sourceUrl: "https://example.com/privacy" }],
+  }} />);
+  const review = screen.queryByRole("region", { name: "Review first" });
+  if (reviewFirst) {
+    expect(within(review).getByRole("heading", { name: serviceName })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Other external domains" })).not.toBeInTheDocument();
+  } else {
+    expect(review).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("View other external domains (1)"));
+    fireEvent.click(screen.getByText(domain).closest("summary"));
+    expect(screen.getByText("The scanner saw requests to Google Analytics only after “Yes” in this scan.")).toBeVisible();
+  }
+  expect(screen.getByText("A relevant recipient category is mentioned")).toBeVisible();
+  fireEvent.click(screen.getByText("View excerpt"));
+  expect(screen.getByText("We share data with analytics providers.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open the reviewed privacy policy" })).toHaveAttribute("href", "https://example.com/privacy");
+});
+
+test("shows known purposes beside the domain and keeps other domains neutral", () => {
+  const cookieConsent = {
+    id: "consent-script",
+    domain: "consent.cookiebot.com",
+    partyType: "ThirdParty",
+    assessment: { kind: "consentManagement", reasonCode: "cookiebotScript" },
+  };
+  const unknown = { id: "unknown", domain: "cdn.example.com", partyType: "ThirdParty" };
+  render(<ExternalConnections requestsByState={{ BeforeConsent: [cookieConsent, unknown] }} result={{
+    policyReferences: [{
+      serviceName: "Cookiebot",
+      status: "ServiceMentioned",
+      excerpt: "We use Cookiebot to store your choices.",
+    }],
+  }} />);
+
+  const cookieSummary = screen.getByText(cookieConsent.domain).closest("summary");
+  const showOtherDomains = screen.getByText("View other external domains (2)");
+  expect(cookieSummary).not.toBeVisible();
+  fireEvent.click(showOtherDomains);
+  expect(within(cookieSummary).getByText("Cookiebot")).toBeVisible();
+  expect(within(cookieSummary).getByText("Consent management")).toBeVisible();
+  expect(within(screen.getByText(unknown.domain).closest("summary")).queryByText("Consent management")).not.toBeInTheDocument();
+  expect(screen.getByText("Needs review").nextElementSibling).toHaveTextContent(/^0$/);
+  fireEvent.click(cookieSummary);
+  expect(screen.getByText("The service is mentioned in the privacy policy").closest("p"))
+    .toHaveTextContent("Policy check: The service is mentioned in the privacy policy");
+  expect(screen.getByText("We use Cookiebot to store your choices.")).not.toBeVisible();
+  fireEvent.click(screen.getByText("View excerpt"));
+  expect(screen.getByText("We use Cookiebot to store your choices.")).toBeVisible();
+  fireEvent.click(showOtherDomains);
+  expect(cookieSummary).not.toBeVisible();
+});
 
 test("distinguishes an empty no-choice measurement from missing or failed measurements", async () => {
   api.getCookieObservations.mockResolvedValue({ observations: [], beforeChoiceCookieSnapshotCount: 3 });
@@ -113,11 +180,16 @@ test("describes known requests without assuming a result for a missing measureme
 
   render(<TrackingOverview scanId="missing-reject" />);
 
-  expect(await screen.findByText("The scanner saw requests to Vimeo after “Yes”.")).toBeVisible();
-  expect(screen.queryByText(/only after “Yes”/)).not.toBeInTheDocument();
-  const contacts = within(screen.getByRole("list", { name: "When identified services were contacted" }));
-  expect(contacts.getAllByRole("listitem")).toHaveLength(1);
-  expect(screen.getByText("YouTube")).toBeInTheDocument();
+  const otherExternal = within(await screen.findByRole("region", { name: "Other external domains" }));
+  const vimeoSummary = (await otherExternal.findByText("Vimeo")).closest("summary");
+  fireEvent.click(otherExternal.getByText("View other external domains (2)"));
+  fireEvent.click(vimeoSummary);
+  const vimeo = within(vimeoSummary.closest("details"));
+  expect(vimeo.getByText("After Yes")).toBeVisible();
+  expect(vimeo.queryByText(/only after “Yes”/)).not.toBeInTheDocument();
+  expect(vimeo.queryByText("After No")).not.toBeInTheDocument();
+  const youtube = within(otherExternal.getByText("YouTube").closest("summary"));
+  expect(youtube.getByText("Seen through cookies")).toBeVisible();
 
   const acceptRow = within(screen.getByRole("row", { name: /After the visitor said yes/ }));
   fireEvent.click(acceptRow.getByText("1"));

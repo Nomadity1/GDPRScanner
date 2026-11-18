@@ -15,4 +15,8 @@ public sealed class ThirdPartyServicesResponse
     public int? ThirdPartyDomainCount { get; init; }
     public int? KnownServiceCount { get; init; }
     public IReadOnlyCollection<ThirdPartyServiceDto>? Observations { get; init; }
+    public IReadOnlyCollection<ThirdPartyPolicyReferenceDto> PolicyReferences { get; init; } = [];
 }
+
+public sealed record ThirdPartyPolicyReferenceDto(
+    string ServiceName, string Status, string? Excerpt, string? SourceUrl);

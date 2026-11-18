@@ -14,11 +14,11 @@
   margin-bottom: 16px;
   text-align: center;
 }
-.consent-card-heading h3 {
+.consent-card-heading :is(h2, h3) {
   margin: 0;
   font-size: clamp(1.375rem, 2.6vw, 1.75rem);
 }
-.consent-cookie-tile {
+.consent-card-icon {
   display: grid;
   place-items: center;
   flex: 0 0 2.75rem;

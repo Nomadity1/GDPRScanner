@@ -11,7 +11,7 @@ function requestAddress(url) {
   }
 }
 
-export default function NetworkRequestDetails({ request, showDomain = false, showConsent = false, showParty = true }) {
+export default function NetworkRequestDetails({ request, showDomain = false, showConsent = false, showParty = true, children }) {
   const { t, i18n } = useTranslation();
   const pathField = useRef(null);
   const urlDetails = useRef(null);
@@ -50,6 +50,7 @@ export default function NetworkRequestDetails({ request, showDomain = false, sho
         {resource}{showParty && <> · {party}</>}
       </div>
       {showConsent && <p><ConsentStateBadge consentState={request.consentState} /></p>}
+      {children}
       {shortened && (
         <div className="network-url-actions">
           <label>

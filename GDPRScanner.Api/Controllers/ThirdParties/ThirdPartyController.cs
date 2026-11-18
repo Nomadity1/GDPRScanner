@@ -1,5 +1,7 @@
+using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Services.ThirdParties;
+using GDPRScanner.Domain.Entities.ThirdParties;
 
 using GDPRScanner.Shared.DTOs.ThirdParties;
 using GDPRScanner.Shared.Responses.ThirdParties;
@@ -11,7 +13,7 @@ namespace GDPRScanner.Api.Controllers.ThirdParties;
 [ApiController]
 [Route("api/scans/{scanId:guid}/third-parties")]
 public sealed class ThirdPartyController(
-    ThirdPartyResultService results, IScanStateStore scanStateStore) : ControllerBase
+    ThirdPartyResultService results, IScanStateStore scanStateStore, IPrivacyPolicyStore policies) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(ThirdPartyServicesResponse), StatusCodes.Status200OK)]
@@ -26,12 +28,25 @@ public sealed class ThirdPartyController(
         try
         {
             var observations = await results.GetAsync(scanId, cancellationToken);
+            var policy = policies.Get(scanId);
+            var policyReferences = observations?
+                .Select(item => item.KnownService)
+                .OfType<KnownService>()
+                .DistinctBy(service => service.Name, StringComparer.Ordinal)
+                .Select(service =>
+                {
+                    var reference = ThirdPartyPolicyComparison.Compare(policy, service.Name, service.Category);
+                    return new ThirdPartyPolicyReferenceDto(service.Name, reference.Status, reference.Excerpt, reference.SourceUrl);
+                })
+                .ToArray() ?? [];
+
             return Ok(new ThirdPartyServicesResponse
             {
                 ScanId = scanId,
                 ScannedUrl = scan.Url,
                 Status = scan.Status,
                 ErrorMessage = scan.ErrorMessage,
+                PolicyReferences = policyReferences,
                 ThirdPartyDomainCount = observations?.Select(item => item.Domain)
                     .Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 KnownServiceCount = observations?.Where(item => item.ServiceName is not null)

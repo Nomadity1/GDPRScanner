@@ -44,8 +44,23 @@
 .result-heading .scan-summary { margin: 0; padding: 0; }
 .result-heading > div { min-width: 0; }
 .completion-badge { color: #17613e; background: #e1f5e9; border: 1px solid #b8e2c9; border-radius: 999px; padding: 6px 14px; font-size: .85rem; white-space: nowrap; }
-.policy-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
-.policy-heading h2 { margin: 0; }
+.policy-status { margin-bottom: 12px; text-align: center; }
+.policy-document-icon {
+  position: relative;
+  box-sizing: border-box;
+  width: 17px;
+  height: 22px;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+}
+.policy-document-icon::before {
+  position: absolute;
+  inset: 4px 2px auto;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 4px currentColor, 0 8px currentColor;
+  content: "";
+}
 .policy-badge { padding: 5px 12px; border-radius: 999px; font-size: .8rem; font-weight: 650; background: #eef0f5; color: #46536a; }
 .policy-badge[data-state="Found"] { background: #e1f5e9; color: #17613e; border: 1px solid #b8e2c9; }
 .policy-badge[data-state="NotDetected"] { background: #fff3e1; color: #805014; }

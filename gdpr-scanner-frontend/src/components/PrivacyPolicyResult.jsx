@@ -52,36 +52,37 @@ export default function PrivacyPolicyResult({ policy }) {
     return `${source.href}#:~:text=${encodeURIComponent(phrase).replace(/-/g, "%2D")}`;
   }
 
-  // No result has been provided yet.
-  if (!policy) {
-    return <p>{t("policy.unavailable")}</p>;
-  }
-
-  const retrievalError = policy.errorMessage?.trim();
+  const retrievalError = policy?.errorMessage?.trim();
   const retrievalErrorKeys = {
     "The privacy-policy page took too long to load.": "policy.retrieval.timeout",
     "The privacy-policy page could not be retrieved.": "policy.retrieval.unreachable",
     "A policy was detected, but its address is unavailable.": "policy.retrieval.addressUnavailable",
   };
   const retrievalErrorKey = Object.hasOwn(retrievalErrorKeys, retrievalError) ? retrievalErrorKeys[retrievalError] : null;
-  const detectionMessage = t(`policy.detectionMessage.${policy.detectionStatus}`, { defaultValue: "" });
+  const detectionMessage = policy
+    ? t(`policy.detectionMessage.${policy.detectionStatus}`, { defaultValue: "" })
+    : t("policy.unavailable");
 
   return (
     <section className="policy-card" aria-label={t("policy.resultLabel")}>
-      {/* Give the result section a visible heading. */}
-      <div className="policy-heading">
+      <header className="consent-card-heading">
+        <span className="consent-card-icon" aria-hidden="true"><span className="policy-document-icon" /></span>
         <h2>{t("policy.title")}</h2>
-        <span className="policy-badge" data-state={policy.detectionStatus}>
-          {t(`policy.detection.${policy.detectionStatus}`, { defaultValue: t("policy.detection.unknown") })}
-        </span>
-      </div>
+      </header>
+      {policy && (
+        <div className="policy-status">
+          <span className="policy-badge" data-state={policy.detectionStatus}>
+            {t(`policy.detection.${policy.detectionStatus}`, { defaultValue: t("policy.detection.unknown") })}
+          </span>
+        </div>
+      )}
 
       {detectionMessage && <p>{detectionMessage}</p>}
 
       {/* Show the detected HTTP/HTTPS link in a new tab.
           noopener prevents the opened page from accessing this window;
           noreferrer prevents sending the referring page address. */}
-      {policy.detectionStatus === "Found" &&
+      {policy?.detectionStatus === "Found" &&
         /^https?:\/\//i.test(policy.policyUrl ?? "") && (
           <div className="policy-link-box">
             <a
@@ -96,7 +97,7 @@ export default function PrivacyPolicyResult({ policy }) {
         )}
 
       {/* Keep the detected link visible while explaining the retrieval failure. */}
-      {policy.detectionStatus === "Found" &&
+      {policy?.detectionStatus === "Found" &&
         policy.retrievalStatus === "Failed" && (
           <p role="alert">
             {retrievalError && !retrievalErrorKey
@@ -106,9 +107,9 @@ export default function PrivacyPolicyResult({ policy }) {
         )}
 
       {/* Explain the limits of automated policy detection. */}
-      <p>{t("policy.reviewNote")}</p>
+      {policy && <p>{t("policy.reviewNote")}</p>}
 
-      {policy.analysis?.length > 0 && (
+      {policy?.analysis?.length > 0 && (
         <section className="policy-analysis" aria-labelledby={analysisHeadingId}>
           <h3 id={analysisHeadingId}>{t("policy.analysis")}</h3>
           <p>{t("policy.excerptNote")}</p>

@@ -6,7 +6,7 @@ import PrivacyPolicyResult from "./PrivacyPolicyResult";
 
 // Loads the privacy-policy result for a scan.
 // Cancels obsolete requests and ignores responses from previous scans.
-export default function PrivacyPolicyResultLoader({ scanId }) {
+export default function PrivacyPolicyResultLoader({ scanId, children }) {
   const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
 
@@ -50,38 +50,37 @@ export default function PrivacyPolicyResultLoader({ scanId }) {
   // Never display a previous scan's result while loading a new one.
   const current = snapshot?.scanId === scanId ? snapshot : null;
 
-  if (!current) {
-    return <p role="status">{t("policy.loading")}</p>;
+  const formFindings = [];
+  const policyFindings = [];
+  for (const finding of current?.result?.findings ?? []) {
+    if (finding.ruleId?.startsWith("FORM-")) {
+      formFindings.push(finding);
+    } else if (finding.ruleId !== "PRIVACY_POLICY_FOUND") {
+      policyFindings.push(finding);
+    }
   }
-
-  if (current.error) {
-    return <p role="alert">{t(current.error)}</p>;
-  }
-
-  const findings = (current.result.findings ?? []).filter(
-    finding => finding.ruleId !== "PRIVACY_POLICY_FOUND",
-  );
 
   return (
     <>
-      {/* Show the URL belonging to the fetched scan result. */}
-      <header className="result-heading">
-        <div>
-          <h2>{t("policy.resultsHeading")}</h2>
-          <p className="scan-summary">
-            <strong>{t("policy.scannedUrl")}</strong> {current.result.scannedUrl}
-          </p>
-        </div>
-      </header>
-
-      {/* Keep privacy-policy evidence and its findings inside the same visual group. */}
-      <section className="result-group" aria-label={t("policy.groupTitle")}>
-        <header className="result-group-heading">
-          <h2>{t("policy.groupTitle")}</h2>
-        </header>
-        <PrivacyPolicyResult policy={current.result.policy} />
-        {findings.length > 0 && <FindingsList findings={findings} />}
-      </section>
+      {!current && <p role="status">{t("policy.loading")}</p>}
+      {current?.error && <p role="alert">{t(current.error)}</p>}
+      {current?.result && (
+        <>
+          <header className="result-heading">
+            <div>
+              <h2>{t("policy.resultsHeading")}</h2>
+              <p className="scan-summary">
+                <strong>{t("policy.scannedUrl")}</strong> {current.result.scannedUrl}
+              </p>
+            </div>
+          </header>
+          <section className="result-group" aria-label={t("policy.title")}>
+            <PrivacyPolicyResult policy={current.result.policy} />
+            {policyFindings.length > 0 && <FindingsList findings={policyFindings} />}
+          </section>
+        </>
+      )}
+      {children?.(formFindings)}
     </>
   );
 }

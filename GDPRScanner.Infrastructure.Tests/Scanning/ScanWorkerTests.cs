@@ -1,6 +1,7 @@
 using GDPRScanner.Application.Abstractions.Analysis;
 using GDPRScanner.Application.Abstractions.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
+using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Abstractions.Network;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
@@ -9,22 +10,27 @@ using GDPRScanner.Application.Analysis;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.Scanning;
 using GDPRScanner.Application.Rules.Consent;
+using GDPRScanner.Application.Rules.Forms;
 using GDPRScanner.Application.Services.Consent;
+using GDPRScanner.Application.Services.Forms;
 using GDPRScanner.Application.Services.PrivacyPolicy;
 using GDPRScanner.Application.Services.ThirdParties;
 
 using GDPRScanner.Domain.Entities.Consent;
 using GDPRScanner.Domain.Entities.Cookies;
+using GDPRScanner.Domain.Entities.Forms;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Entities.Scanning;
 using GDPRScanner.Domain.Enums.Consent;
+using GDPRScanner.Domain.Enums.Forms;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
 
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Storage.Consent;
 using GDPRScanner.Infrastructure.Storage.Cookies;
 using GDPRScanner.Infrastructure.Storage.Findings;
+using GDPRScanner.Infrastructure.Storage.Forms;
 using GDPRScanner.Infrastructure.Storage.Network;
 using GDPRScanner.Infrastructure.Storage.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Storage.Scanning;
@@ -56,8 +62,8 @@ public class ScanWorkerTests
         services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
-
         services.AddLogging();
+        AddFormServices(services);
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
         services.AddScoped<RejectComparisonService>();
@@ -75,9 +81,7 @@ public class ScanWorkerTests
         services.AddScoped<ConsentAnalyzer>();
         services.AddSingleton<IFindingStore, InMemoryFindingStore>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
-        services.AddScoped<ConsentAnalyzer>();
-        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
-
+        
         // Keep this test independent of SignalR.
         services.AddSingleton<
             IScanStatusNotifier,
@@ -145,6 +149,7 @@ public class ScanWorkerTests
         var scanner = new ControlledWebsiteScanner();
 
         var services = new ServiceCollection();
+        AddFormServices(services);
         services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
@@ -252,6 +257,8 @@ public class ScanWorkerTests
         services.AddSingleton<IKnownThirdPartyServiceRegistry, KnownThirdPartyServiceRegistry>();
         services.AddScoped<IThirdPartyDomainAggregator, ThirdPartyDomainAggregator>();
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
+        
+        AddFormServices(services);
 
         services.AddLogging();
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
@@ -275,9 +282,7 @@ public class ScanWorkerTests
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
         services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<ScanWorker>();
-        services.AddScoped<ConsentAnalyzer>();
-        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
-
+        
         await using var provider = services.BuildServiceProvider();
 
         var worker = provider.GetRequiredService<ScanWorker>();
@@ -351,6 +356,7 @@ public class ScanWorkerTests
         services.AddSingleton<IThirdPartyDomainStore, InMemoryThirdPartyDomainStore>();
 
         services.AddLogging();
+        AddFormServices(services);
         services.AddSingleton<IConsentObservationStore, InMemoryConsentObservationStore>();
         services.AddSingleton<IRejectResultStore, InMemoryRejectResultStore>();
         services.AddScoped<RejectComparisonService>();
@@ -372,8 +378,6 @@ public class ScanWorkerTests
         services.AddSingleton<IAcceptResultStore, InMemoryAcceptResultStore>();
         services.AddScoped<AcceptComparisonService>();
         services.AddSingleton<ScanWorker>();
-        services.AddScoped<ConsentAnalyzer>();
-        services.AddSingleton<IFindingStore, InMemoryFindingStore>();
 
         await using var provider = services.BuildServiceProvider();
 
@@ -455,6 +459,7 @@ public class ScanWorkerTests
         services.AddScoped<RejectComparisonService>();
         // Match the observation-store dependencies used by ScanWorker.
         services.AddSingleton<ICookieObservationStore, InMemoryCookieObservationStore>();
+        AddFormServices(services);
         services.AddSingleton<INetworkObservationStore, InMemoryNetworkObservationStore>();
         services.AddSingleton<IScanQueue>(queue);
         services.AddSingleton<IScanStateStore>(store);
@@ -551,6 +556,24 @@ public class ScanWorkerTests
         var scanId = Guid.NewGuid();
         const string url = "https://example.com";
 
+        // Forms and fields
+        var formField = new FormFieldObservation
+        {
+            ScanId = scanId,
+            FieldName = "email",
+            FieldType = "email",
+            Category = FormFieldCategory.Email
+        };
+
+        var formObservation = new FormObservation
+        {
+            ScanId = scanId,
+            SourcePageUrl = url,
+            Action = "/contact",
+            Method = "post",
+            FieldObservations = [formField]
+        };
+
         var beforeCookie = new CookieObservation("session", "example.com", "/", true, false, "Lax", null, ConsentState.BeforeConsent);
         var rejectCookie = new CookieObservation("session", "example.com", "/", true, false, "Lax", null, ConsentState.Rejected);
         var acceptOnlyCookie = new CookieObservation("analytics", "example.com", "/", true, false, "Lax", null, ConsentState.Accepted);
@@ -562,6 +585,7 @@ public class ScanWorkerTests
         {
             ScanId = scanId,
             SourcePageUrl = url,
+            FormObservations = [formObservation],
             ConsentObservation = new ConsentObservation
             {
                 ScanId = scanId,
@@ -622,7 +646,7 @@ public class ScanWorkerTests
         services.AddScoped<IConsentAnalysisRule, RequestsAddedAfterAcceptBaselineRule>();
         services.AddScoped<IConsentAnalysisRule, RequestsObservedOnlyAfterAcceptRule>();
 
-        // Analyzer
+        // Consent analyzer
         services.AddScoped<ConsentAnalyzer>();
 
         // Privacy Policy
@@ -632,6 +656,9 @@ public class ScanWorkerTests
         services.AddScoped<PrivacyPolicyService>();
         services.AddScoped<PrivacyPolicyRulesEngine>();
         services.AddSingleton<IPrivacyPolicyStore, InMemoryPrivacyPolicyStore>();
+
+        // Local Service for form observations, rules and findings (helper method below)
+        AddFormServices(services);
 
         // The Scan Worker with queue and state storage
         services.AddSingleton<ScanWorker>();
@@ -667,6 +694,44 @@ public class ScanWorkerTests
                 $"Scan ended with {completed.Status}: {completed.ErrorMessage}");
             Assert.Equal(scanId, completed.ScanId);
 
+            // Retrieve saved form observations
+            var savedFormObservations = await provider
+                .GetRequiredService<IFormObservationStore>()
+                .GetFormObservationsAsync(scanId, timeout.Token);
+
+            // Assert that the form observation was SAVED
+            var savedForm = Assert.Single(savedFormObservations);
+
+            Assert.Equal(formObservation.FormId, savedForm.FormId);
+            Assert.Equal(scanId, savedForm.ScanId);
+            Assert.Equal(url, savedForm.SourcePageUrl);
+
+            // Assert that the field observation was also preserved
+            var savedField = Assert.Single(savedForm.FieldObservations);
+
+            Assert.Equal(formField.FormFieldId, savedField.FormFieldId);
+            Assert.Equal(FormFieldCategory.Email, savedField.Category);
+
+            // Retrieve all findings once
+            var allFindings = await provider
+                .GetRequiredService<IFindingStore>()
+                .GetAsync(scanId, timeout.Token);
+
+            // Filter form findings
+            var formFindings = allFindings.Where(f => f.RuleId
+                .StartsWith("FORM-", StringComparison.Ordinal))
+                .ToArray();
+
+            // Assert that the form detection rule generated a finding
+            var formDetectedFinding = Assert.Single(formFindings, f => f.RuleId == "FORM-001");
+
+            Assert.Contains(formObservation.FormId,formDetectedFinding.SupportingObservationIds);
+
+            // Assert that the obvious field category rule generated a finding
+            var fieldCategoryFinding = Assert.Single(formFindings, f => f.RuleId == "FORM-004");
+
+            Assert.Contains(formField.FormFieldId,fieldCategoryFinding.SupportingObservationIds);
+
             // The scenario results should be available after completion
             var reject = await provider.GetRequiredService<IRejectResultStore>()
                 .GetAsync(scanId, timeout.Token);
@@ -682,9 +747,6 @@ public class ScanWorkerTests
             Assert.Equal(acceptOnlyCookie.Id, Assert.Single(accept.Comparison.AddedCookies).Id);
             Assert.Equal(acceptOnlyRequest.Id, Assert.Single(accept.Comparison.AddedRequests).Id);
 
-            // Retrieve findings from IFindingStore 
-            var allFindings = await provider.GetRequiredService<IFindingStore>()
-                .GetAsync(scanId, timeout.Token);
             // Filter to CONSENT
             var consentFindings = allFindings
                 .Where(f => f.RuleId.StartsWith("CONSENT-", StringComparison.Ordinal))
@@ -715,5 +777,16 @@ public class ScanWorkerTests
             using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await worker.StopAsync(stopTimeout.Token);
         }
+    }
+    // HELPER METHOD FOR FORMS AND FIELDS 
+    private static void AddFormServices(IServiceCollection services)
+    {
+        services.AddSingleton<IFormObservationStore,InMemoryFormObservationStore>();
+        services.AddScoped<IFormAnalysisRule, FormDetectedRule>();
+        services.AddScoped<IFormAnalysisRule, UnclearPrivacyInformationRule>();
+        services.AddScoped<IFormAnalysisRule, FormWithoutPrivacyInformationRule>();
+        services.AddScoped<IFormAnalysisRule, FormFieldObviousCategoryRule>();
+        services.AddScoped<IFormAnalysisRule, FormFieldUnclassifiedCategoryRule>();
+        services.AddScoped<FormRulesEngine>();
     }
 }

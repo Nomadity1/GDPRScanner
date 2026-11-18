@@ -5,7 +5,8 @@ using GDPRScanner.Application.Abstractions.Forms;
 namespace GDPRScanner.Application.Services.Forms
 {
     // Service class that implements the IFormFieldClassifier interface
-    // to classify form fields based on observations made during a scan
+    // based on observations made during a scan it classifies form fields
+    // that indicate possible collection of personal information
     public class FormFieldClassifier : IFormFieldClassifier
     {
         // Method to classify a form field observation and return the classification result

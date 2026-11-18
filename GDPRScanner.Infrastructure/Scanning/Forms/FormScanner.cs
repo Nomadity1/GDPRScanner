@@ -77,20 +77,12 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
             AngleSharp.Dom.IElement form,
             IFormFieldClassifier classifier)
         {
-            var type = GetFieldType(element);
-
-            var elementId = element.GetAttribute("id");
-            var formFieldId = Guid.TryParse(elementId, out var parsedId)
-                ? parsedId
-                : Guid.NewGuid();
-
-            var draft = new FormFieldObservation
+            var field = new FormFieldObservation
             {
                 ScanId = scanId,
-                HtmlId = element.GetAttribute("id"),
                 FieldName = element.GetAttribute("name"),
-                FormFieldId = formFieldId,
-                FieldType = type,
+                HtmlId = element.GetAttribute("id"),
+                FieldType = GetFieldType(element),
                 Autocomplete = element.GetAttribute("autocomplete"),
                 Placeholder = element.GetAttribute("placeholder"),
                 Label = GetFieldLabel(element, form),
@@ -99,15 +91,16 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
 
             return new FormFieldObservation
             {
-                ScanId = draft.ScanId,
-                FieldName = draft.FieldName,
-                FormFieldId = draft.FormFieldId,
-                FieldType = draft.FieldType,
-                Autocomplete = draft.Autocomplete,
-                Placeholder = draft.Placeholder,
-                Label = draft.Label,
-                IsRequired = draft.IsRequired,
-                Category = classifier.Classify(draft)
+                FormFieldId = field.FormFieldId,
+                ScanId = field.ScanId,
+                FieldName = field.FieldName,
+                HtmlId = field.HtmlId,
+                FieldType = field.FieldType,
+                Autocomplete = field.Autocomplete,
+                Placeholder = field.Placeholder,
+                Label = field.Label,
+                IsRequired = field.IsRequired,
+                Category = classifier.Classify(field)
             };
         }
 

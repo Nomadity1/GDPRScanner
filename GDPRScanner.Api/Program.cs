@@ -174,7 +174,7 @@ builder.Services.AddSingleton<IFormObservationStore, InMemoryFormObservationStor
 builder.Services.AddScoped<IFormAnalysisRule, FormDetectedRule>();
 builder.Services.AddScoped<IFormAnalysisRule, UnclearPrivacyInformationRule>();
 builder.Services.AddScoped<IFormAnalysisRule, FormWithoutPrivacyInformationRule>();
-builder.Services.AddScoped<IFormAnalysisRule, FormFieldCategoryRule>();
+builder.Services.AddScoped<IFormAnalysisRule, FormFieldUnclassifiedCategoryRule>();
 // The form scanner
 builder.Services.AddScoped<IFormScanner, FormScanner>();
 // --------------------------------------------------------------

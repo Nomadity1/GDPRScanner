@@ -1,4 +1,6 @@
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import "./ConsentResult.css";
 
 // Displays the privacy-policy detection result for a scan.
 // Receives policy data through props; does not fetch data or perform analysis.
@@ -6,6 +8,8 @@ import { useTranslation } from "react-i18next";
 // A detected policy does not confirm that its content is legally sufficient.
 export default function PrivacyPolicyResult({ policy }) {
   const { t } = useTranslation();
+  const analysisHeadingId = useId();
+  const [openDetails, setOpenDetails] = useState({});
 
   // Old saved results may still contain NotFound. Present those neutrally too.
   function assessmentStatus(item) {
@@ -105,44 +109,82 @@ export default function PrivacyPolicyResult({ policy }) {
       <p>{t("policy.reviewNote")}</p>
 
       {policy.analysis?.length > 0 && (
-        <section className="policy-analysis" aria-label={t("policy.analysis")}>
-          <h3>{t("policy.analysis")}</h3>
+        <section className="policy-analysis" aria-labelledby={analysisHeadingId}>
+          <h3 id={analysisHeadingId}>{t("policy.analysis")}</h3>
           <p>{t("policy.excerptNote")}</p>
-          <ul>
-            {policy.analysis.map((item) => (
-              <li key={item.category}>
-                <strong>
-                  {t(`policy.category.${item.category}`, { defaultValue: item.category })}
-                </strong>
-                <span
-                  className="analysis-status"
-                  data-status={assessmentStatus(item)}
-                >
-                  {assessmentLabel(item)}
-                </span>
-                {item.category === "InternationalTransfers" && (
-                  <p className="transfer-assessment-note">
-                    {t(item.status === "Found" ? "policy.transfer.identified" : "policy.transfer.needsAssessment")}
-                  </p>
-                )}
-                {item.evidenceText && (
-                  <span className="analysis-evidence">
-                    <span> — <span>{item.evidenceText}</span></span>
-                    {evidenceUrl(item.evidenceText) && (
-                      <a
-                        className="analysis-evidence-link"
-                        href={evidenceUrl(item.evidenceText)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {t("policy.openEvidence")}
-                      </a>
-                    )}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="consent-table-frame">
+            <table className="consent-table" aria-labelledby={analysisHeadingId}>
+              <thead>
+                <tr>
+                  <th scope="col">{t("banner.check")}</th>
+                  <th scope="col">{t("banner.status")}</th>
+                  <th scope="col">{t("policy.details")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {policy.analysis.map((item) => {
+                  const status = assessmentStatus(item);
+                  const showTransferNote = item.category === "InternationalTransfers";
+                  const sourceUrl = evidenceUrl(item.evidenceText);
+                  const hasDetails = Boolean(item.evidenceText || showTransferNote);
+                  const isOpen = openDetails[item.category] === true;
+                  const detailsId = `${analysisHeadingId}-${item.category}`;
+
+                  return (
+                    <Fragment key={item.category}>
+                      <tr>
+                        <th scope="row">
+                          {t(`policy.category.${item.category}`, { defaultValue: item.category })}
+                        </th>
+                        <td>
+                          <span className="consent-table-status" data-status={status}>
+                            {(status === "Found" || status === "NotFound") && (
+                              <span className="consent-control-icon" aria-hidden="true">
+                                {status === "Found" ? "✓" : "✕"}
+                              </span>
+                            )}
+                            {assessmentLabel(item)}
+                          </span>
+                        </td>
+                        <td>
+                          {hasDetails && (
+                            <button
+                              type="button"
+                              className="policy-details-toggle"
+                              aria-expanded={isOpen}
+                              aria-controls={detailsId}
+                              onClick={() => setOpenDetails(previous => ({
+                                ...previous,
+                                [item.category]: !previous[item.category],
+                              }))}
+                            >
+                              <span aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
+                              {t(isOpen ? "policy.hideDetails" : "policy.showDetails")}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                      {hasDetails && (
+                        <tr id={detailsId} hidden={!isOpen}>
+                          <td colSpan={3} className="policy-analysis-details">
+                            {showTransferNote && (
+                              <p>{t(item.status === "Found" ? "policy.transfer.identified" : "policy.transfer.needsAssessment")}</p>
+                            )}
+                            {item.evidenceText && <blockquote>{item.evidenceText}</blockquote>}
+                            {sourceUrl && (
+                              <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                                {t("policy.openEvidence")}
+                              </a>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </section>

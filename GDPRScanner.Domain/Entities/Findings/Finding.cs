@@ -12,6 +12,8 @@ namespace GDPRScanner.Domain.Entities.Findings
         public string Title { get; private set; } = string.Empty;
         public string Description { get; private set; } = string.Empty;
 
+        public IReadOnlyCollection<string>? FormFieldCategories { get; init; }
+
         // Read-only collection of supporting observation IDs
         public IReadOnlyCollection<Guid> SupportingObservationIds =>
             _supportingObservationIds.AsReadOnly();

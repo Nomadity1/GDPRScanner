@@ -57,27 +57,29 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: #fff;
+  box-shadow: 0 2px 4px #24366b0d, 0 7px 16px -6px #24366b29;
 }
-.consent-card .consent-table {
+.consent-table {
   width: 100%;
   table-layout: auto;
   border-collapse: collapse;
   text-align: start;
 }
-.consent-card .consent-table th,
-.consent-card .consent-table td {
+.consent-table th,
+.consent-table td {
   padding: 10px clamp(8px, 1.6vw, 16px);
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
-.consent-card .consent-table thead th {
+.consent-table thead th {
   background: #e3eaf8;
   color: #24366b;
   text-align: left;
 }
 .consent-card .consent-table thead th:first-child { width: 62%; }
-.consent-card .consent-table tbody th { font-weight: 550; text-align: left; }
-.consent-card .consent-table tbody tr:last-child > * { border-bottom: 0; }
+.consent-table tbody th { font-weight: 550; text-align: left; }
+.consent-table tbody tr:last-child > * { border-bottom: 0; }
+.policy-analysis .consent-table td { vertical-align: top; }
 .consent-table-status {
   display: inline-flex;
   align-items: baseline;
@@ -92,11 +94,14 @@
 }
 @media (max-width: 480px) {
   .consent-card .consent-table thead th:first-child { width: 57%; }
-  .consent-card .consent-table tbody th { font-size: .9375rem; }
+  .consent-table tbody th { font-size: .9375rem; }
   .consent-table-status { gap: 4px; padding-inline: 6px; }
 }
-.consent-table-status[data-state="Detected"] { background: #e0f4e6; color: #14532d; }
-.consent-table-status[data-state="NotDetected"] { background: #fde5e5; color: #991b1b; }
+.consent-table-status[data-state="Detected"],
+.consent-table-status[data-status="Found"] { background: #e0f4e6; color: #14532d; }
+.consent-table-status[data-state="NotDetected"],
+.consent-table-status[data-status="NotFound"] { background: #fde5e5; color: #991b1b; }
+.consent-table-status[data-status="ManualReviewRequired"] { background: #f3ecfb; color: #694092; }
 .consent-control-icon { min-width: 1em; text-align: center; }
 .consent-wording { margin-top: 6px; font-size: .875rem; font-weight: 400; }
 .consent-wording summary { cursor: pointer; color: #303c9d; font-weight: 650; }

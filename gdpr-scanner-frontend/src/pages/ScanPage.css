@@ -55,16 +55,26 @@
 .policy-link-address { display: block; color: #596579; font-size: .875rem; overflow-wrap: anywhere; margin-top: 5px; }
 .policy-analysis { margin-top: 22px; }
 .policy-analysis h3 { margin-bottom: 12px; }
-.policy-analysis ul { list-style: none; padding: 0; margin: 0; }
-.policy-analysis li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 0; border-bottom: 1px solid #e5e8f0; }
-.policy-analysis li:last-child { border-bottom: 0; }
-.analysis-status { border-radius: 999px; padding: 3px 9px; font-size: .78rem; font-weight: 700; background: #eef0f5; color: #46536a; }
-.analysis-status[data-status="Found"] { background: #CDF3DF; color: #126B41; }
-.analysis-status[data-status="NotFound"] { background: #FFEFC7; color: #9F4C00; }
-.analysis-status[data-status="ManualReviewRequired"] { background: #f3ecfb; color: #694092; }
-.transfer-assessment-note { flex-basis: 100%; margin: 0; color: var(--muted); }
-.analysis-evidence { color: var(--muted); overflow-wrap: anywhere; }
-.analysis-evidence-link { margin-left: 8px; color: var(--brand); font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.policy-analysis .consent-table thead th:first-child { width: 48%; }
+.policy-details-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #303c9d;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  text-align: start;
+  cursor: pointer;
+}
+.policy-details-toggle:hover { text-decoration: underline; }
+.policy-analysis-details { background: #f7f8fc; color: var(--muted); overflow-wrap: anywhere; }
+.policy-analysis-details p { margin: 8px 0; }
+.policy-analysis-details blockquote { margin: 4px 0; white-space: pre-line; }
+.policy-card .policy-analysis-details a { margin-top: 4px; padding: 0; border: 0; border-radius: 0; }
 @media (max-width: 600px) { .result-heading { align-items: flex-start; flex-direction: column; gap: 12px; } }
 /* Status palette: green for completed/found and amber for not detected. */
 .completion-badge,

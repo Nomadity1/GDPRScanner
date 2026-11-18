@@ -132,11 +132,10 @@ export async function getFormObservations(scanId, signal) {
   );
 
   if (!response.ok) {
-    if (response.status === 404) {
-      throw new Error("The scan could not be found.");
-    }
-
-    throw new Error("Could not load the form observations.");
+    const message = response.status === 404
+      ? "The scan could not be found."
+      : "Could not load the form observations.";
+    throw Object.assign(new Error(message), { status: response.status });
   }
 
   return await response.json();

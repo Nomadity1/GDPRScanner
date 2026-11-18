@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   getCookieObservations,
   getNetworkObservations,
@@ -26,6 +27,7 @@ const resultTypes = {
 // Fetch results only when ScanStatus mounts this component after completion.
 // The existing display components still receive observation arrays, not scan IDs.
 export default function ObservationResultsLoader({ scanId, kind }) {
+  const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(null);
   const { title, load, View } = resultTypes[kind];
 
@@ -53,8 +55,9 @@ export default function ObservationResultsLoader({ scanId, kind }) {
           scanId,
           kind,
           observations: null,
-          error:
-            error instanceof Error
+          error: kind === "forms"
+            ? (error?.status === 404 ? "forms.scanNotFound" : "forms.loadError")
+            : error instanceof Error
               ? error.message
               : `Could not load ${title.toLowerCase()}.`,
         });
@@ -73,13 +76,18 @@ export default function ObservationResultsLoader({ scanId, kind }) {
   const current =
     snapshot?.scanId === scanId && snapshot.kind === kind ? snapshot : null;
 
+  const isForms = kind === "forms";
+  const heading = isForms ? t("forms.title") : title;
+
   return (
     <div className="observation-card">
       {!current || current.error ? (
-        <section aria-label={`${title} result`}>
-          <h2>{title}</h2>
+        <section aria-label={isForms ? t("forms.result") : `${title} result`}>
+          <h2>{heading}</h2>
           <p role={current?.error ? "alert" : "status"}>
-            {current?.error || `Loading ${title.toLowerCase()}...`}
+            {isForms
+              ? t(current?.error ?? "forms.loading")
+              : current?.error || `Loading ${title.toLowerCase()}...`}
           </p>
         </section>
       ) : (

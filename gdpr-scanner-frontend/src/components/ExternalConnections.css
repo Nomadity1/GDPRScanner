@@ -1,4 +1,6 @@
 .external-connections {
+  --external-active-surface: #e8eef9;
+  --external-active-border: #94a7cd;
   margin-block: 16px;
   padding: clamp(12px, 2.5vw, 22px);
   border: 1px solid var(--border);
@@ -33,18 +35,92 @@
 .external-secondary { color: var(--muted); }
 .external-counts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 14px 0;
 }
-.external-counts > div, .external-review-card, .external-domain-list {
+.external-count-button, .external-review-card, .external-domain-list {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: #fff;
 }
-.external-counts > div { padding: 8px clamp(6px, 1.5vw, 12px); }
-.external-counts dt { color: var(--muted); font-size: .8rem; }
-.external-counts dd { margin: 0; color: #17243e; font-size: 1.25rem; font-weight: 700; }
+.external-count-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px clamp(8px, 1.5vw, 12px);
+  color: #24366b;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.external-count-label { font-size: .8rem; }
+.external-count-button[aria-pressed="true"] .external-count-label {
+  color: #17243e;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.external-count-number { color: #303c9d; font-size: 1.25rem; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.external-count-button:hover { background: #eef3fc; }
+.external-count-button[aria-pressed="true"] {
+  background: var(--external-active-surface);
+  border-color: var(--external-active-border);
+}
+.external-view-panel {
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--external-active-border);
+  border-radius: 12px;
+  background: var(--external-active-surface);
+}
+@media (min-width: 651px) {
+  .external-count-button[aria-pressed="true"] {
+    position: relative;
+    z-index: 1;
+    border-bottom-color: transparent;
+    border-radius: 10px 10px 0 0;
+  }
+  .external-count-button[aria-pressed="true"]::after {
+    position: absolute;
+    inset-inline: -1px;
+    bottom: -16px;
+    height: 16px;
+    background:
+      linear-gradient(var(--external-active-border), var(--external-active-border)) left top / 1px 4px no-repeat,
+      linear-gradient(var(--external-active-border), var(--external-active-border)) right top / 1px 4px no-repeat,
+      var(--external-active-surface);
+    pointer-events: none;
+    content: "";
+  }
+  /* Curved shoulders join the selected card to the wider panel. */
+  .external-count-button[aria-pressed="true"]::before {
+    position: absolute;
+    z-index: 1;
+    inset-inline: -13px;
+    bottom: -16px;
+    height: 13px;
+    background:
+      radial-gradient(circle at top left, transparent 11px, var(--external-active-border) 11px 12px, var(--external-active-surface) 12px) left bottom / 12px 13px no-repeat,
+      radial-gradient(circle at top right, transparent 11px, var(--external-active-border) 11px 12px, var(--external-active-surface) 12px) right bottom / 12px 13px no-repeat;
+    pointer-events: none;
+    content: "";
+  }
+  .external-count-button:first-child[aria-pressed="true"]::before { background-size: 0 0, 12px 13px; }
+  .external-count-button:last-child[aria-pressed="true"]::before { background-size: 12px 13px, 0 0; }
+  .external-count-button:first-child[aria-pressed="true"]::after { border-left: 1px solid var(--external-active-border); }
+  .external-count-button:last-child[aria-pressed="true"]::after { border-right: 1px solid var(--external-active-border); }
+  .external-counts:has(.external-count-button:first-child[aria-pressed="true"]) + .external-view-panel {
+    border-top-left-radius: 0;
+  }
+  .external-counts:has(.external-count-button:last-child[aria-pressed="true"]) + .external-view-panel {
+    border-top-right-radius: 0;
+  }
+}
+.external-count-button:focus-visible { outline: 2px solid #303c9d; outline-offset: 3px; }
+.external-service-group { margin-block: 12px; }
+.external-service-group h5 { margin: 0; font-size: 1rem; }
+@media (max-width: 650px) { .external-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .external-review-card {
   margin-block: 8px;
   padding: 12px;
@@ -65,9 +141,6 @@
   font-size: .875rem;
 }
 .external-phase { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #eef2f7; color: #334155; font-size: .8rem; font-weight: 650; }
-.external-phase[data-state="BeforeConsent"] { background: #fef3c7; color: #854d0e; }
-.external-phase[data-state="Rejected"] { background: #fde5e5; color: #991b1b; }
-.external-phase[data-state="Accepted"] { background: #e0f4e6; color: #14532d; }
 .external-policy { margin-block: 10px; padding: 8px 10px; border-radius: 8px; background: #f3f6fb; font-size: .875rem; }
 .external-policy blockquote { margin: 6px 0; }
 .external-policy a { display: inline-block; margin-top: 4px; }

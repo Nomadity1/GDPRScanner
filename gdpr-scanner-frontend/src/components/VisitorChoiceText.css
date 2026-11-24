@@ -1,0 +1,10 @@
+.visitor-choice-word {
+  display: inline-block;
+  color: #17243e;
+  font: inherit;
+  font-size: 1.08em;
+  font-weight: 800;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

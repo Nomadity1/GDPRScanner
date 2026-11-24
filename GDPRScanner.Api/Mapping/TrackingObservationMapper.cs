@@ -40,7 +40,7 @@ internal static class TrackingObservationMapper
             assessment.CatalogHint is { } hint
                 ? new CookieCatalogHintDto(hint.Service, hint.Category, hint.DomainMatched, hint.SourceUrl)
                 : null,
-            assessment.SourceUrl, assessment.ConsentCategory)
+            assessment.SourceUrl, assessment.ConsentCategory, assessment.ReasonCode)
     };
 
     public static NetworkRequestObservationDto MapRequest(NetworkRequestObservation request)

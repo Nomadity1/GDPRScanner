@@ -37,7 +37,8 @@ public static partial class CookiePurposeAssessor
 
     private static readonly CookiePurposeAssessment Unknown = new(
         "unknown", "manualReview", "Purpose unknown · Manual review",
-        "The scanner could not identify this cookie’s purpose. Check what it does and whether it is needed for a feature the visitor requested.");
+        "The scanner could not identify this cookie’s purpose. Check what it does and whether it is needed for a feature the visitor requested.",
+        ReasonCode: "unknown");
 
     public static IReadOnlyDictionary<Guid, CookiePurposeAssessment> Assess(
         IReadOnlyCollection<CookieObservation> cookies,
@@ -82,6 +83,7 @@ public static partial class CookiePurposeAssessor
                         Reason = assessment.Reason == Unknown.Reason
                             ? "The registry suggests a purpose. Verify how this cookie is used on this website and whether that use requires consent."
                             : assessment.Reason,
+                        ReasonCode = assessment.Reason == Unknown.Reason ? "registryHint" : assessment.ReasonCode,
                         CatalogHint = hint
                     };
                 }
@@ -101,7 +103,7 @@ public static partial class CookiePurposeAssessor
         if (cookie.Name == "_GRECAPTCHA" && IsRecaptchaCookie(cookie))
             return new("security", "manualReview", "Likely bot protection · Manual review",
                 "Google documents this cookie for reCAPTCHA risk analysis. Check when reCAPTCHA runs and whether it protects a feature the visitor requested.",
-                SourceUrl: RecaptchaSource);
+                SourceUrl: RecaptchaSource, ReasonCode: "recaptchaRiskAnalysis");
 
         if (cookie.PartyType != CookiePartyType.FirstParty)
             return Unknown;
@@ -114,17 +116,17 @@ public static partial class CookiePurposeAssessor
             if (squarespaceObserved && scenario is (ConsentState.Accepted or ConsentState.Rejected))
                 return new("consentManagement", "savesChoice", "Likely saves the visitor’s choice",
                     reason + " The scanner saw Squarespace resources during the scan and observed this cookie after the choice.",
-                    SourceUrl: SquarespaceSource);
+                    SourceUrl: SquarespaceSource, ReasonCode: "squarespaceChoice");
 
             return new("consentManagement", "manualReview", "Possible consent preference · Manual review",
-                reason + " Confirm how it is used on this website.", SourceUrl: SquarespaceSource);
+                reason + " Confirm how it is used on this website.", SourceUrl: SquarespaceSource, ReasonCode: "squarespacePreference");
         }
 
         if (squarespaceObserved && cookie.ExpiresAtUtc is null &&
             cookie.Name.Equals("crumb", StringComparison.OrdinalIgnoreCase))
             return new("security", "manualReview", "Likely request protection · Manual review",
                 "Squarespace documents this session cookie as protection against forged requests. The scanner saw Squarespace resources during the scan. Check which feature uses it.",
-                SourceUrl: SquarespaceSource);
+                SourceUrl: SquarespaceSource, ReasonCode: "squarespaceRequestProtection");
 
         if (WordPressConsentCategories.TryGetValue(cookie.Name, out var consentCategory))
         {
@@ -132,23 +134,24 @@ public static partial class CookiePurposeAssessor
             return scenario is ConsentState.Accepted or ConsentState.Rejected
                 ? new("consentManagement", "savesChoice", "Likely consent preference",
                     basis + " The scanner observed it after the visitor chose.",
-                    SourceUrl: WordPressSource, ConsentCategory: consentCategory)
+                    SourceUrl: WordPressSource, ConsentCategory: consentCategory, ReasonCode: "wordpressChoice")
                 : new("consentManagement", "manualReview", "Possible consent preference · Manual review",
                     basis + " The scanner observed it before the visitor chose. Confirm its role on this website.",
-                    SourceUrl: WordPressSource, ConsentCategory: consentCategory);
+                    SourceUrl: WordPressSource, ConsentCategory: consentCategory, ReasonCode: "wordpressBeforeChoice");
         }
 
         if (ConsentCookieReasons.TryGetValue(cookie.Name, out var consentReason))
         {
             return scenario is ConsentState.Accepted or ConsentState.Rejected
                 ? new("consentManagement", "savesChoice", "Likely consent-related",
-                    consentReason + " The scanner observed it after the consent choice.")
-                : Unknown with { Reason = consentReason + " Confirm its role on this website." };
+                    consentReason + " The scanner observed it after the consent choice.", ReasonCode: "consentPatternAfterChoice")
+                : Unknown with { Reason = consentReason + " Confirm its role on this website.", ReasonCode = "consentPatternUnconfirmed" };
         }
 
         if (cookie.Name == "CookieConsent" && cookiebotObserved)
             return new("consentManagement", "savesChoice", "Likely manages consent",
-                "This name matches Cookiebot’s consent cookie, and the scanner also saw the Cookiebot banner script in this measurement.");
+                "This name matches Cookiebot’s consent cookie, and the scanner also saw the Cookiebot banner script in this measurement.",
+                ReasonCode: "cookiebotScript");
 
         if (cookie.Name != "_ga" && !AnalyticsSessionName().IsMatch(cookie.Name))
             return Unknown;
@@ -156,13 +159,14 @@ public static partial class CookiePurposeAssessor
         if (!analyticsObserved)
             return Unknown with
             {
-                Reason = "This name matches a documented Google Analytics cookie. This measurement contains no matching collection request. Confirm what set the cookie and how it is used."
+                Reason = "This name matches a documented Google Analytics cookie. This measurement contains no matching collection request. Confirm what set the cookie and how it is used.",
+                ReasonCode = "analyticsNoRequest"
             };
 
         const string analyticsReason = "This name matches a documented Google Analytics cookie, and the scanner saw an Analytics collection request in the same measurement.";
         return scenario is ConsentState.BeforeConsent or ConsentState.Rejected
-            ? new("analytics", "possibleIssue", "Possible issue", analyticsReason + " Check whether Analytics starts before the visitor agrees.")
-            : new("analytics", "observed", "Likely used for analytics", analyticsReason);
+            ? new("analytics", "possibleIssue", "Possible issue", analyticsReason + " Check whether Analytics starts before the visitor agrees.", ReasonCode: "analyticsWithoutConsent")
+            : new("analytics", "observed", "Likely used for analytics", analyticsReason, ReasonCode: "analyticsObserved");
     }
 
     private static bool IsRecaptchaCookie(CookieObservation cookie)

@@ -198,6 +198,8 @@ public sealed class Sprint4TrackingResultsTests
         var assessment = cookie.GetProperty("assessment");
         Assert.Equal(expectedAssessment, assessment.GetProperty("kind").GetString());
         Assert.Equal("statistics", assessment.GetProperty("consentCategory").GetString());
+        Assert.Equal(state == "BeforeConsent" ? "wordpressBeforeChoice" : "wordpressChoice",
+            assessment.GetProperty("reasonCode").GetString());
 
         Assert.Equal("https://player.vimeo.com/video", request.GetProperty("requestUrl").GetString());
         Assert.Equal("player.vimeo.com", request.GetProperty("domain").GetString());

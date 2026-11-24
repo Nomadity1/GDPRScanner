@@ -212,9 +212,9 @@ public sealed class ConsentAnalysisRulesTests
         Assert.Contains(acceptedRequest.Id, finding.SupportingObservationIds);
     }
 
-    // Tests if request(s) exists in RemainingRequests after Reject, and returns finding type PotentialIssue
+    // Request overlap alone needs manual review; it does not establish a consent issue.
     [Fact]
-    public void RequestsRemainingAfterRejectRule_ReturnsPotentialIssue()
+    public void RequestsRemainingAfterRejectRule_ReturnsManualReview()
     {
         // Arrange
         var request = CreateRequest(state: ConsentState.Rejected);
@@ -233,7 +233,7 @@ public sealed class ConsentAnalysisRulesTests
         // Assert
         var finding = Assert.Single(findings);
         Assert.Equal("CONSENT-REQUEST-001", finding.RuleId);
-        Assert.Equal(FindingType.PotentialIssue, finding.Type);
+        Assert.Equal(FindingType.ManualReviewRequired, finding.Type);
         Assert.Contains(request.Id, finding.SupportingObservationIds);
     }
 

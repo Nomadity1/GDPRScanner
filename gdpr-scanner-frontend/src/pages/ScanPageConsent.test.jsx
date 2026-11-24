@@ -66,7 +66,7 @@ test("groups cookies, network requests and third-party services after scan compl
     title: "Cookies observed only after consent acceptance",
     description: "One cookie was observed only after Accept.",
     type: "Observed",
-    supportingObservationIds: [],
+    supportingObservationIds: ["accepted-1"],
   }]);
   getCookieInformation.mockResolvedValue({
     cookieInformation: {
@@ -129,34 +129,34 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(getCookieInformation).toHaveBeenCalledWith(scanId, expect.any(AbortSignal));
 
   const table = within(await tracking.findByRole("table", { name: "Cookie counts by visitor choice" }));
-  expect(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling.querySelector("summary")).toHaveTextContent(/^1$/);
-  expect(table.getByRole("rowheader", { name: "After the visitor said no" }).nextElementSibling.querySelector("summary")).toHaveTextContent(/^4$/);
-  expect(table.getByRole("rowheader", { name: "After the visitor said yes" }).nextElementSibling.querySelector("summary")).toHaveTextContent(/^3$/);
-  const noSummary = tracking.getByText("After “No”, the scanner saw 3 new cookies compared with the measurement before the choice.");
-  expect(noSummary).toBeVisible();
-  const review = within(tracking.getByRole("list", { name: "Cookie review after No" }));
-  expect(review.getByText("1 identified as analytics or marketing · Review these cookies")).toBeVisible();
-  expect(review.getByText("1 listed as Functional in the registry · Manual review")).toBeVisible();
-  expect(review.getByText("1 to review manually")).toBeVisible();
-  expect(review.getByText("1 likely used to remember the visitor’s choices")).toBeVisible();
-  expect(tracking.getByText("2 likely analytics or advertising requests after “No”.")).toBeVisible();
-  const networkHeading = tracking.getByRole("heading", { name: "External connections" });
-  const yesSummary = tracking.getByText("After “Yes”, the scanner saw 2 new cookies compared with the measurement before the choice.");
-  expect(yesSummary.compareDocumentPosition(networkHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling).toHaveTextContent(/^1$/);
+  expect(table.getByRole("rowheader", { name: "After the visitor said no" }).nextElementSibling).toHaveTextContent(/^4$/);
+  expect(table.getByRole("rowheader", { name: "After the visitor said yes" }).nextElementSibling).toHaveTextContent(/^3$/);
+  const review = within(table.getByRole("row", { name: /After the visitor said no/ }));
+  expect(review.getAllByRole("cell")[0]).toHaveTextContent(/^4$/);
+  expect(review.getByText("3 new cookies compared with before the choice")).toBeVisible();
+  expect(tracking.queryByText("After “No”, the scanner saw 3 new cookies compared with the measurement before the choice.")).not.toBeInTheDocument();
+  expect(review.getAllByRole("button").map(button => button.querySelector("strong")?.textContent)).toEqual(["1", "1", "2"]);
+  expect(review.getByText("likely saves the visitor’s choice")).toBeVisible();
+  expect(review.getByText("is likely analytics/marketing")).toBeVisible();
+  expect(review.getByText("need review")).toBeVisible();
+  expect(review.getAllByRole("cell")[0].querySelector("button")).toBeNull();
+  expect(tracking.queryByText("2 likely analytics or advertising requests after “No”.")).not.toBeInTheDocument();
+  const yesRow = within(table.getByRole("row", { name: /After the visitor said yes/ }));
+  expect(yesRow.getAllByRole("cell")[0]).toHaveTextContent(/^3$/);
+  expect(yesRow.getByText("2 new cookies compared with before the choice")).toBeVisible();
+  expect(tracking.queryByText("After “Yes”, the scanner saw 2 new cookies compared with the measurement before the choice.")).not.toBeInTheDocument();
   const external = within(tracking.getByRole("region", { name: "External connections" }));
-  await external.findByText("Vimeo");
-  expect(external.getByText("External domains").nextElementSibling).toHaveTextContent(/^4$/);
-  expect(external.getByText("Identified services").nextElementSibling).toHaveTextContent(/^2$/);
-  expect(external.getByText("Needs review").nextElementSibling).toHaveTextContent(/^1$/);
+  expect(await external.findByRole("button", { name: "Show All external domains (4)" })).toHaveTextContent("4");
+  expect(external.getByRole("button", { name: "Show Identified services (2)" })).toHaveTextContent("2");
+  expect(external.getByRole("button", { name: "Show Review first (1)" })).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(external.getByRole("button", { name: "Show Review first (1)" }));
   const reviewSection = within(external.getByRole("region", { name: "Review first" }));
   expect(reviewSection.getByRole("heading", { name: "Google Analytics" })).toBeVisible();
   const analyticsCard = reviewSection.getByRole("heading", { name: "Google Analytics" }).closest("article");
   const observedPhases = within(analyticsCard.querySelector(".external-stages"));
   expect(observedPhases.getAllByRole("listitem").map(item => item.textContent)).toEqual(["Before the choice", "After No"]);
   expect(reviewSection.getByText("Likely analytics")).toBeVisible();
-  const otherExternal = within(external.getByRole("region", { name: "Other external domains" }));
-  expect(otherExternal.queryByText("www.google-analytics.com")).not.toBeInTheDocument();
-  fireEvent.click(otherExternal.getByText("View other external domains (2)"));
 
   const analyticsSummary = reviewSection.getByText("www.google-analytics.com").closest("summary");
   expect(within(analyticsSummary).getByText("/g/collect")).toBeVisible();
@@ -170,6 +170,10 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(analytics.getByText("The host and path match a Google Analytics collection endpoint.")).toBeVisible();
   expect(analytics.getByDisplayValue(/private=example/)).not.toBeVisible();
 
+  expect(analytics.getByText("Legacy explanation.")).toHaveAttribute("lang", "en");
+  fireEvent.click(external.getByRole("button", { name: "Show Other external domains (2)" }));
+  const otherExternal = within(external.getByRole("region", { name: "Other external domains" }));
+  expect(otherExternal.queryByText("www.google-analytics.com")).not.toBeInTheDocument();
   const cdnSummary = otherExternal.getByText("cdn.example.com").closest("summary");
   expect(within(cdnSummary).getByText("3 requests")).toBeVisible();
   const cdn = within(cdnSummary.closest("details"));
@@ -187,15 +191,23 @@ test("groups cookies, network requests and third-party services after scan compl
 
   fireEvent.click(otherExternal.getByText("Vimeo").closest("summary"));
   expect(otherExternal.getByText("The scanner saw requests to Vimeo only after “Yes” in this scan.")).toBeVisible();
-  expect(tracking.getByText("Cookies observed only after consent acceptance")).not.toBeVisible();
+  expect(await tracking.findByRole("article", { name: "Only after Yes" })).toBeVisible();
 
   expect(tracking.queryByText("View cookies")).not.toBeInTheDocument();
   const technicalDetails = tracking.getByText("Technical details").closest("details");
   expect(technicalDetails).not.toHaveAttribute("open");
   const bannerRegion = await tracking.findByRole("region", { name: "Cookie banner" });
   const banner = within(bannerRegion);
+  const cookieCard = tracking.getByRole("region", { name: "Cookies", exact: true });
+  const externalCard = tracking.getByRole("region", { name: "External connections", exact: true });
+  expect(cookieCard).toContainElement(tracking.getByRole("table", { name: "Cookie counts by visitor choice" }));
+  expect(externalCard).toContainElement(technicalDetails);
+  expect(cookieCard).not.toContainElement(technicalDetails);
+  expect(cookieCard).not.toContainElement(externalCard);
+  expect(bannerRegion.parentElement).toBe(cookieCard.parentElement);
+  expect(externalCard.parentElement).toBe(cookieCard.parentElement);
   expect(bannerRegion).toBeVisible();
-  expect(bannerRegion.compareDocumentPosition(noSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(bannerRegion.compareDocumentPosition(cookieCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const bannerTable = within(banner.getByRole("table", { name: "Cookie banner" }));
   expect(bannerTable.getByRole("columnheader", { name: "Check" })).toBeVisible();
   expect(bannerTable.getByRole("columnheader", { name: "Status" })).toBeVisible();
@@ -208,15 +220,17 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(technicalDetails).not.toContainElement(bannerRegion);
 
   const beforeCell = within(table.getByRole("rowheader", { name: "Before the visitor chose" }).nextElementSibling);
-  const beforeCount = beforeCell.getByText("1");
-  const cookieSummary = beforeCell.getByText("session-cookie").closest("summary");
-  expect(cookieSummary).not.toBeVisible();
+  const beforeCount = within(table.getByRole("row", { name: /Before the visitor chose/ })).getByRole("button", { name: /Cookies that need review/ });
   fireEvent.click(beforeCount);
+  const beforeList = within(tracking.getByRole("region", { name: "Cookies for selected measurement" }));
+  const cookieSummary = beforeList.getByText("session-cookie").closest("summary");
   expect(cookieSummary).toBeVisible();
   expect(cookieSummary).toHaveTextContent("Before consent");
   const cookieDetails = within(cookieSummary.parentElement);
   expect(cookieDetails.getByText("/account")).not.toBeVisible();
   fireEvent.click(cookieSummary);
+  expect(cookieDetails.getByText("/account")).not.toBeVisible();
+  fireEvent.click(cookieDetails.getByText("Show technical details", { selector: "summary" }));
   expect(cookieDetails.getByText("/account")).toBeVisible();
   expect(cookieDetails.getByText("Session cookie")).toBeVisible();
   expect(cookieDetails.getByText("First party")).toBeVisible();
@@ -224,27 +238,13 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(cookieDetails.getByText("HttpOnly").nextElementSibling).toHaveTextContent("Yes");
   expect(cookieDetails.getByText("Lax")).toBeVisible();
 
-  const rejected = within(table.getByRole("rowheader", { name: "After the visitor said no" }).nextElementSibling);
-  const consentCookie = rejected.getByText("wp_consent_statistics").closest("summary");
-  expect(consentCookie).not.toBeVisible();
-  fireEvent.click(rejected.getByText("4"));
-  expect(rejected.getByText(unknownCookie.name).closest("summary")).toHaveTextContent("Purpose unknown · Manual review");
+  const rejectedRow = within(table.getByRole("row", { name: /After the visitor said no/ }));
+  fireEvent.click(rejectedRow.getByRole("button", { name: /Cookies likely to save/ }));
+  const choiceList = within(tracking.getByRole("region", { name: "Cookies for selected measurement" }));
+  const consentCookie = choiceList.getByText("wp_consent_statistics").closest("summary");
   expect(consentCookie).toHaveTextContent("Likely consent preference");
-  expect(rejected.getByText("_ga").closest("summary")).toHaveTextContent("Possible issue");
-  const manualReviewCookie = rejected.getByText("session-cookie").closest("summary");
-  expect(manualReviewCookie).toHaveTextContent("Possible purpose · Manual review");
-  expect(consentCookie.compareDocumentPosition(manualReviewCookie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(rejected.getAllByText("New since the measurement before the choice")).toHaveLength(3);
-  expect(manualReviewCookie).not.toHaveTextContent("New since the measurement before the choice");
-  expect(beforeCell.queryByText("New since the measurement before the choice")).not.toBeInTheDocument();
-  fireEvent.click(manualReviewCookie);
-  expect(rejected.getByText(/registry lists Example provider under Functional/)).toBeVisible();
-  expect(rejected.getByRole("link", { name: "Open Cookie Database" })).toBeVisible();
-  const registryDetails = within(manualReviewCookie.parentElement);
-  expect(registryDetails.getByText("The registry suggests a purpose.")).toBeVisible();
-  expect(registryDetails.getByText("Registry category").nextElementSibling).toHaveTextContent("Functional");
-  expect(registryDetails.getByText("Observed").nextElementSibling).toHaveTextContent("After the visitor said no");
-  expect(rejected.queryByText("Rejected")).not.toBeInTheDocument();
+  expect(choiceList.queryByText("_ga")).not.toBeInTheDocument();
+  expect(choiceList.queryByText(unknownCookie.name)).not.toBeInTheDocument();
   fireEvent.click(consentCookie);
   const preferenceDetails = within(consentCookie.parentElement);
   expect(preferenceDetails.getByText(/name matches a WP Consent API cookie/)).toBeVisible();
@@ -252,28 +252,70 @@ test("groups cookies, network requests and third-party services after scan compl
     .toHaveTextContent("Remembers the visitor’s consent setting for the Statistics category");
   expect(preferenceDetails.getByRole("link", { name: "Provider documentation" }))
     .toHaveAttribute("href", "https://wordpress.org/plugins/wp-consent-api/");
+
+  fireEvent.click(rejectedRow.getByRole("button", { name: /Cookies likely used for analytics/ }));
+  const trackingCookies = within(tracking.getByRole("region", { name: "Cookies for selected measurement" }));
+  expect(trackingCookies.getByText("_ga").closest("summary")).toHaveTextContent("Possible issue");
+  expect(trackingCookies.queryByText("wp_consent_statistics")).not.toBeInTheDocument();
+
+  fireEvent.click(rejectedRow.getByRole("button", { name: /Cookies that need review/ }));
+  const rejected = within(tracking.getByRole("region", { name: "Cookies for selected measurement" }));
+  expect(rejected.getByText(unknownCookie.name).closest("summary")).toHaveTextContent("Purpose unknown · Manual review");
+  const manualReviewCookie = rejected.getByText("session-cookie").closest("summary");
+  expect(manualReviewCookie).toHaveTextContent("Possible purpose · Manual review");
+  expect(rejected.queryByText("New since the measurement before the choice")).not.toBeInTheDocument();
+  expect(rejected.queryByText(/cookie was observed here/)).not.toBeInTheDocument();
+  expect(beforeCell.queryByText("New since the measurement before the choice")).not.toBeInTheDocument();
+  fireEvent.click(manualReviewCookie);
+  expect(rejected.getByText("The registry classifies this cookie as functional, but the scanner cannot determine whether it is necessary in this context.")).toBeVisible();
+  expect(rejected.getByRole("link", { name: "Open Cookie Database" })).toBeVisible();
+  const registryDetails = within(manualReviewCookie.parentElement);
+  expect(registryDetails.queryByText("The registry suggests a purpose.")).not.toBeInTheDocument();
+  expect(registryDetails.getByText("Registry category").nextElementSibling).toHaveTextContent("Functional");
+  expect(registryDetails.getByText("Observed").nextElementSibling).toHaveTextContent("After the visitor said no");
+  expect(rejected.queryByText("Rejected")).not.toBeInTheDocument();
   expect(rejected.queryByText("preferences")).not.toBeInTheDocument();
 
-  const accepted = within(table.getByRole("rowheader", { name: "After the visitor said yes" }).nextElementSibling);
-  const acceptedCount = accepted.getByText("3");
+  const acceptedCount = within(table.getByRole("row", { name: /After the visitor said yes/ })).getByRole("button", { name: /Cookies that need review/ });
   fireEvent.click(acceptedCount);
+  const accepted = within(tracking.getByRole("region", { name: "Cookies for selected measurement" }));
   const acceptedCookie = accepted.getByText("preferences").closest("summary");
   expect(acceptedCookie).toBeVisible();
   expect(acceptedCookie).toHaveTextContent("Likely used for analytics");
   const existingAcceptedCookie = accepted.getByText("session-cookie").closest("summary");
   expect(acceptedCookie.compareDocumentPosition(existingAcceptedCookie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(accepted.getAllByText("New since the measurement before the choice")).toHaveLength(2);
+  expect(accepted.queryByText("New since the measurement before the choice")).not.toBeInTheDocument();
+  expect(accepted.queryByText(/cookies were observed here/)).not.toBeInTheDocument();
   fireEvent.click(acceptedCount);
   expect(acceptedCookie).not.toBeVisible();
 
   fireEvent.click(tracking.getByText("Technical details"));
-  expect(await tracking.findByRole("region", { name: "Reject comparison" })).toBeVisible();
-  expect(tracking.getByText(/This count compares “Yes” with both/)).toBeVisible();
+  const technical = within(technicalDetails);
+  const measurements = within(technical.getByRole("table", { name: "Network measurements" }));
+  expect(measurements.getByRole("row", { name: /After No/ })).toBeVisible();
+  expect(measurements.getByRole("row", { name: /After Yes/ })).toBeVisible();
+  expect(measurements.getAllByText("Completed")).toHaveLength(3);
+  expect(technical.getByRole("table", { name: "Technical comparison" })).toBeVisible();
+  expect(technical.queryByRole("table", { name: "Cookie comparison" })).not.toBeInTheDocument();
+  expect(technical.queryByText("View additional cookie observations")).not.toBeInTheDocument();
+  const cookieComparison = tracking.getByRole("table", { name: "Cookie comparison" });
+  expect(cookieComparison).toBeVisible();
+  expect(technicalDetails.contains(cookieComparison)).toBe(false);
+  expect(tracking.queryByText("View additional cookie observations")).not.toBeInTheDocument();
+  expect(tracking.getByText("1 cookie was observed after Yes but not before the choice or after No.")).toBeVisible();
+  fireEvent.click(tracking.getByText("View cookies (1)"));
+  expect(tracking.getByRole("article", { name: "Only after Yes" })).toHaveTextContent("preferences");
+  const infoButton = tracking.getByRole("button", { name: "About the measurement" });
+  expect(infoButton).toBeVisible();
+  expect(technicalDetails.contains(infoButton)).toBe(false);
+  expect(tracking.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(tracking.getByText(/A request not being observed does not automatically mean/)).not.toBeVisible();
+  expect(tracking.getAllByText(/A request not being observed does not automatically mean/)).toHaveLength(1);
   expect(getConsentResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
   expect(getRejectResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
   expect(getAcceptResult).toHaveBeenCalledExactlyOnceWith(scanId, expect.any(AbortSignal));
-  fireEvent.click(await tracking.findByText("View all network requests (4)"));
-  const requestDetails = within(tracking.getByText("View all network requests (4)").closest("details"));
+  fireEvent.click(technical.getByRole("button", { name: "Show 4 requests before the choice" }));
+  const requestDetails = within(technical.getByRole("region", { name: "Requests for selected measurement" }));
   const cdnRequests = requestDetails.getByText("cdn.example.com · 3 requests");
   expect(cdnRequests).toBeVisible();
   fireEvent.click(cdnRequests);
@@ -293,19 +335,37 @@ test("groups cookies, network requests and third-party services after scan compl
   fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "sv" } });
   expect(await screen.findByRole("heading", { name: "Cookies och externa tjänster" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Starta skanning" })).toBeVisible();
-  expect(screen.getByRole("region", { name: "Externa anslutningar" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Nätverksanrop före valet" })).toBeVisible();
-  expect(screen.getByText("4 anrop · 2 domäner · 2 externa domäner")).toBeVisible();
-  expect(analytics.getByText("Domänen och sökvägen matchar en adress som Google Analytics använder för att samla in data.")).toBeVisible();
+  expect(screen.getByRole("region", { name: "Externa anslutningar" })).toBe(externalCard);
+  expect(screen.getByRole("region", { name: "Cookies", exact: true })).toBe(cookieCard);
+  const svenskaMätningar = within(screen.getByRole("table", { name: "Nätverksmätningar" }));
+  expect(svenskaMätningar.getByRole("columnheader", { name: "Externa domäner" })).toBeVisible();
+  const föreValet = within(svenskaMätningar.getByRole("row", { name: /Före valet/ }));
+  expect(föreValet.getAllByRole("cell").slice(0, 3).map(cell => cell.textContent)).toEqual(["4", "2", "2"]);
+  expect(screen.getByRole("button", { name: "Visa 4 anrop före valet" })).toBeVisible();
+  expect(screen.getByRole("table", { name: "Teknisk jämförelse" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Om mätningen" })).toBeVisible();
+  expect(svenskaMätningar.getAllByText("Genomförd")).toHaveLength(3);
   expect(cdn.getByText("Informationen från anropet räcker inte för att avgöra vad det används till.")).toBeVisible();
-  expect(analytics.getByText("Legacy explanation.")).toHaveAttribute("lang", "en");
+  expect(external.getByRole("button", { name: "Visa Övriga externa domäner (2)" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("region", { name: "Cookiebanner" })).toBe(bannerRegion);
   expect(banner.getByRole("columnheader", { name: "Kontroll" })).toBeVisible();
   expect(banner.getByRole("columnheader", { name: "Status" })).toBeVisible();
   expect(within(banner.getByRole("row", { name: /Möjlighet att acceptera/ })).getByText("Hittades")).toBeVisible();
   expect(within(banner.getByRole("row", { name: /Möjlighet att ändra cookieinställningar/ })).getByText("Hittades inte")).toBeVisible();
   expect(screen.getByText("Skannern såg anrop till Vimeo bara efter ja i den här skanningen.")).toBeVisible();
-  expect(rejected.getAllByText("Ny sedan mätningen före valet")).toHaveLength(3);
+  fireEvent.click(external.getByRole("button", { name: "Visa Granska först (1)" }));
+  const svenskaAnalytics = within(external.getByText("www.google-analytics.com").closest("details"));
+  fireEvent.click(svenskaAnalytics.getByText("www.google-analytics.com").closest("summary"));
+  fireEvent.click(svenskaAnalytics.getByText("Visa enskilda anrop (3)"));
+  for (const path of svenskaAnalytics.getAllByText("/g/collect", { selector: ".network-request summary code" })) {
+    fireEvent.click(path.closest("summary"));
+  }
+  expect(svenskaAnalytics.getByText("Domänen och sökvägen matchar en adress som Google Analytics använder för att samla in data.")).toBeVisible();
+  expect(svenskaAnalytics.getByText("Legacy explanation.")).toHaveAttribute("lang", "en");
+  fireEvent.click(within(table.getByRole("row", { name: /Efter att besökaren tackade nej/ })).getByRole("button", { name: /Cookies som behöver granskas/ }));
+  const svenskaCookies = within(screen.getByRole("region", { name: "Cookies för vald mätning" }));
+  expect(svenskaCookies.queryByText("Ny sedan mätningen före valet")).not.toBeInTheDocument();
+  expect(svenskaCookies.queryByText(/cookie observerades här/)).not.toBeInTheDocument();
   expect(document.documentElement.lang).toBe("sv");
   expect(localStorage.getItem("gdpr-scanner-language")).toBe("sv");
   expect(startScan).toHaveBeenCalledTimes(1);

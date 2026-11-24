@@ -15,7 +15,7 @@ test.each([
   expect(acceptStatus.getByText(accept ? "✓" : "✕")).toHaveAttribute("aria-hidden", "true");
   expect(rejectStatus.getByText(reject ? "✓" : "✕")).toHaveAttribute("aria-hidden", "true");
   // These labels describe evidence; they are not buttons for changing website consent.
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(table.queryByRole("button")).not.toBeInTheDocument();
 });
 
 test("distinguishes missing data from a search that detected no banner", () => {

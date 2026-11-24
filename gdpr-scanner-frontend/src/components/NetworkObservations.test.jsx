@@ -18,29 +18,10 @@ test("counts real occurrences, groups domains, and hides the full URL until a re
 
   expect(screen.getByRole("heading", { name: "Network requests — Before consent" })).toBeVisible();
   expect(screen.getByText("5 requests · 3 domains · 2 external domains")).toBeVisible();
-  const review = screen.getByRole("heading", { name: "Requests to review" }).parentElement;
-  expect(within(review).getByText("Google Analytics ·")).toBeVisible();
-  const analyticsDomain = within(review).getByText("region1.google-analytics.com");
-  expect(analyticsDomain).toBeVisible();
-  fireEvent.click(analyticsDomain.closest("summary"));
-  expect(within(review).getByText("region1.google-analytics.com/g/collect")).toBeVisible();
-  expect(within(review).getByDisplayValue("https://region1.google-analytics.com/g/collect?parameter=value")).not.toBeVisible();
-  expect(within(review).getByText("Observed before the choice · 1 request")).toBeVisible();
-  const other = screen.getByRole("heading", { name: "Other external domains" }).parentElement;
-  const cdn = within(other).getByText("cdn.example.com · 1 request");
-  expect(cdn).toBeVisible();
-  fireEvent.click(cdn);
-  const cdnDetails = within(cdn.closest("details"));
-  expect(cdnDetails.getByText("Script · 1")).toBeVisible();
-  const cdnPath = cdnDetails.getByText("/script.js", { selector: "summary code" });
-  expect(cdnPath).not.toBeVisible();
-  fireEvent.click(cdnDetails.getByText("View individual requests (1)"));
-  expect(cdnPath).toBeVisible();
-  fireEvent.click(cdnPath.closest("summary"));
-  const cdnRequest = within(cdnPath.closest("details"));
-  expect(cdnRequest.getByText("Script")).toBeVisible();
-  expect(cdnRequest.queryByText(/Third party/i)).not.toBeInTheDocument();
-  expect(within(review).queryByText("example.com · 3 requests")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Requests to review" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Other external domains" })).not.toBeInTheDocument();
+  expect(screen.getAllByText("cdn.example.com · 1 request")).toHaveLength(1);
+  expect(screen.getAllByText("region1.google-analytics.com · 1 request")).toHaveLength(1);
 
   const all = screen.getByText("View all network requests (5)");
   const domains = within(all.closest("details"));
@@ -80,8 +61,9 @@ test("shortens long paths and copies the original URL", async () => {
 
   try {
     render(<NetworkObservations observations={[{ ...observations[2], requestUrl: url }]} />);
-    const other = screen.getByRole("heading", { name: "Other external domains" }).parentElement;
-    const group = within(other);
+    const all = screen.getByText("View all network requests (1)");
+    fireEvent.click(all);
+    const group = within(all.closest("details"));
     fireEvent.click(group.getByText("cdn.example.com · 1 request"));
     fireEvent.click(group.getByText("View individual requests (1)"));
 
@@ -104,11 +86,39 @@ test("shortens long paths and copies the original URL", async () => {
   }
 });
 
-test("does not flag observed analytics or unknown requests after Yes while preserving full details", () => {
-  render(<NetworkObservations observations={observations} scenario="Accepted" />);
-  expect(screen.queryByRole("heading", { name: "Requests to review" })).not.toBeInTheDocument();
-  expect(screen.getByText("View all network requests (5)")).toBeVisible();
-});
+test.each(["BeforeConsent", "Rejected", "Accepted"])(
+  "shows each domain once and retains all its requests in %s",
+  scenario => {
+    const requests = [
+      { id: "consent", domain: "consent.cookiebot.com", resourceType: "script",
+        partyType: "ThirdParty", consentState: scenario, requestUrl: "https://consent.cookiebot.com/uc.js",
+        assessment: { kind: "consentManagement", reasonCode: "cookiebotScript" } },
+      { id: "unknown", domain: "consent.cookiebot.com", resourceType: "fetch",
+        partyType: "ThirdParty", consentState: scenario, requestUrl: "https://consent.cookiebot.com/logconsent.ashx",
+        assessment: { kind: "unknown" } },
+    ];
+    render(<NetworkObservations observations={requests} scenario={scenario} />);
+
+    expect(screen.getByText("2 requests · 1 domain · 1 external domain")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Requests to review" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Other external domains" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("consent.cookiebot.com · 2 requests")).toHaveLength(1);
+    const domainSummary = screen.getByText("consent.cookiebot.com · 2 requests");
+    expect(domainSummary).not.toBeVisible();
+    fireEvent.click(screen.getByText("View all network requests (2)"));
+    expect(domainSummary).toBeVisible();
+    fireEvent.click(domainSummary);
+    const domain = within(domainSummary.closest("details"));
+    expect(domain.getByText("Script · 1")).toBeVisible();
+    expect(domain.getByText("Fetch · 1")).toBeVisible();
+    fireEvent.click(domain.getByText("View individual requests (2)"));
+    expect(domain.getByText("/uc.js", { selector: "summary code" })).toBeVisible();
+    const request = domain.getByText("/logconsent.ashx", { selector: "summary code" });
+    expect(request).toBeVisible();
+    fireEvent.click(request.closest("summary"));
+    expect(domain.getByText("Fetch · Third party")).toBeVisible();
+  },
+);
 
 test("shows zero counts and an empty message without an expandable empty list", () => {
   const { container } = render(<NetworkObservations observations={[]} />);

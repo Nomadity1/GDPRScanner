@@ -1,6 +1,7 @@
 import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./ConsentResult.css";
+import PrivacyPolicyInfo from "./PrivacyPolicyInfo";
 
 // Displays the privacy-policy detection result for a scan.
 // Receives policy data through props; does not fetch data or perform analysis.
@@ -68,8 +69,9 @@ export default function PrivacyPolicyResult({ policy }) {
       <header className="consent-card-heading">
         <span className="consent-card-icon" aria-hidden="true"><span className="policy-document-icon" /></span>
         <h2>{t("policy.title")}</h2>
+        <PrivacyPolicyInfo />
       </header>
-      {policy && (
+      {policy && policy.detectionStatus !== "Found" && (
         <div className="policy-status">
           <span className="policy-badge" data-state={policy.detectionStatus}>
             {t(`policy.detection.${policy.detectionStatus}`, { defaultValue: t("policy.detection.unknown") })}

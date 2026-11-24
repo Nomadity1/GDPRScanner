@@ -28,6 +28,7 @@ public sealed class CookiePurposeAssessorTests
         Assert.Equal("consentManagement", assessment.Purpose);
         Assert.Equal("savesChoice", assessment.Kind);
         Assert.Equal(category, assessment.ConsentCategory);
+        Assert.Equal(category is null ? "consentPatternAfterChoice" : "wordpressChoice", assessment.ReasonCode);
     }
 
     [Theory]
@@ -44,6 +45,7 @@ public sealed class CookiePurposeAssessorTests
 
         Assert.Equal("analytics", assessment.Purpose);
         Assert.Equal(expectedKind, assessment.Kind);
+        Assert.Equal(expectedKind == "observed" ? "analyticsObserved" : "analyticsWithoutConsent", assessment.ReasonCode);
     }
 
     [Theory]
@@ -170,6 +172,7 @@ public sealed class CookiePurposeAssessorTests
 
         Assert.NotNull(assessment.CatalogHint);
         Assert.StartsWith("The registry suggests a purpose.", assessment.Reason);
+        Assert.Equal("registryHint", assessment.ReasonCode);
     }
 
     private static CookieObservation Cookie(string name, ConsentState state, CookiePartyType party = CookiePartyType.FirstParty) =>

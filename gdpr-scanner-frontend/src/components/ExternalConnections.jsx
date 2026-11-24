@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import NetworkRequestDetails from "./NetworkRequestDetails";
 import { countNetworkRequests } from "./countNetworkRequests";
@@ -170,7 +171,7 @@ function getServicePurpose(category, requests) {
   return assessedPurpose ?? { Analytics: "analytics", Video: "video" }[category];
 }
 
-function DomainRow({ domain, reviewed = false, onlyAfterYes = false, reference, showPolicy = false }) {
+function DomainRow({ domain, reviewed = false, onlyAfterYes = false, reference, showPolicy = false, showService = true, showReviewBadge = true }) {
   const { t } = useTranslation();
   const count = domainCount(domain);
   const stages = [...domain.stages];
@@ -186,13 +187,13 @@ function DomainRow({ domain, reviewed = false, onlyAfterYes = false, reference, 
       <summary>
         <span className="external-domain-name">{domain.name}</span>
         {path && <code className="external-path-preview">{path}</code>}
-        {!reviewed && domain.service && (
+        {!reviewed && showService && domain.service && (
           <small>
             <span>{domain.service}</span>
             {servicePurpose && <> · <span>{t(`external.servicePurpose.${servicePurpose}`)}</span></>}
           </small>
         )}
-        {!reviewed && domain.reviewFirst && <span className="network-review-badge">{t("external.reviewFirst")}</span>}
+        {!reviewed && showReviewBadge && domain.reviewFirst && <span className="network-review-badge">{t("external.reviewFirst")}</span>}
         {!reviewed && (
           <span className="external-domain-count">{count > 0
             ? t("external.requests", { count })
@@ -231,7 +232,6 @@ function ReviewCard({ service, domains, reference }) {
     <article className="external-review-card">
       <header>
         <h5>{service}</h5>
-        <span className="network-review-badge">{t("external.reviewFirst")}</span>
       </header>
       <p className="external-purpose">{[...purposes].map(kind => t(`external.kind.${kind}`)).join(" · ")}</p>
       <ul className="external-stages">
@@ -244,16 +244,42 @@ function ReviewCard({ service, domains, reference }) {
   );
 }
 
-export default function ExternalConnections({ result, requestsByState, loading }) {
+export default function ExternalConnections({ result, requestsByState = {}, loading, children }) {
   const { t } = useTranslation();
+  const [selection, setSelection] = useState(null);
+  const panelId = useId();
+  const headingId = useId();
   const domains = groupConnections(result, requestsByState);
   const measured = Array.isArray(result?.observations) || Object.values(requestsByState).some(Array.isArray);
   const completeComparison = scenarioOrder.every(state => Array.isArray(requestsByState[state]));
   const services = groupServices(domains);
   const reviewedServices = new Map([...services].filter(([, entries]) => entries.some(domain => domain.reviewFirst)));
-  const otherDomains = domains.filter(domain => !reviewedServices.has(domain.service));
-  const reviewCount = reviewedServices.size + otherDomains.filter(domain => domain.reviewFirst).length;
+  const standaloneReview = domains.filter(domain => domain.reviewFirst && !domain.service);
+  const otherDomains = domains.filter(domain => !reviewedServices.has(domain.service) && !domain.reviewFirst);
+  const reviewCount = reviewedServices.size + standaloneReview.length;
   const references = new Map((result?.policyReferences ?? []).map(reference => [reference.serviceName, reference]));
+  const view = selection;
+  const summaries = [
+    ["all", "external.allDomains", domains.length],
+    ["services", "external.serviceCount", services.size],
+    ["review", "external.reviewFirst", reviewCount],
+    ["other", "external.otherDomains", otherDomains.length],
+  ];
+  const emptyMessages = { all: "external.none", services: "external.noServices", review: "external.noPriority", other: "external.noOtherDomains" };
+
+  function domainRows(entries, { showService = true, showPolicy = true, showReviewBadge = true } = {}) {
+    return entries.map(domain => {
+      const serviceDomains = services.get(domain.service);
+      const firstDomain = serviceDomains?.[0] === domain;
+      const states = firstDomain ? observedRequestStates(serviceDomains) : null;
+      const onlyAfterYes = completeComparison && states?.size === 1 && states.has("Accepted");
+      return <DomainRow key={domain.name} domain={domain} onlyAfterYes={onlyAfterYes}
+        reference={references.get(domain.service)} showPolicy={showPolicy && firstDomain} showService={showService} showReviewBadge={showReviewBadge} />;
+    });
+  }
+
+  const shownDomains = view === "other" ? otherDomains : domains;
+  const empty = view === "services" ? services.size === 0 : view === "review" ? reviewCount === 0 : shownDomains.length === 0;
 
   return (
     <section className="external-connections" aria-label={t("external.title")}>
@@ -261,45 +287,55 @@ export default function ExternalConnections({ result, requestsByState, loading }
         <span className="consent-card-icon" aria-hidden="true"><span className="external-link-icon" /></span>
         <h3>{t("external.title")}</h3>
       </header>
-      <p className="external-secondary">{t("external.intro")}</p>
+      <p className="external-secondary">{t("external.measurementScope")}</p>
       {domains.length === 0 && !measured ? (
         <p>{t(loading ? "external.loading" : "external.unavailable")}</p>
       ) : (
         <>
-          <dl className="external-counts">
-            <div><dt>{t("external.domainCount")}</dt><dd>{domains.length}</dd></div>
-            <div><dt>{t("external.serviceCount")}</dt><dd>{services.size}</dd></div>
-            <div><dt>{t("external.reviewCount")}</dt><dd>{reviewCount}</dd></div>
-          </dl>
-          {domains.length === 0 && <p>{t("external.none")}</p>}
-          {reviewedServices.size > 0 && (
-            <section aria-label={t("external.reviewFirst")}>
-              <h4>{t("external.reviewFirst")}</h4>
-              {[...reviewedServices].map(([service, entries]) => (
-                <ReviewCard key={service} service={service} domains={entries} reference={references.get(service)} />
-              ))}
-            </section>
-          )}
-          {otherDomains.length > 0 && (
-            <section aria-label={t("external.otherDomains")}>
-              <details className="external-other-disclosure">
-                <summary>{t("external.showOtherDomains", { count: otherDomains.length })}</summary>
-                <p className="external-secondary">{t("external.otherIntro")}</p>
-                <div className="external-domain-list">
-                  {otherDomains.map(domain => {
-                    const serviceDomains = services.get(domain.service);
-                    const firstDomain = serviceDomains?.[0] === domain;
-                    const states = firstDomain ? observedRequestStates(serviceDomains) : null;
-                    const onlyAfterYes = completeComparison && states?.size === 1 && states.has("Accepted");
-                    return <DomainRow key={domain.name} domain={domain} onlyAfterYes={onlyAfterYes}
-                      reference={references.get(domain.service)} showPolicy={firstDomain} />;
-                  })}
-                </div>
-              </details>
-            </section>
-          )}
+          <div className="external-counts" role="group" aria-label={t("external.views")}>
+            {summaries.map(([key, label, count]) => (
+              <button type="button" className="external-count-button" key={key}
+                aria-pressed={view === key} aria-expanded={view === key}
+                aria-controls={view === key ? panelId : undefined}
+                aria-label={t("external.showView", { view: t(label), count })}
+                onClick={() => setSelection(current => current === key ? null : key)}>
+                <span id={view === key ? headingId : undefined} className="external-count-label">{t(label)}</span>
+                <strong className="external-count-number">{count}</strong>
+              </button>
+            ))}
+          </div>
+          {view && <section id={panelId} className="external-view-panel" aria-labelledby={headingId}>
+            {view === "review" && !empty && <p className="external-secondary">{t("external.reviewScope")}</p>}
+            {view === "other" && !empty && <p className="external-secondary">{t("external.otherIntro")}</p>}
+            {empty ? <p>{t(emptyMessages[view])}</p> : view === "review" ? (
+              <>
+                {[...reviewedServices].map(([service, entries]) => (
+                  <ReviewCard key={service} service={service} domains={entries} reference={references.get(service)} />
+                ))}
+                {standaloneReview.length > 0 && <div className="external-domain-list">{domainRows(standaloneReview, { showReviewBadge: false })}</div>}
+              </>
+            ) : view === "services" ? (
+              [...services].map(([service, entries]) => {
+                const requests = entries.flatMap(domain => [...domain.stages.values()].flatMap(stage => stage.requests));
+                const purpose = getServicePurpose(entries[0].serviceCategory, requests);
+                return (
+                  <section className="external-service-group" key={service} aria-label={service}>
+                    <header>
+                      <h5>{service}</h5>
+                      {purpose && <p className="external-secondary">{t(`external.servicePurpose.${purpose}`)}</p>}
+                    </header>
+                    <div className="external-domain-list">{domainRows(entries, { showService: false, showPolicy: false })}</div>
+                    <PolicyReference reference={references.get(service)} />
+                  </section>
+                );
+              })
+            ) : (
+              <div className="external-domain-list">{domainRows(shownDomains)}</div>
+            )}
+          </section>}
         </>
       )}
+      {children}
     </section>
   );
 }

@@ -3,12 +3,27 @@ import { useTranslation } from "react-i18next";
 import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "../api/scanApi";
 
 import ConsentStateBadge from "./ConsentStateBadge";
+import CookieDetails from "./CookieDetails";
 import NetworkRequestDetails from "./NetworkRequestDetails";
 
 const passiveWordingRuleId = "CONSENT-BANNER-001";
 const thirdPartyBeforeRuleId = "CONSENT-REQUEST-004";
+const remainingRequestsRuleId = "CONSENT-REQUEST-001";
 
-export default function ConsentFindings({ scanId, scenarioResults, summarizeNetwork = false, children }) {
+function presentedInNetworkTable(finding, scenarios) {
+  const comparisons = {
+    "CONSENT-REQUEST-001": ["reject", "remainingRequests"],
+    "CONSENT-REQUEST-002": ["accept", "addedRequests"],
+    "CONSENT-REQUEST-003": ["accept", "addedRequests"],
+  };
+  const source = comparisons[finding.ruleId];
+  if (!source) return false;
+  const [scenario, group] = source;
+  const result = scenarios?.[scenario];
+  return result?.status === "Completed" && Array.isArray(result.comparison?.[group]);
+}
+
+export default function ConsentFindings({ scanId, scenarioResults, summarizeNetwork = false, partitionFindings = false, children }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -65,10 +80,15 @@ export default function ConsentFindings({ scanId, scenarioResults, summarizeNetw
     typeof finding.ruleId === "string" && finding.ruleId.startsWith("CONSENT-")) ?? [];
   const bannerFinding = children ? findings.find(finding => finding.ruleId === passiveWordingRuleId) : null;
   const networkFinding = summarizeNetwork ? findings.find(finding => finding.ruleId === thirdPartyBeforeRuleId) : null;
+  const detailFindings = findings.filter(finding =>
+    finding !== bannerFinding && finding !== networkFinding &&
+    !(partitionFindings && (presentedInNetworkTable(finding, current) || presentedInCookieTable(finding, current))) &&
+    !(partitionFindings && finding.ruleId === "CONSENT-COOKIE-002" &&
+      (!supportsCookieOnlyAfterYes(current) || finding.supportingObservationIds.length === 0)));
   const analysis = scanId ? (
     <ConsentAnalysis
       current={current}
-      findings={findings.filter(finding => finding !== bannerFinding && finding !== networkFinding)}
+      findings={detailFindings}
       hasSummaryFinding={Boolean(bannerFinding || networkFinding)}
       showCoverage={!children}
       showAddedCookieNote={!scenarioResults}
@@ -79,8 +99,68 @@ export default function ConsentFindings({ scanId, scenarioResults, summarizeNetw
   return children ? children({
     bannerFinding: bannerFinding ? <ConsentFinding finding={bannerFinding} compact /> : null,
     hasNetworkReview: Boolean(networkFinding),
-    analysis,
+    cookieFindings: partitionFindings && scanId
+      ? <FindingsDisclosure current={current} findings={detailFindings.filter(finding => finding.ruleId.startsWith("CONSENT-COOKIE-"))} kind="cookies" />
+      : null,
+    analysis: partitionFindings
+      ? scanId && <FindingsDisclosure current={current} findings={detailFindings.filter(finding => !finding.ruleId.startsWith("CONSENT-COOKIE-"))} kind="requests" />
+      : analysis,
   }) : analysis;
+}
+
+function presentedInCookieTable(finding, scenarios) {
+  const source = {
+    "CONSENT-COOKIE-001": ["reject", "remainingCookies"],
+    "CONSENT-COOKIE-000": ["accept", "addedCookies"],
+  }[finding.ruleId];
+  if (!source) return false;
+  const [scenario, group] = source;
+  const result = scenarios?.[scenario];
+  return result?.status === "Completed" && Array.isArray(result.comparison?.[group]);
+}
+
+function supportsCookieOnlyAfterYes(scenarios) {
+  return scenarios?.baselineCookiesMeasured === true &&
+    [scenarios.reject, scenarios.accept].every(result =>
+      result?.status === "Completed" && result.comparison != null && Array.isArray(result.cookies));
+}
+
+function CookieOnlyAfterAccept({ finding, cookies }) {
+  const { t } = useTranslation();
+  const ids = [...new Set(finding.supportingObservationIds)];
+  const cookiesById = new Map((Array.isArray(cookies) ? cookies : []).map(cookie => [cookie.id, cookie]));
+  const evidenceById = new Map((finding.evidence ?? []).map(item => [item.observationId, item]));
+  return (
+    <article className="tracking-cookie-only" aria-label={t("cookies.onlyAfterYes.badge")}>
+      <span className="tracking-cookie-only-badge">{t("cookies.onlyAfterYes.badge")}</span>
+      <p>{t("cookies.onlyAfterYes.description", { count: ids.length })}</p>
+      <details>
+        <summary>{t("cookies.showList", { count: ids.length })}</summary>
+        <ul className="network-request-list">
+          {ids.map(id => <li key={id}>{cookiesById.has(id)
+            ? <CookieDetails cookie={cookiesById.get(id)} />
+            : <ObservationEvidence evidence={evidenceById.get(id)} id={id} />}</li>)}
+        </ul>
+      </details>
+    </article>
+  );
+}
+
+function FindingsDisclosure({ current, findings, kind }) {
+  const { t } = useTranslation();
+  if (!current || current.error) {
+    return kind === "requests" ? <p role={current?.error ? "alert" : "status"}>{t(current?.error ? "measurement.findingsError" : "measurement.findingsLoading")}</p> : null;
+  }
+  if (findings.length === 0) return null;
+  const observations = findings.map(finding => finding.ruleId === "CONSENT-COOKIE-002" && finding.supportingObservationIds.length > 0
+    ? <CookieOnlyAfterAccept key={finding.ruleId} finding={finding} cookies={current.accept?.cookies} />
+    : <ConsentFinding key={finding.ruleId + finding.supportingObservationIds.join("-")} finding={finding} />);
+  return kind === "cookies" ? <div className="tracking-cookie-observations">{observations}</div> : (
+    <details className="tracking-findings">
+      <summary>{t("comparison.requests.findings")}</summary>
+      {observations}
+    </details>
+  );
 }
 
 function ConsentAnalysis({ current, findings, hasSummaryFinding, showCoverage, showAddedCookieNote }) {
@@ -160,6 +240,8 @@ function ConsentFinding({ finding, compact = false }) {
   );
 
   const isPassiveWording = finding.ruleId === passiveWordingRuleId;
+  // Older saved findings may label generic request overlap as a potential issue.
+  const type = finding.ruleId === remainingRequestsRuleId ? "ManualReviewRequired" : finding.type;
 
   const description = (
     <p>
@@ -188,17 +270,17 @@ function ConsentFinding({ finding, compact = false }) {
   }
 
   return (
-    <article className="finding-card consent-finding" data-type={finding.type}>
+    <article className="finding-card consent-finding" data-type={type}>
       <h3>{t(`finding.${finding.ruleId}.title`, { defaultValue: finding.title })}</h3>
-      <p><strong>{t(`finding.type.${finding.type}`, { defaultValue: t("finding.type.unknown") })}</strong></p>
+      <p><strong>{t(`finding.type.${type}`, { defaultValue: t("finding.type.unknown") })}</strong></p>
       {description}
       {finding.ruleId === "CONSENT-COOKIE-002" && (
-        <p>This count compares “Yes” with both “Before the choice” and “No”. The overview compares “Yes” only with “Before the choice”.</p>
+        <p>{t("comparison.cookieFindingBasis")}</p>
       )}
 
       {evidenceList && (
         <details className="finding-evidence" open={isPassiveWording || undefined}>
-          <summary>Supporting observations ({finding.supportingObservationIds.length})</summary>
+          <summary>{t("comparison.supportingObservations", { count: finding.supportingObservationIds.length })}</summary>
           {evidenceList}
         </details>
       )}

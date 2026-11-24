@@ -32,7 +32,7 @@ public sealed class RequestsRemainingAfterRejectRule
 
         var finding = new Finding(
             RuleId,
-            FindingType.PotentialIssue,
+            FindingType.ManualReviewRequired,
             "Network requests remain after consent rejection",
             $"Observed {requests.Length} network request(s) both before " +
             "consent and after the Reject scenario. Review the destination, " +

@@ -30,6 +30,22 @@ internal static class PlaywrightSession
             await (progress?.ReportAsync(startupPhase, token) ?? Task.CompletedTask);
             using (new ScanStage(logger, scanId, "Chromium startup"))
             {
+                if (OperatingSystem.IsWindows() &&
+                    !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID")))
+                {
+                    var source = Path.Combine(AppContext.BaseDirectory, "ms-playwright");
+                    var azureHome = Environment.GetEnvironmentVariable("HOME");
+                    if (string.IsNullOrWhiteSpace(azureHome))
+                        throw new InvalidOperationException("Azure HOME is unavailable for the packaged browser cache.");
+                    var storageDirectory = Path.Combine(azureHome, "data");
+                    logger.LogInformation("Scan {ScanId}: preparing Chromium from {BrowserSource} in {StorageDirectory}.",
+                        scanId, source, storageDirectory);
+                    var browserDirectory = PackagedPlaywrightBrowsers.Prepare(AppContext.BaseDirectory, storageDirectory);
+                    Environment.SetEnvironmentVariable("PLAYWRIGHT_BROWSERS_PATH", browserDirectory);
+                    logger.LogInformation("Scan {ScanId}: prepared Chromium in {BrowserDirectory}.", scanId, browserDirectory);
+                    token.ThrowIfCancellationRequested();
+                }
+
                 // Retain ownership if launch returns after cancellation.
                 playwright = await create();
                 token.ThrowIfCancellationRequested();

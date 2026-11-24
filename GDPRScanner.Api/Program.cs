@@ -20,6 +20,7 @@ using GDPRScanner.Application.Services.Forms;
 using GDPRScanner.Application.Services.Scanning; 
 using GDPRScanner.Application.Services.ThirdParties;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Abstractions.Forms;
 using GDPRScanner.Infrastructure.Queues;
 using GDPRScanner.Infrastructure.Scanning;
 using GDPRScanner.Infrastructure.Scanning.Consent;
@@ -176,8 +177,8 @@ builder.Services.AddScoped<IFormAnalysisRule, UnclearPrivacyInformationRule>();
 builder.Services.AddScoped<IFormAnalysisRule, FormWithoutPrivacyInformationRule>();
 builder.Services.AddScoped<IFormAnalysisRule, FormFieldObviousCategoryRule>();
 builder.Services.AddScoped<IFormAnalysisRule, FormFieldUnclassifiedCategoryRule>();
-// The form scanner
-builder.Services.AddScoped<IFormScanner, FormScanner>();
+// The form infrastrucutre scanner
+builder.Services.AddScoped<IPlaywrightFormScanner, PlaywrightFormScanner>();
 // --------------------------------------------------------------
 // THE SCAN WORKER
 // --------------------------------------------------------------

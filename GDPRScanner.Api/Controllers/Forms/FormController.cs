@@ -19,7 +19,7 @@ namespace GDPRScanner.Api.Controllers.Forms
         private readonly IFormObservationStore _formStore = formStore;
         private readonly IFindingStore _findingStore = findingStore;
 
-        [HttpGet("{scanId}/forms")]
+        [HttpGet("{scanId:guid}/forms")]
         [ProducesResponseType(typeof(FormObservationResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<FormObservationResponse>> Get(Guid scanId, CancellationToken cancellationToken)
@@ -35,18 +35,35 @@ namespace GDPRScanner.Api.Controllers.Forms
             {
                 // Retrieve observations from form observation storage
                 var observations = await _formStore.GetFormObservationsAsync(scanId, cancellationToken);
-                var findings = await _findingStore.GetAsync(scanId, cancellationToken);
 
-                // Return the form observations as response 
+                // Retrieve findings and keep only form-related rules
+                var findings = await _findingStore.GetAsync(scanId, cancellationToken);
+                var formFindings = findings
+                    .Where(finding => finding.RuleId.StartsWith("FORM-", StringComparison.Ordinal))
+                    .ToArray();
+
+                // Build one lookup for evidence source URL resolution
+                var evidenceSourceUrls = new Dictionary<Guid, string>();
+                foreach (var form in observations)
+                {
+                    evidenceSourceUrls[form.FormId] = form.SourcePageUrl;
+                    foreach (var field in form.FieldObservations)
+                    {
+                        evidenceSourceUrls[field.FormFieldId] = form.SourcePageUrl;
+                    }
+                }
+
+                // Return the form observations as response
                 return Ok(new FormObservationResponse
                 {
                     ScanId = scanId,
-                    Observations = [.. observations.Select(form => new FormObservationDto
+                    Observations = [.. observations.Select(form => new FormObservation
                     {
                         FormId = form.FormId,
                         PageUrl = form.SourcePageUrl,
                         Action = form.Action,
                         Method = form.Method,
+                        IsStandalone = form.IsStandalone,
                         FieldObservations = [.. form.FieldObservations.Select(field => new FormFieldObservationDto
                         {
                             FormFieldId = field.FormFieldId,
@@ -59,24 +76,22 @@ namespace GDPRScanner.Api.Controllers.Forms
                             Category = field.Category.ToString()
                         })],
                     })],
-                    Findings = [.. findings
-                        .Where(finding => finding.RuleId.StartsWith("FORM-", StringComparison.Ordinal))
-                        .Select(finding => new FindingDto
+                    Findings = [.. formFindings.Select(finding => new FindingDto
+                    {
+                        Id = finding.Id,
+                        RuleId = finding.RuleId,
+                        Type = finding.Type.ToString(),
+                        Title = finding.Title,
+                        Description = finding.Description,
+                        FormFieldCategories = finding.FormFieldCategories,
+                        Evidence = [.. finding.SupportingObservationIds.Select(id => new FindingEvidenceDto
                         {
-                            Id = finding.Id,
-                            RuleId = finding.RuleId,
-                            Type = finding.Type.ToString(),
-                            Title = finding.Title,
-                            Description = finding.Description,
-                            FormFieldCategories = finding.FormFieldCategories,
-                            Evidence = [.. finding.SupportingObservationIds.Select(id => new FindingEvidenceDto
-                            {
-                                ObservationId = id,
-                                SourceUrl = observations.FirstOrDefault(form =>
-                                    form.FormId == id ||
-                                    form.FieldObservations.Any(field => field.FormFieldId == id))?.SourcePageUrl
-                            })]
+                            ObservationId = id,
+                            SourceUrl = evidenceSourceUrls.TryGetValue(id, out var sourceUrl)
+                                ? sourceUrl
+                                : null
                         })]
+                    })]
                 });
             }
             catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)

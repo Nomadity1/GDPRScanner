@@ -53,8 +53,29 @@ export default function FormObservationsLoader({ scanId }) {
 
   if (!scanId) return null;
   const current = snapshot?.scanId === scanId ? snapshot : null;
-  // The backend has no form status; derive it from the loaded observations.
-  const state = current?.observations?.length > 0 ? "Detected" : "NotDetected";
+  const formCount =
+    current?.observations?.filter((observation) => !observation.isStandalone)
+      .length ?? 0;
+  const formFieldCount =
+    current?.observations?.reduce(
+      (total, observation) =>
+        !observation.isStandalone
+          ? total + (observation.fieldObservations?.length ?? 0)
+          : total,
+      0,
+    ) ?? 0;
+  const standaloneFieldCount =
+    current?.observations?.reduce(
+      (total, observation) =>
+        observation.isStandalone
+          ? total + (observation.fieldObservations?.length ?? 0)
+          : total,
+      0,
+    ) ?? 0;
+  const formState = formCount > 0 ? "Detected" : "NotDetected";
+  const formFieldState = formFieldCount > 0 ? "Detected" : "NotDetected";
+  const standaloneFieldState =
+    standaloneFieldCount > 0 ? "Detected" : "NotDetected";
 
   return (
     <section className="result-group" aria-label={t("forms.title")}>
@@ -84,14 +105,98 @@ export default function FormObservationsLoader({ scanId }) {
           </p>
         ) : (
           <>
-            <div className="policy-status">
-              <span className="consent-table-status" data-state={state}>
-                <span className="consent-control-icon" aria-hidden="true">
-                  {state === "Detected" ? "✓" : "✕"}
-                </span>
-                {t(`forms.state.${state}`)}
-              </span>
+          {/* FORM AND FIELDS OVERVIEW */}
+            <div>
+              <h3 className="form-summary-title">{t("forms.summary.title")}</h3>
             </div>
+            {current.observations.length > 0 && (
+              <div className="consent-table-frame form-summary-frame">
+                <table
+                  className="consent-table form-summary-table"
+                  aria-label={t("forms.summary")}
+                >
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("forms.summary.count")}</th>
+                      <th scope="col">{t("forms.summary.metric")}</th>
+                      <th scope="col">{t("forms.summary.status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {/* FORMS  */}
+                    <tr>
+                      <td>
+                        <strong>{formCount}</strong>
+                      </td>
+                      <th scope="row">
+                        <strong>{t("forms.summary.forms")}</strong>
+                      </th>
+                      <td>
+                        <span
+                          className="consent-table-status"
+                          data-state={formState}
+                        >
+                          <span
+                            className="consent-control-icon"
+                            aria-hidden="true"
+                          >
+                            {formState === "Detected" ? "✓" : "✕"}
+                          </span>
+                          {t(`forms.state.${formState}`)}
+                        </span>
+                      </td>
+                    </tr>
+                    {/* FORM FIELDS */}
+                    <tr>
+                      <td>
+                        <strong>{formFieldCount}</strong>
+                      </td>
+                      <th scope="row">
+                        <strong>{t("forms.summary.formFields")}</strong>
+                      </th>
+                      <td>
+                        <span
+                          className="consent-table-status"
+                          data-state={formFieldState}
+                        >
+                          <span
+                            className="consent-control-icon"
+                            aria-hidden="true"
+                          >
+                            {formFieldState === "Detected" ? "✓" : "✕"}
+                          </span>
+                          {t(`forms.state.fields.${formFieldState}`)}
+                        </span>
+                      </td>
+                    </tr>
+                    {/* STANDALONE FIELDS */}
+                    <tr>
+                      <td>
+                        <strong>{standaloneFieldCount}</strong>
+                      </td>
+                      <th scope="row">
+                        <strong>{t("forms.summary.standaloneFields")}</strong>
+                      </th>
+                      <td>
+                        <span
+                          className="consent-table-status"
+                          data-state={standaloneFieldState}
+                        >
+                          <span
+                            className="consent-control-icon"
+                            aria-hidden="true"
+                          >
+                            {standaloneFieldState === "Detected" ? "✓" : "✕"}
+                          </span>
+                          {t(`forms.state.fields.${standaloneFieldState}`)}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {/* FORM AND FIELDS DETAILS */}
             <FormObservations
               observations={current.observations}
               findings={current.findings}

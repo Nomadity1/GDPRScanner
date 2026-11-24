@@ -1,24 +1,28 @@
 ﻿using AngleSharp;
 using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Domain.Entities.Forms;
-using Microsoft.Playwright;
+
 
 namespace GDPRScanner.Infrastructure.Scanning.Forms
 {
 
     // Scanner to identify forms and collect form metadata
-    public sealed class FormScanner : IFormScanner
+    public sealed class LegacyHtmlFormScanner : ILegacyHtmlFormScanner
     {
         // DI of interface to classification service
         private readonly IFormFieldClassifier _classifier;
 
-        public FormScanner(IFormFieldClassifier classifier)
+        public LegacyHtmlFormScanner(IFormFieldClassifier classifier)
         {
             _classifier = classifier;
         }
 
         // Implement IFormScanner interface to scan forms on a website and collect form metadata
-        public Task<IReadOnlyList<FormObservation>> CreateFormObservation(Guid scanId, string url, string renderedHtml, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<FormObservation>> CreateFormObservationAsync(
+            Guid scanId, 
+            string url, 
+            string renderedHtml, 
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(url);
             ArgumentNullException.ThrowIfNull(renderedHtml); 

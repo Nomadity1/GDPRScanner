@@ -116,8 +116,8 @@ test("groups cookies, network requests and third-party services after scan compl
   const formsRegion = screen.getByRole("region", { name: "Forms" });
   const forms = within(formsRegion);
   const policy = within(await screen.findByRole("region", { name: "Privacy policy", exact: true }));
-  expect(await forms.findByText("Form 1")).toBeVisible();
-  expect(forms.getByText("Forms detected")).toBeVisible();
+  expect(await forms.findByRole("rowheader", { name: "1" })).toBeVisible();
+  expect(forms.getByText("Forms detected", { selector: ".consent-table-status" })).toBeVisible();
   expect(policy.queryByText("Forms detected")).not.toBeInTheDocument();
   expect(policy.getByRole("heading", { name: "Privacy policy link not detected" })).toBeVisible();
   expect(forms.queryByRole("heading", { name: "Privacy policy link not detected" })).not.toBeInTheDocument();

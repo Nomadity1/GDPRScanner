@@ -10,7 +10,7 @@ namespace GDPRScanner.Shared.Responses.Forms
         public Guid ScanId { get; init; }
 
         // N.B. The list of forms includes list of fields of each form
-        public IReadOnlyList<FormObservationDto> Observations
+        public IReadOnlyList<FormObservation> Observations
         { get; init; } = [];
 
         public IReadOnlyList<FindingDto> Findings { get; init; } = [];

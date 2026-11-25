@@ -102,8 +102,7 @@ public class WebsiteScannerTests
             exception.Message);
     }
 
-    // FORM INTEGRATION TESTS
-    // DOES WEBSITESCANNER FIND FORMS AND FIELDS?
+    // FORM INTEGRATION TESTS --- DOES WEBSITESCANNER FIND FORMS AND FIELDS?
     [Fact]
     public async Task ScanAsync_WhenPageContainsForm_ReturnsFormObservations()
     {
@@ -132,14 +131,14 @@ public class WebsiteScannerTests
         </html>
         """;
 
-        var formScanner = new FormScanner(
+        var formScanner = new PlaywrightFormScanner(
             new FormFieldClassifier());
 
         var scanner = new WebsiteScanner(
             new PrivacyPolicyLocator(),
             server.IsAllowedAsync,
             timeoutMs: 10_000,
-            formScanner: formScanner);
+            playwrightFormScanner: formScanner);
 
         var scanId = Guid.NewGuid();
 
@@ -190,14 +189,14 @@ public class WebsiteScannerTests
         </html>
         """;
 
-        var formScanner = new FormScanner(
+        var formScanner = new PlaywrightFormScanner(
             new FormFieldClassifier());
 
         var scanner = new WebsiteScanner(
             new PrivacyPolicyLocator(),
             server.IsAllowedAsync,
             timeoutMs: 10_000,
-            formScanner: formScanner);
+            playwrightFormScanner: formScanner);
 
         using var timeout =
             new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -234,14 +233,14 @@ public class WebsiteScannerTests
         </html>
         """;
 
-        var formScanner = new FormScanner(
+        var formScanner = new PlaywrightFormScanner(
             new FormFieldClassifier());
 
         var scanner = new WebsiteScanner(
             new PrivacyPolicyLocator(),
             server.IsAllowedAsync,
             timeoutMs: 10_000,
-            formScanner: formScanner);
+            playwrightFormScanner: formScanner);
 
         using var timeout =
             new CancellationTokenSource(TimeSpan.FromSeconds(30));

@@ -28,6 +28,7 @@ public sealed class FormEndpointTests
             ScanId = scanId,
             SourcePageUrl = "https://example.com/contact",
             Method = "POST",
+            IsStandalone = false,
             FieldObservations = [field]
         };
         var missingId = Guid.NewGuid();
@@ -50,7 +51,8 @@ public sealed class FormEndpointTests
         Assert.Equal(scanId, result.ScanId);
         var observation = Assert.Single(result.Observations);
         Assert.Equal(form.FormId, observation.FormId);
-        Assert.Equal(field.FormFieldId, Assert.Single(observation.FieldObservations).FormFieldId);
+        Assert.False(observation.IsStandalone);
+        Assert.Equal(field.FormFieldId, Assert.Single(observation.FieldObservationList).FormFieldId);
         var returnedFinding = Assert.Single(result.Findings);
         Assert.Equal(finding.Id, returnedFinding.Id);
         Assert.Equal("FORM-004", returnedFinding.RuleId);

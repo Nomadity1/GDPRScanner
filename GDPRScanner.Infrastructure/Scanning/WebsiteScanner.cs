@@ -1,4 +1,3 @@
-using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Abstractions.Cookies;
 using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Abstractions.Network;
@@ -7,6 +6,7 @@ using GDPRScanner.Application.Abstractions.Scanning;
 using GDPRScanner.Application.Models.Consent;
 using GDPRScanner.Application.Models.PrivacyPolicy;
 using GDPRScanner.Application.Models.Scanning;
+using GDPRScanner.Application.Services.Consent;
 using GDPRScanner.Application.Services.Cookies;
 using GDPRScanner.Application.Services.Domains;
 using GDPRScanner.Application.Services.Network;
@@ -17,6 +17,7 @@ using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Enums.Consent;
 using GDPRScanner.Infrastructure.Abstractions.Consent;
+using GDPRScanner.Infrastructure.Abstractions.Forms;
 // Provides stage timing and shared browser lifetime/cleanup handling.
 using GDPRScanner.Infrastructure.Diagnostics;
 using GDPRScanner.Infrastructure.Domains;
@@ -28,6 +29,7 @@ using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;
+using UglyToad.PdfPig.Tokens;
 
 namespace GDPRScanner.Infrastructure.Scanning;
 
@@ -35,6 +37,12 @@ namespace GDPRScanner.Infrastructure.Scanning;
 public class WebsiteScanner : IWebsiteScanner
 {
     private static readonly TimeSpan NoChoiceFollowUpDelay = TimeSpan.FromSeconds(2);
+
+    // Crawl constants for FORM scanning 
+    private const int MaxFormPages = 10; 
+    private const int MaxDiscoveredLinksPerPage = 30; 
+    private const float DynamicContentTimeoutMs = 3000; 
+    private const float FormElementsTimeoutMs = 1500; 
 
     // Write stage and navigation diagnostics so a slow scan can be traced in Azure logs.
     private readonly ILogger<WebsiteScanner> _logger;
@@ -47,7 +55,7 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly IAcceptPageScanner _acceptPageScanner;
     private readonly ICookiePartyClassifier _cookiePartyClassifier;
     private readonly INetworkPartyClassifier _networkPartyClassifier;
-    private readonly IFormScanner? _formScanner;
+    private readonly IPlaywrightFormScanner? _playwrightFormScanner;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -63,7 +71,7 @@ public class WebsiteScanner : IWebsiteScanner
         IAcceptPageScanner acceptPageScanner,
         ICookiePartyClassifier cookiePartyClassifier,
         INetworkPartyClassifier networkPartyClassifier,
-        IFormScanner formScanner,
+        IPlaywrightFormScanner playwrightFormScanner,
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
         : this(
             privacyPolicyLocator,
@@ -72,7 +80,7 @@ public class WebsiteScanner : IWebsiteScanner
             rejectScanner: rejectScanner,
             acceptPageScanner: acceptPageScanner, logger: logger, progress: progress,
             cookiePartyClassifier: cookiePartyClassifier, networkPartyClassifier: networkPartyClassifier,
-            formScanner: formScanner)
+            playwrightFormScanner: playwrightFormScanner)
     {
     }
 
@@ -87,7 +95,7 @@ public class WebsiteScanner : IWebsiteScanner
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null,
         ICookiePartyClassifier? cookiePartyClassifier = null,
         INetworkPartyClassifier? networkPartyClassifier = null,
-        IFormScanner? formScanner = null)
+        IPlaywrightFormScanner? playwrightFormScanner = null)
     {
         // Allow existing callers/tests without a logger; production supplies one through dependency injection.
         _logger = logger ?? NullLogger<WebsiteScanner>.Instance;
@@ -96,7 +104,7 @@ public class WebsiteScanner : IWebsiteScanner
         // Existing tests can keep their local URL validator and use the real detector.
         _consentScanner = consentScanner ?? new ConsentScanner(
             NullLogger<ConsentScanner>.Instance, isAllowed);
-        _formScanner = formScanner;
+        _playwrightFormScanner = playwrightFormScanner;
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
 
@@ -146,7 +154,7 @@ public class WebsiteScanner : IWebsiteScanner
         ConsentObservation consentObservation;
         PrivacyPolicyLinkCandidate[] candidates;
         PrivacyPolicyObservation policyObservation;
-        IReadOnlyList<FormObservation> formObservations = [];
+        IReadOnlyList<FormObservation> formObservations = Array.Empty<FormObservation>();
         string finalUrl;
 
         await ReportPhaseAsync(ScanPhase.Baseline, cancellationToken);
@@ -249,62 +257,321 @@ public class WebsiteScanner : IWebsiteScanner
                 candidates);
 
             // ***********************************************************************
-            // FORM SCANNER 
+            // FORM SCANNING
             // ***********************************************************************
-            if (_formScanner is not null)
+
+            if (_playwrightFormScanner is not null)
             {
-                var renderedHtml = await page.ContentAsync()
-                    .WaitAsync(cancellationToken);
-
-                formObservations = await _formScanner.CreateFormObservation(
+                formObservations = await CollectFormObservationsAcrossPagesAsync(
                     scanId,
+                    page,
                     finalUrl,
-                    renderedHtml,
-                    cancellationToken);
+                    cancellationToken) ?? Array.Empty<FormObservation>();
             }
+
+            // ***********************************************************************
+            // REJECT AND ACCEPT SCENARIOS 
+            // ***********************************************************************
+            // REJECT: a new context means baseline cookies/storage are not reused.
+            var rejectResult = await RunRejectScenarioAsync(
+                browser,
+                scanId,
+                url,
+                cancellationToken);
+
+            // ACCEPT: another fresh context, independent of Reject.
+            var acceptResult = await RunAcceptScenarioAsync(
+                browser,
+                scanId,
+                url,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return new WebsiteScanResult
+            {
+                ScanId = scanId,
+                SourcePageUrl = finalUrl,
+                PolicyLinkCandidates = candidates,
+                PrivacyPolicyObservation = policyObservation,
+                // Reuse the baseline links without navigating away from the scanned page.
+                CookieInformationObservation = new CookieInformationLocator().Locate(finalUrl, candidates),
+                CookieObservations = cookieObservations,
+                BeforeChoiceCookieSnapshotCount = beforeChoiceCookieSnapshotCount,
+                NetworkRequestObservations = networkObservations,
+                ConsentObservation = consentObservation,
+                RejectResult = rejectResult,
+                AcceptResult = acceptResult,
+                FormObservations = formObservations
+            };
         }
-
-        // ***********************************************************************
-        // REJECT AND ACCEPT SCENARIOS 
-        // ***********************************************************************
-        // REJECT: a new context means baseline cookies/storage are not reused.
-        var rejectResult = await RunRejectScenarioAsync(
-            browser,
-            scanId,
-            url,
-            cancellationToken);
-
-        // ACCEPT: another fresh context, independent of Reject.
-        var acceptResult = await RunAcceptScenarioAsync(
-            browser,
-            scanId,
-            url,
-            cancellationToken);
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return new WebsiteScanResult
-        {
-            ScanId = scanId,
-            SourcePageUrl = finalUrl,
-            PolicyLinkCandidates = candidates,
-            PrivacyPolicyObservation = policyObservation,
-            // Reuse the baseline links without navigating away from the scanned page.
-            CookieInformationObservation = new CookieInformationLocator().Locate(finalUrl, candidates),
-            CookieObservations = cookieObservations,
-            BeforeChoiceCookieSnapshotCount = beforeChoiceCookieSnapshotCount,
-            NetworkRequestObservations = networkObservations,
-            ConsentObservation = consentObservation,
-            RejectResult = rejectResult,
-            AcceptResult = acceptResult,
-            FormObservations = formObservations
-        };
     }
 
     private Task ReportPhaseAsync(ScanPhase phase, CancellationToken token) =>
         _progress?.ReportAsync(phase, token) ?? Task.CompletedTask;
 
     // HELPER METHODS
+
+    // FORM helper method
+    private async Task<IReadOnlyList<FormObservation>>CollectFormObservationsAcrossPagesAsync(
+            Guid scanId,
+            IPage page,
+            string pageUrl,
+            CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        if (string.IsNullOrWhiteSpace(pageUrl))
+            throw new ArgumentException(
+                "Page URL cannot be null or empty.",
+                nameof(pageUrl));
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (_playwrightFormScanner is null)
+            return Array.Empty<FormObservation>();
+
+        var startUri = new Uri(pageUrl);
+
+        var pending = new Queue<string>();
+        var pendingSet = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase);
+
+        var visited = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase);
+
+        var observations = new List<FormObservation>();
+
+        // Start with the already loaded baseline page.
+        pending.Enqueue(startUri.AbsoluteUri);
+        pendingSet.Add(startUri.AbsoluteUri);
+
+        while (pending.Count > 0 && visited.Count < MaxFormPages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var currentUrl = pending.Dequeue();
+            pendingSet.Remove(currentUrl);
+
+            if (!visited.Add(currentUrl))
+                continue;
+
+            if (!Uri.TryCreate(currentUrl, UriKind.Absolute, out var currentUri))
+                continue;
+
+            if (!IsSameOrigin(startUri, currentUri))
+                continue;
+
+            // The baseline page is already loaded. Reuse its DOM instead
+            // of navigating to the same URL a second time.
+            var isAlreadyLoaded =
+                string.Equals(
+                    page.Url,
+                    currentUri.AbsoluteUri,
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (!isAlreadyLoaded)
+            {
+                try
+                {
+                    var response = await page.GotoAsync(
+                        currentUri.AbsoluteUri,
+                        new PageGotoOptions
+                        {
+                            WaitUntil = WaitUntilState.DOMContentLoaded,
+                            Timeout = _timeoutMs
+                        })
+                        .WaitAsync(cancellationToken);
+
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    if (response is null || !response.Ok)
+                        continue;
+                }
+                catch (OperationCanceledException)
+                    when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (PlaywrightException)
+                {
+                    // A failed page should not prevent scanning other pages.
+                    continue;
+                }
+                catch (TimeoutException)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    continue;
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Use the actual URL after navigation, including redirects.
+            if (!Uri.TryCreate(page.Url, UriKind.Absolute, out var actualUri))
+                continue;
+
+            if (!IsSameOrigin(startUri, actualUri))
+                continue;
+
+            await WaitForDynamicFormContentAsync(
+                page,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Scan forms on the currently loaded page.
+            var pageObservations =
+                await _playwrightFormScanner.ScanPageAsync(
+                    scanId,
+                    page,
+                    actualUri.AbsoluteUri,
+                    cancellationToken);
+
+            observations.AddRange(pageObservations);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Discover internal links for subsequent pages.
+            var hrefs = await page.Locator("a[href]")
+                .EvaluateAllAsync<string[]>(
+                    """
+                elements => elements
+                    .map(element => element.getAttribute('href'))
+                    .filter(href => href && href.trim().length > 0)
+                """)
+                .WaitAsync(cancellationToken);
+
+            var discoveredCount = 0;
+
+            foreach (var href in hrefs)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (discoveredCount >= MaxDiscoveredLinksPerPage)
+                    break;
+
+                if (!Uri.TryCreate(actualUri, href, out var nextUri))
+                    continue;
+
+                if (nextUri.Scheme != Uri.UriSchemeHttp &&
+                    nextUri.Scheme != Uri.UriSchemeHttps)
+                {
+                    continue;
+                }
+
+                if (!IsSameOrigin(startUri, nextUri))
+                    continue;
+
+                // Remove fragments so /contact#form and /contact
+                // are treated as the same page.
+                var normalizedUri = NormalizePageUri(nextUri);
+
+                var normalizedUrl = normalizedUri.AbsoluteUri;
+
+                if (visited.Contains(normalizedUrl) ||
+                    pendingSet.Contains(normalizedUrl))
+                {
+                    continue;
+                }
+
+                pending.Enqueue(normalizedUrl);
+                pendingSet.Add(normalizedUrl);
+
+                discoveredCount++;
+            }
+        }
+
+        return observations;
+    }
+
+    private static bool IsSameOrigin(Uri baseUri, Uri candidateUri)
+    {
+        return string.Equals(
+                   baseUri.Scheme,
+                   candidateUri.Scheme,
+                   StringComparison.OrdinalIgnoreCase)
+               &&
+               string.Equals(
+                   baseUri.Host,
+                   candidateUri.Host,
+                   StringComparison.OrdinalIgnoreCase)
+               &&
+               baseUri.Port == candidateUri.Port;
+    }
+
+    private static Uri NormalizePageUri(Uri uri)
+    {
+        var builder = new UriBuilder(uri)
+        {
+            Fragment = string.Empty
+        };
+
+        return builder.Uri;
+    }
+
+    private static async Task WaitForDynamicFormContentAsync(
+        IPage page,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // First attempt: wait briefly for network activity to settle.
+        try
+        {
+            await page.WaitForLoadStateAsync(
+                LoadState.NetworkIdle,
+                new PageWaitForLoadStateOptions
+                {
+                    Timeout = DynamicContentTimeoutMs
+                })
+                .WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (PlaywrightException)
+        {
+            // NetworkIdle may time out on pages with long polling,
+            // analytics or other continuous network activity.
+        }
+        catch (TimeoutException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Fallback: wait for at least one form-related element.
+        try
+        {
+            await page.Locator("form, input, textarea, select")
+                .First
+                .WaitForAsync(
+                    new LocatorWaitForOptions
+                    {
+                        State = WaitForSelectorState.Attached,
+                        Timeout = FormElementsTimeoutMs
+                    })
+                .WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (PlaywrightException)
+        {
+            // The page may legitimately contain no forms.
+        }
+        catch (TimeoutException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+    }
+
 
     private async Task<IBrowserContext> CreateContextAsync(
         IBrowser browser,

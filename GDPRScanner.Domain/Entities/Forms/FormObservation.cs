@@ -17,6 +17,9 @@ namespace GDPRScanner.Domain.Entities.Forms
         public string? Action { get; set; }
         public string? Method { get; set; }
 
+        // Identifies synthetic observations containing fields outside form elements.
+        public bool IsStandalone { get; set; }
+
         // List of identified form fields
         public List<FormFieldObservation> FieldObservations { get; init; }
             = [];

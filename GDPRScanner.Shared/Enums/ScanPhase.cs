@@ -13,5 +13,6 @@ public enum ScanPhase
     RetrievingPolicy,
     AnalysingPolicy,
     ClosingBrowser,
-    SavingResults
+    SavingResults,
+    ScanningForms
 }

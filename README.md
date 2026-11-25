@@ -64,6 +64,32 @@ Application -> Domain, Shared
 Domain -> No project references
 Shared -> No project references
 
+#### SCAN TIME LIMIT
+
+A scan has a total processing budget of 180 seconds, configured by
+`Scanning:TimeoutSeconds` in `GDPRScanner.Api/appsettings.json`. This covers
+website scanning (including up to ten pages for forms), consent scenarios and
+privacy-policy analysis. Time spent waiting in the queue is separate.
+
+The accepted range is 30–300 seconds. Azure can override the value with the app
+setting `Scanning__TimeoutSeconds`; local PowerShell can use
+`$env:Scanning__TimeoutSeconds = "240"` before starting the API. Configuration is
+read when the API starts. Republish the API to apply code or packaged settings
+changes to the deployed service.
+
+Form searching has its own 30-second limit (`Scanning:FormTimeoutSeconds`, accepted
+range 5–60 seconds; environment variable `Scanning__FormTimeoutSeconds`). It runs in
+an isolated browser context. If this check times out or fails, its context closes
+before consent testing continues. The overall report can still complete, while
+the forms response reports `TimedOut` or `Failed` instead of claiming that no forms
+exist. Results from an unfinished form search are not used for form assessments.
+The overall processing budget still applies to the entire scan.
+
+User cancellation remains available. After cancellation or a timeout, the worker
+still allows up to 15 additional seconds for cleanup before processing the next
+job. A longer budget gives slow scans more time; it does not guarantee that every
+website will finish.
+
 #### SCANNER BROWSER AUTOMATION
 
 The scanner uses Microsoft.Playwright with Chromium for browser automation.

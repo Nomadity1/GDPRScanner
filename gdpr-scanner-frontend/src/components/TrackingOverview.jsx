@@ -42,6 +42,7 @@ export default function TrackingOverview({ scanId }) {
           accept: accept.value?.accept,
           scenarioLoadFailed: reject.status === "rejected" || accept.status === "rejected",
           baselineCookiesMeasured: Array.isArray(cookies.value?.observations),
+          baselineCookies: cookieList(cookies.value?.observations),
         },
       });
     }
@@ -75,7 +76,7 @@ export default function TrackingOverview({ scanId }) {
                   </header>
                   <CookieMeasurements cookies={cookies} reject={reject} accept={accept}
                     snapshotCount={current.beforeChoiceCookieSnapshotCount} />
-                  <TrackingComparisons kind="cookies" reject={reject} accept={accept} />
+                  <TrackingComparisons kind="cookies" reject={reject} accept={accept} beforeCookies={current.baselineCookies} />
                   {cookieFindings}
                   <CookieInformationOverview scanId={scanId} compact />
                 </section>
@@ -86,12 +87,14 @@ export default function TrackingOverview({ scanId }) {
                 }}>
                   <div className="tracking-disclosures tracking-technical">
                     <details>
-                      <summary>{t("tracking.technical")}</summary>
+                      <summary><span className="tracking-technical-label">
+                        <span>{t("tracking.technical")}</span>
+                        <MeasurementInfo inline />
+                      </span></summary>
                       <NetworkMeasurements before={current.requests} reject={reject} accept={accept} />
                       <TrackingComparisons kind="requests" reject={reject} accept={accept} />
                       {analysis}
                     </details>
-                    <MeasurementInfo />
                   </div>
                 </ThirdPartyOverviewLoader>
               </div>

@@ -21,6 +21,7 @@ using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System.Diagnostics;
 
 namespace GDPRScanner.Infrastructure.Workers;
@@ -46,7 +47,7 @@ public class ScanWorker : BackgroundService
     private readonly TimeSpan _cleanupGrace;
     private readonly TimeProvider _timeProvider;
 
-    // Production uses a 60-second processing budget and allows 15 more seconds for cleanup.
+    // Production reads its processing budget from configuration and allows 15 more seconds for cleanup.
     public ScanWorker(
         IScanQueue scanQueue,
         IScanStateStore scanStateStore,
@@ -54,9 +55,11 @@ public class ScanWorker : BackgroundService
         ILogger<ScanWorker> logger,
         IScanStatusNotifier statusNotifier,
         IHostApplicationLifetime? applicationLifetime = null,
-        ScanCancellationService? cancellation = null)
+        ScanCancellationService? cancellation = null,
+        IOptions<ScanWorkerOptions>? options = null)
         : this(scanQueue, scanStateStore, scopeFactory, logger, statusNotifier,
-            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(15), applicationLifetime, cancellation)
+            TimeSpan.FromSeconds((options?.Value ?? new ScanWorkerOptions()).TimeoutSeconds),
+            TimeSpan.FromSeconds(15), applicationLifetime, cancellation)
     {
     }
 
@@ -80,7 +83,8 @@ public class ScanWorker : BackgroundService
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Scan worker started.");
+        _logger.LogInformation("Scan worker started with a {BudgetSeconds} second processing budget.",
+            _scanBudget.TotalSeconds);
         try
         {
             // Keep processing jobs until the application stops.
@@ -309,7 +313,8 @@ public class ScanWorker : BackgroundService
                     await (progress?.ReportAsync(ScanPhase.SavingResults, timeoutCts.Token) ?? Task.CompletedTask);
 
                     // Call the rules engine to evaluate scan results
-                    formRulesEngine.Evaluate(context);
+                    if (scanResult.FormStatus == FormScanStatus.Completed)
+                        formRulesEngine.Evaluate(context);
                     policyRulesEngine.Evaluate(context);
 
                     // Call the consent analyzer to evaluate scan results
@@ -399,6 +404,7 @@ public class ScanWorker : BackgroundService
                     // Store the immutable observation in the same snapshot as scan completion.
                     state.CookieInformationObservation = context.CookieInformationObservation;
                     state.BeforeChoiceCookieSnapshotCount = scanResult.BeforeChoiceCookieSnapshotCount;
+                    state.FormStatus = scanResult.FormStatus;
                     state.Status = ScanStatus.Completed;
                 }
                 // Unfinished browser work is different from a normal scan failure: do not run another job.

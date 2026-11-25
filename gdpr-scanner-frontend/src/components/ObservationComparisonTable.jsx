@@ -1,24 +1,45 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import NetworkRequestDetails from "./NetworkRequestDetails";
 import CookieDetails from "./CookieDetails";
 import MeasurementInfo from "./MeasurementInfo";
 import VisitorChoiceText from "./VisitorChoiceText";
+import { cookiesOnlyInMeasurement } from "./cookiesOnlyInMeasurement";
 
 const columnLabels = [["added", "added"], ["removed", "removed"], ["remaining", "remaining"]];
 
-export default function ObservationComparisonTable({ reject, accept, kind = "requests" }) {
+export default function ObservationComparisonTable({ reject, accept, beforeCookies = null, kind = "requests" }) {
   const { t } = useTranslation();
   const evidenceId = useId();
   const [selection, setSelection] = useState(null);
   const scenarios = [["Rejected", reject], ["Accepted", accept]];
   const columns = columnLabels.map(([key, label]) => [`${key}${kind === "cookies" ? "Cookies" : "Requests"}`, label]);
-  function itemsFor(result, key) {
+  if (kind === "cookies") columns.push(["exclusiveCookies", "exclusive"]);
+  function itemsFor(result, key, scenario) {
+    if (key === "exclusiveCookies") return cookiesOnlyInMeasurement(beforeCookies, reject, accept,
+      scenario);
     return result?.status === "Completed" && Array.isArray(result.comparison?.[key]) ? result.comparison[key] : null;
   }
   const columnTitle = label => t(kind === "cookies" ? `comparison.cookies.column.${label}` : `comparison.column.${label}`);
   const selectedResult = scenarios.find(([scenario]) => scenario === selection?.scenario)?.[1];
-  const evidence = selection ? itemsFor(selectedResult, selection.key) : null;
+  const evidence = selection ? itemsFor(selectedResult, selection.key, selection.scenario) : null;
+
+  function renderEvidence() {
+    if (!evidence) return null;
+    return <>
+      <h4 id={evidenceId + "-heading"}>{kind === "cookies" ? t(`comparison.cookies.details.${selection.label}`, {
+        comparison: t(selection.label === "exclusive" ? `external.phase.${selection.scenario}` : `comparison.cookies.${selection.scenario}`), count: evidence.length,
+      }) : <>{t(`comparison.${kind}.${selection.scenario}`)} · {columnTitle(selection.label)} ({evidence.length})</>}</h4>
+      {evidence.length === 0 ? <p>{t("comparison.empty")}</p> : (
+        <ul className="network-request-list">
+          {evidence.map((request, index) =>
+            <li key={request.id ?? index}>{kind === "cookies"
+              ? <CookieDetails cookie={request} hideConsentState />
+              : <NetworkRequestDetails request={request} showDomain />}</li>)}
+        </ul>
+      )}
+    </>;
+  }
 
   return (
     <section className="tracking-observation-comparison" aria-label={t(`comparison.${kind}.title`)}>
@@ -28,8 +49,8 @@ export default function ObservationComparisonTable({ reject, accept, kind = "req
           <MeasurementInfo variant="cookieComparison" inline />
         </header>
       ) : <h3>{t("comparison.requests.title")}</h3>}
-      <div className="consent-table-frame tracking-technical-table-frame">
-        <table className="consent-table tracking-technical-table" aria-label={t(`comparison.${kind}.title`)}>
+      <div className={`consent-table-frame tracking-technical-table-frame${kind === "cookies" ? " tracking-cookie-table-frame" : ""}`}>
+        <table className={`consent-table tracking-technical-table${kind === "cookies" ? " tracking-cookie-table" : ""}`} aria-label={t(`comparison.${kind}.title`)}>
           <thead><tr>
             <th scope="col">{t("comparison.column.scenario")}</th>
             {columns.map(([key, label]) => <th scope="col" key={key}
@@ -37,44 +58,45 @@ export default function ObservationComparisonTable({ reject, accept, kind = "req
           </tr></thead>
           <tbody>
             {scenarios.map(([scenario, result]) => (
-              <tr key={scenario}>
-                <th scope="row"><VisitorChoiceText text={t(`comparison.${kind}.${scenario}`)} state={scenario} /></th>
-                {columns.map(([key, label]) => {
-                  const items = itemsFor(result, key);
-                  const selected = selection?.scenario === scenario && selection.key === key;
-                  return (
-                    <td key={key} className="tracking-numeric">
-                      {items ? (
-                        <button type="button" className="tracking-count-button"
-                          aria-label={t("comparison.showEvidence", {
-                            group: columnTitle(label),
-                            scenario: t(`comparison.${kind}.${scenario}`), count: items.length,
-                          })}
-                          aria-expanded={selected} aria-controls={evidenceId}
-                          onClick={() => setSelection(selected ? null : { scenario, key, label })}>
-                          {items.length}
-                        </button>
-                      ) : <span aria-label={t("comparison.unavailable")}>–</span>}
+              <Fragment key={scenario}>
+                <tr>
+                  <th scope="row"><VisitorChoiceText text={t(`comparison.${kind}.${scenario}`)} state={scenario} /></th>
+                  {columns.map(([key, label]) => {
+                    const items = itemsFor(result, key, scenario);
+                    const selected = selection?.scenario === scenario && selection.key === key && items?.length > 0;
+                    return (
+                      <td key={key} className="tracking-numeric">
+                        {items ? (items.length > 0 ? (
+                          <button type="button" className="tracking-count-button tracking-expandable-count"
+                            aria-label={t("comparison.showEvidence", {
+                              group: columnTitle(label),
+                              scenario: t(`comparison.${kind}.${scenario}`), count: items.length,
+                            })}
+                            aria-expanded={selected}
+                            aria-controls={selected ? evidenceId + "-" + scenario : undefined}
+                            onClick={() => setSelection(selected ? null : { scenario, key, label })}>
+                            <span>{items.length}</span>
+                            <span className="tracking-count-chevron" aria-hidden="true">{selected ? "▾" : "▸"}</span>
+                          </button>
+                        ) : <span>0</span>) : <span aria-label={t("comparison.unavailable")}>–</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+                {selection?.scenario === scenario && evidence?.length > 0 && (
+                  <tr className={kind === "cookies" ? "tracking-cookie-expanded-row" : "tracking-network-expanded-row"}>
+                    <td colSpan={columns.length + 1}>
+                      <section id={evidenceId + "-" + scenario} className={kind === "cookies" ? "tracking-cookie-evidence" : "tracking-network-evidence"}
+                        aria-labelledby={evidenceId + "-heading"}>
+                        {renderEvidence()}
+                      </section>
                     </td>
-                  );
-                })}
-              </tr>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
-      </div>
-      <div id={evidenceId} hidden={!evidence} className="tracking-comparison-evidence">
-        {evidence && <>
-          <h4>{kind === "cookies" ? t(`comparison.cookies.details.${selection.label}`, {
-            comparison: t(`comparison.cookies.${selection.scenario}`), count: evidence.length,
-          }) : <>{t(`comparison.${kind}.${selection.scenario}`)} · {columnTitle(selection.label)} ({evidence.length})</>}</h4>
-          {evidence.length === 0 ? <p>{t("comparison.empty")}</p> : (
-            <ul className="network-request-list">
-              {evidence.map((request, index) =>
-                <li key={request.id ?? index}>{kind === "cookies" ? <CookieDetails cookie={request} /> : <NetworkRequestDetails request={request} showDomain showConsent />}</li>)}
-            </ul>
-          )}
-        </>}
       </div>
     </section>
   );

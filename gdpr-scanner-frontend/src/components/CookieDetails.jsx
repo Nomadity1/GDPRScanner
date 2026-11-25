@@ -43,7 +43,7 @@ function assessmentReason(assessment, i18n, t, registryCategory) {
   return { text: t("cookie.reason.legacy"), original: assessment.reason };
 }
 
-export default function CookieDetails({ cookie }) {
+export default function CookieDetails({ cookie, hideAssessmentBadge = false, hideConsentState = false }) {
   const { t, i18n } = useTranslation();
   const { assessment } = cookie;
   const hint = assessment?.catalogHint;
@@ -61,9 +61,9 @@ export default function CookieDetails({ cookie }) {
     <details className="tracking-cookie">
       <summary>
         <strong>{cookie.name}</strong> — {cookie.domain}{" "}
-        {assessment
+        {!hideAssessmentBadge && (assessment
           ? <span className="cookie-assessment-badge" data-kind={assessment.kind}>{assessmentLabel(assessment, i18n.resolvedLanguage, t)}</span>
-          : <ConsentStateBadge consentState={cookie.consentState} />}
+          : !hideConsentState && <ConsentStateBadge consentState={cookie.consentState} />)}
       </summary>
       <p className="cookie-assessment-reason">{reason.text}</p>
       <dl className="cookie-purpose-details">

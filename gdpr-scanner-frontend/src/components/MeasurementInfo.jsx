@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 export default function MeasurementInfo({ variant = "network", inline = false }) {
@@ -13,10 +14,14 @@ export default function MeasurementInfo({ variant = "network", inline = false })
     <>
       <button type="button" className={`tracking-info-button${inline ? " tracking-info-inline" : ""}`} ref={buttonRef}
         aria-label={title} aria-haspopup="dialog" aria-controls={dialogId}
-        onClick={() => dialogRef.current.showModal()}>
+        onClick={event => {
+          event.preventDefault();
+          event.stopPropagation();
+          dialogRef.current.showModal();
+        }}>
         <span aria-hidden="true">ⓘ</span>
       </button>
-      <dialog className="tracking-method-dialog" ref={dialogRef} id={dialogId} aria-labelledby={titleId}
+      {createPortal(<dialog className="tracking-method-dialog" ref={dialogRef} id={dialogId} aria-labelledby={titleId}
         onClose={() => buttonRef.current?.focus()}>
         <header>
           <h3 id={titleId}>{title}</h3>
@@ -24,7 +29,7 @@ export default function MeasurementInfo({ variant = "network", inline = false })
         </header>
         {variant === "cookieComparison" ? <>
           <p>{t("comparison.cookies.explanation")}</p>
-          {["added", "removed", "remaining"].map(column => <p key={column}>
+          {["added", "removed", "remaining", "exclusive"].map(column => <p key={column}>
             <strong>{t(`comparison.cookies.column.${column}`)}:</strong>{" "}{t(`comparison.cookies.explain.${column}`)}
           </p>)}
         </> : <>
@@ -34,7 +39,7 @@ export default function MeasurementInfo({ variant = "network", inline = false })
           <p>{t("measurement.requestCounting")}</p>
           <p>{t("measurement.result")}</p>
         </>}
-      </dialog>
+      </dialog>, document.body)}
     </>
   );
 }

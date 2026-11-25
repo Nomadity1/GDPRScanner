@@ -75,7 +75,8 @@ namespace GDPRScanner.Infrastructure.Storage.Scanning
                 CompletedAtUtc = state.CompletedAtUtc,
                 ErrorMessage = state.ErrorMessage,
                 CookieInformationObservation = state.CookieInformationObservation,
-                BeforeChoiceCookieSnapshotCount = state.BeforeChoiceCookieSnapshotCount
+                BeforeChoiceCookieSnapshotCount = state.BeforeChoiceCookieSnapshotCount,
+                FormStatus = state.FormStatus
             };
         }
     }

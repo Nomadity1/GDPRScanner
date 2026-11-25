@@ -9,6 +9,8 @@
 }
 .tracking-cookie-card .tracking-policy { margin-bottom: 0; }
 .consent-table.tracking-measurements { table-layout: auto; min-width: 30rem; }
+.tracking-cookie-table-frame { box-sizing: border-box; width: 100%; }
+.consent-table.tracking-cookie-table { min-width: 38rem; font-size: .875rem; }
 .tracking-measurements thead th:first-child { width: auto; }
 @media (max-width: 600px) {
   .tracking-measurements thead th:first-child { width: auto; }
@@ -61,7 +63,8 @@
 .tracking-comparison-group > ul { padding-inline-start: 14px; }
 .tracking-diagnostics { margin-top: 4px; font-size: .8rem; }
 .tracking-technical { position: relative; }
-.tracking-technical > details > summary { padding-inline-end: 42px; min-height: 28px; }
+.tracking-technical > details > summary { width: fit-content; min-height: 30px; }
+.tracking-technical-label { display: inline-flex; align-items: center; gap: 6px; }
 .tracking-info-button {
   position: absolute;
   inset-block-start: 10px;
@@ -138,6 +141,9 @@
 .tracking-cookie-group-button:hover, .tracking-cookie-group-button[aria-expanded="true"] { background: #e3eaf8; }
 .tracking-cookie-group-button:focus-visible { outline: 2px solid #303c9d; outline-offset: 2px; }
 .tracking-cookie-group-chevron { margin-inline-start: auto; font-size: 1.1rem; }
+.tracking-count-button.tracking-expandable-count { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.tracking-expandable-count > span:first-child { text-decoration: underline; }
+.tracking-count-chevron { font-size: .85em; }
 .tracking-cookie-comparison-note { margin: 6px 0 0; color: #475569; font-size: .8rem; }
 .cookie-technical { margin-block: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: #f8fafc; }
 .cookie-technical > summary { color: #303c9d; font-weight: 650; cursor: pointer; }
@@ -147,8 +153,11 @@
 .tracking-cookie-context { margin: 4px 0 8px; color: #475569; font-size: .875rem; }
 .tracking-cookie-new-summary { margin: 6px 0 10px; color: #475569; font-size: .875rem; }
 .tracking-cookie-method { margin-top: 6px; font-size: .8rem; color: #475569; }
-.tracking-cookie-evidence:not([hidden]) { margin-top: 14px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
-.tracking-cookie-evidence h4 { margin: 0 0 8px; font-size: .9375rem; }
+.consent-table .tracking-cookie-expanded-row > td,
+.consent-table .tracking-network-expanded-row > td { padding: 16px clamp(12px, 2vw, 20px); background: #f3f6fc; }
+.tracking-cookie-evidence, .tracking-network-evidence { min-width: 0; }
+.tracking-cookie-evidence .tracking-cookie > summary { padding-block: 5px; }
+.tracking-cookie-evidence h4, .tracking-network-evidence h4 { margin: 0 0 8px; font-size: .9375rem; }
 .tracking-cookie-evidence > ul { list-style: none; padding: 0; margin: 8px 0; }
 .tracking-cookie-evidence > ul > li + li { margin-top: 8px; }
 .tracking-count-button {
@@ -167,13 +176,6 @@
   cursor: pointer;
 }
 .tracking-count-button[aria-expanded="true"] { background: #e3eaf8; }
-.tracking-comparison-evidence:not([hidden]), .tracking-measurement-evidence:not([hidden]) {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fbfcfe;
-}
-.tracking-comparison-evidence h4, .tracking-measurement-evidence h4 { margin: 0 0 8px; font-size: .9375rem; }
 .tracking-findings .finding-card { margin-top: 10px; }
 .tracking-cookie-only {
   margin-top: 12px;
@@ -194,7 +196,24 @@
 }
 .tracking-comparison-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .tracking-comparison-heading > h4 { margin: 0; }
-.tracking-info-button.tracking-info-inline { position: static; flex: 0 0 auto; width: 30px; height: 30px; }
+.tracking-info-button.tracking-info-inline {
+  position: static;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  transition: color 150ms ease, transform 150ms ease;
+}
+.tracking-info-button.tracking-info-inline:hover {
+  background: transparent;
+  color: #303c9d;
+  transform: scale(1.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tracking-info-button.tracking-info-inline { transition: none; }
+  .tracking-info-button.tracking-info-inline:hover { transform: none; }
+}
 .tracking-cookie-observations > .finding-card { margin-top: 12px; }
 .tracking-cookie-only h4 { margin: 0 0 6px; }
 .tracking-cookie-only > p { margin: 6px 0; }

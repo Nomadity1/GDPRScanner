@@ -33,5 +33,6 @@ namespace GDPRScanner.Domain.Entities.Scanning
 
         public CookieInformationObservation? CookieInformationObservation { get; set; }
         public int? BeforeChoiceCookieSnapshotCount { get; set; }
+        public FormScanStatus? FormStatus { get; set; }
     }
 }

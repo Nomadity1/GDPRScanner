@@ -25,6 +25,8 @@ using GDPRScanner.Infrastructure.Scanning.Consent;
 using GDPRScanner.Infrastructure.Scanning.Cookies;
 using GDPRScanner.Infrastructure.Scanning.PrivacyPolicy;
 using GDPRScanner.Infrastructure.Security;
+using GDPRScanner.Infrastructure.Workers;
+using Microsoft.Extensions.Options;
 using GDPRScanner.Shared.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -41,7 +43,7 @@ public class WebsiteScanner : IWebsiteScanner
     // Crawl constants for FORM scanning 
     private const int MaxFormPages = 10; 
     private const int MaxDiscoveredLinksPerPage = 30; 
-    private const float DynamicContentTimeoutMs = 3000; 
+
     private const float FormElementsTimeoutMs = 1500; 
 
     // Write stage and navigation diagnostics so a slow scan can be traced in Azure logs.
@@ -56,6 +58,7 @@ public class WebsiteScanner : IWebsiteScanner
     private readonly ICookiePartyClassifier _cookiePartyClassifier;
     private readonly INetworkPartyClassifier _networkPartyClassifier;
     private readonly IPlaywrightFormScanner? _playwrightFormScanner;
+    private readonly TimeSpan _formBudget;
 
     public WebsiteScanner(
         IPrivacyPolicyLocator privacyPolicyLocator)
@@ -72,7 +75,8 @@ public class WebsiteScanner : IWebsiteScanner
         ICookiePartyClassifier cookiePartyClassifier,
         INetworkPartyClassifier networkPartyClassifier,
         IPlaywrightFormScanner playwrightFormScanner,
-        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null)
+        ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null,
+        IOptions<ScanWorkerOptions>? options = null)
         : this(
             privacyPolicyLocator,
             UrlSafetyValidator.IsAllowedAsync,
@@ -80,7 +84,8 @@ public class WebsiteScanner : IWebsiteScanner
             rejectScanner: rejectScanner,
             acceptPageScanner: acceptPageScanner, logger: logger, progress: progress,
             cookiePartyClassifier: cookiePartyClassifier, networkPartyClassifier: networkPartyClassifier,
-            playwrightFormScanner: playwrightFormScanner)
+            playwrightFormScanner: playwrightFormScanner,
+            formBudget: TimeSpan.FromSeconds((options?.Value ?? new ScanWorkerOptions()).FormTimeoutSeconds))
     {
     }
 
@@ -95,7 +100,7 @@ public class WebsiteScanner : IWebsiteScanner
         ILogger<WebsiteScanner>? logger = null, IScanProgressReporter? progress = null,
         ICookiePartyClassifier? cookiePartyClassifier = null,
         INetworkPartyClassifier? networkPartyClassifier = null,
-        IPlaywrightFormScanner? playwrightFormScanner = null)
+        IPlaywrightFormScanner? playwrightFormScanner = null, TimeSpan? formBudget = null)
     {
         // Allow existing callers/tests without a logger; production supplies one through dependency injection.
         _logger = logger ?? NullLogger<WebsiteScanner>.Instance;
@@ -105,6 +110,7 @@ public class WebsiteScanner : IWebsiteScanner
         _consentScanner = consentScanner ?? new ConsentScanner(
             NullLogger<ConsentScanner>.Instance, isAllowed);
         _playwrightFormScanner = playwrightFormScanner;
+        _formBudget = formBudget ?? TimeSpan.FromSeconds(30);
         _isAllowed = isAllowed;
         _timeoutMs = timeoutMs;
 
@@ -155,6 +161,7 @@ public class WebsiteScanner : IWebsiteScanner
         PrivacyPolicyLinkCandidate[] candidates;
         PrivacyPolicyObservation policyObservation;
         IReadOnlyList<FormObservation> formObservations = Array.Empty<FormObservation>();
+        var formStatus = FormScanStatus.NotAttempted;
         string finalUrl;
 
         await ReportPhaseAsync(ScanPhase.Baseline, cancellationToken);
@@ -239,22 +246,11 @@ public class WebsiteScanner : IWebsiteScanner
             }
 
             await ReportPhaseAsync(ScanPhase.PolicyLinkDetection, cancellationToken);
-            candidates = await page.Locator("a[href]")
-                .EvaluateAllAsync<PrivacyPolicyLinkCandidate[]>(
-                    """
-                elements => elements
-                    .map(element => ({
-                        Href: element.getAttribute('href') || '',
-                        LinkText: (element.innerText || '').trim()
-                    }))
-                    .filter(candidate => candidate.Href.trim().length > 0)
-                """)
-                .WaitAsync(cancellationToken);
-
-            policyObservation = _privacyPolicyLocator.Locate(
-                scanId,
-                finalUrl,
-                candidates);
+            // Footer links may render after navigation or a temporary browser-access check.
+            (candidates, policyObservation) = await new PrivacyPolicyLinkDiscovery(_privacyPolicyLocator)
+                .FindAsync(page, scanId, finalUrl, cancellationToken);
+            _logger.LogInformation("Scan {ScanId}: privacy-policy link search finished with {DetectionStatus}.",
+                scanId, policyObservation.DetectionStatus);
 
             // ***********************************************************************
             // FORM SCANNING
@@ -262,11 +258,9 @@ public class WebsiteScanner : IWebsiteScanner
 
             if (_playwrightFormScanner is not null)
             {
-                formObservations = await CollectFormObservationsAcrossPagesAsync(
-                    scanId,
-                    page,
-                    finalUrl,
-                    cancellationToken) ?? Array.Empty<FormObservation>();
+                await ReportPhaseAsync(ScanPhase.ScanningForms, cancellationToken);
+                using var formStage = new ScanStage(_logger, scanId, "Form discovery across pages");
+                (formObservations, formStatus) = await RunFormSearchAsync(browser, scanId, finalUrl, cancellationToken);
             }
 
             // ***********************************************************************
@@ -302,7 +296,8 @@ public class WebsiteScanner : IWebsiteScanner
                 ConsentObservation = consentObservation,
                 RejectResult = rejectResult,
                 AcceptResult = acceptResult,
-                FormObservations = formObservations
+                FormObservations = formObservations,
+                FormStatus = formStatus
             };
         }
     }
@@ -311,6 +306,60 @@ public class WebsiteScanner : IWebsiteScanner
         _progress?.ReportAsync(phase, token) ?? Task.CompletedTask;
 
     // HELPER METHODS
+
+    // Isolate the form deadline and browser context from baseline and consent measurements.
+    private async Task<(IReadOnlyList<FormObservation> Observations, FormScanStatus Status)> RunFormSearchAsync(
+        IBrowser browser, Guid scanId, string pageUrl, CancellationToken scanToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(scanToken);
+        deadline.CancelAfter(_formBudget);
+        IBrowserContext? context = null;
+        Task<IReadOnlyList<FormObservation>>? operation = null;
+        try
+        {
+            context = await CreateContextAsync(browser, scanId, deadline.Token);
+            var page = await context.NewPageAsync().WaitAsync(deadline.Token);
+            operation = CollectFormObservationsAcrossPagesAsync(scanId, page, pageUrl, deadline.Token);
+            var observations = await operation.WaitAsync(deadline.Token);
+            return (observations, FormScanStatus.Completed);
+        }
+        catch (OperationCanceledException) when (!scanToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            _logger.LogWarning("Scan {ScanId}: form search exceeded its {BudgetSeconds} second budget. Other checks will continue.",
+                scanId, _formBudget.TotalSeconds);
+            return (Array.Empty<FormObservation>(), FormScanStatus.TimedOut);
+        }
+        catch (Exception error) when (!scanToken.IsCancellationRequested &&
+            error is PlaywrightException or TimeoutException or HttpRequestException)
+        {
+            _logger.LogWarning(error, "Scan {ScanId}: form search could not finish. Other checks will continue.", scanId);
+            return (Array.Empty<FormObservation>(), FormScanStatus.Failed);
+        }
+        finally
+        {
+            // Stop pending form operations before starting another scenario.
+            await deadline.CancelAsync();
+            if (context is not null)
+            {
+                try { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (Exception error)
+                {
+                    throw new ScanCleanupException("The form browser context could not be closed safely.", error);
+                }
+            }
+            if (operation is not null)
+            {
+                try { await operation.WaitAsync(TimeSpan.FromSeconds(3)); }
+                catch (TimeoutException) when (!operation.IsCompleted)
+                {
+                    _ = operation.ContinueWith(task => { _ = task.Exception; }, CancellationToken.None,
+                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                    throw new ScanCleanupException("Form work did not stop after its browser context closed.");
+                }
+                catch when (operation.IsCompleted) { /* Closing a context can cancel pending browser calls. */ }
+            }
+        }
+    }
 
     // FORM helper method
     private async Task<IReadOnlyList<FormObservation>>CollectFormObservationsAcrossPagesAsync(
@@ -516,35 +565,7 @@ public class WebsiteScanner : IWebsiteScanner
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // First attempt: wait briefly for network activity to settle.
-        try
-        {
-            await page.WaitForLoadStateAsync(
-                LoadState.NetworkIdle,
-                new PageWaitForLoadStateOptions
-                {
-                    Timeout = DynamicContentTimeoutMs
-                })
-                .WaitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-            when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (PlaywrightException)
-        {
-            // NetworkIdle may time out on pages with long polling,
-            // analytics or other continuous network activity.
-        }
-        catch (TimeoutException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Fallback: wait for at least one form-related element.
+        // Wait for relevant DOM elements; analytics and other background requests can remain active.
         try
         {
             await page.Locator("form, input, textarea, select")

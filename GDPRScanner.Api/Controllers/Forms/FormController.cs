@@ -57,6 +57,7 @@ namespace GDPRScanner.Api.Controllers.Forms
                 return Ok(new FormObservationResponse
                 {
                     ScanId = scanId,
+                    Status = scan.FormStatus,
                     Observations = [.. observations.Select(form => new FormObservation
                     {
                         FormId = form.FormId,

@@ -11,6 +11,22 @@ beforeEach(() => {
   getAcceptResult.mockResolvedValue({ accept: { status: "Completed", comparison: { addedCookies: [] } } });
 });
 
+test("omits the separate only-Yes block when the comparison table has complete cookie evidence", async () => {
+  getConsentComparisonFindings.mockResolvedValue([
+    { ruleId: "CONSENT-COOKIE-002", title: "Cookies only after acceptance", description: "One cookie",
+      type: "Observed", supportingObservationIds: ["yes"] },
+  ]);
+  render(<ConsentFindings scanId="in-table" partitionFindings scenarioResults={{
+    baselineCookiesMeasured: true, baselineCookies: [],
+    reject: { status: "Completed", cookies: [], comparison: {} },
+    accept: { status: "Completed", cookies: [{ id: "yes", name: "only-yes", domain: "example.com", path: "/" }], comparison: {} },
+  }}>{({ cookieFindings }) => cookieFindings}</ConsentFindings>);
+  await waitFor(() => expect(getConsentComparisonFindings).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+  expect(screen.queryByRole("article", { name: "Only after Yes" })).not.toBeInTheDocument();
+  expect(screen.queryByText("View cookies (1)")).not.toBeInTheDocument();
+});
+
 test("loads and displays consent findings for the scan", async () => {
   getConsentComparisonFindings.mockResolvedValue([
     {
@@ -306,9 +322,12 @@ test.each(["en", "sv"])("shows only-after-Yes cookies from saved observation IDs
   }}>{({ cookieFindings }) => cookieFindings}</ConsentFindings>);
   expect(await screen.findByRole("article", { name: language === "sv" ? "Endast efter ja" : "Only after Yes" })).toBeVisible();
   expect(screen.queryByText(language === "sv" ? "Visa ytterligare cookieobservationer" : "View additional cookie observations")).not.toBeInTheDocument();
-  expect(screen.getByText(language === "sv"
+  const note = screen.getByRole("article", { name: language === "sv" ? "Endast efter ja" : "Only after Yes" });
+  expect(note).toHaveTextContent(language === "sv"
     ? "2 cookies observerades efter ja men inte före valet eller efter nej."
-    : "2 cookies were observed after Yes but not before the choice or after No.")).toBeVisible();
+    : "2 cookies were observed after Yes but not before the choice or after No.");
+  expect([...note.querySelectorAll("p strong.visitor-choice-word")].map(word => word.textContent))
+    .toEqual(language === "sv" ? ["ja", "nej"] : ["Yes", "No"]);
   fireEvent.click(screen.getByText(language === "sv" ? "Visa cookies (2)" : "View cookies (2)"));
   expect(screen.getByText("only-yes-cookie")).toBeVisible();
   expect(screen.getByText(/only-from-evidence/)).toBeVisible();

@@ -2,6 +2,7 @@ import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./ConsentResult.css";
 import PrivacyPolicyInfo from "./PrivacyPolicyInfo";
+import InternationalTransfersInfo from "./InternationalTransfersInfo";
 
 // Displays the privacy-policy detection result for a scan.
 // Receives policy data through props; does not fetch data or perform analysis.
@@ -137,7 +138,10 @@ export default function PrivacyPolicyResult({ policy }) {
                     <Fragment key={item.category}>
                       <tr>
                         <th scope="row">
-                          {t(`policy.category.${item.category}`, { defaultValue: item.category })}
+                          <span className="policy-category-label">
+                            <span>{t(`policy.category.${item.category}`, { defaultValue: item.category })}</span>
+                            {showTransferNote && <InternationalTransfersInfo />}
+                          </span>
                         </th>
                         <td>
                           <span className="consent-table-status" data-status={status}>

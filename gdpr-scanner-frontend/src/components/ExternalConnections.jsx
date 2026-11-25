@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import NetworkRequestDetails from "./NetworkRequestDetails";
+import ExternalConnectionsInfo from "./ExternalConnectionsInfo";
 import { countNetworkRequests } from "./countNetworkRequests";
 import "./ConsentResult.css";
 import "./ExternalConnections.css";
@@ -78,9 +79,9 @@ function RequestReason({ assessment }) {
   return reason ? <p className="external-request-reason" lang={translation ? undefined : "en"}>{reason}</p> : null;
 }
 
-function PolicyReference({ reference }) {
+function PolicyReference({ reference, explainMatch = false }) {
   const { t } = useTranslation();
-  const status = reference?.status ?? "Unavailable";
+  const status = reference?.status ?? "NotCompared";
   const sourceUrl = reference?.sourceUrl;
   const source = typeof sourceUrl === "string" && URL.canParse(sourceUrl) ? new URL(sourceUrl) : null;
   const safeSource = source && ["http:", "https:"].includes(source.protocol);
@@ -91,6 +92,9 @@ function PolicyReference({ reference }) {
         <strong>{t("external.policy.title")}:</strong>{" "}
         {t(`external.policy.${status}`, { defaultValue: t("external.policy.Unavailable") })}
       </p>
+      {explainMatch && ["ServiceMentioned", "CategoryMentioned", "GeneralRecipientsMentioned"].includes(status) && (
+        <p className="external-policy-limit">{t("external.policy.matchLimit")}</p>
+      )}
       {reference?.excerpt && (
         <details>
           <summary>{t("external.policy.showExcerpt")}</summary>
@@ -228,6 +232,9 @@ function ReviewCard({ service, domains, reference }) {
       .filter(request => requiresReview(request.assessment, state))
       .map(request => request.assessment.kind))));
 
+  const reviewMeasurement = reviewStates.includes("BeforeConsent") && reviewStates.includes("Rejected")
+    ? "both" : reviewStates[0];
+
   return (
     <article className="external-review-card">
       <header>
@@ -237,10 +244,82 @@ function ReviewCard({ service, domains, reference }) {
       <ul className="external-stages">
         {observedStates.map(state => <li key={state}><PhaseBadge state={state} /></li>)}
       </ul>
-      <PolicyReference reference={reference} />
+      <div className="external-review-reason">
+        <h6><span className="external-review-icon" aria-hidden="true">⚠</span> {t("external.review.why")}</h6>
+        <p>{reviewMeasurement ? t("external.review.explanation", {
+          service, measurement: t(`external.review.when.${reviewMeasurement}`),
+        }) : t("external.review.missingReason")}</p>
+      </div>
+      <PolicyReference reference={reference} explainMatch />
       <strong className="external-connection-label">{t("external.observedConnection")}</strong>
       {domains.map(domain => <DomainRow key={domain.name} domain={domain} reviewed />)}
     </article>
+  );
+}
+
+function IdentifiedServices({ services, references, completeComparison }) {
+  const { t } = useTranslation();
+  const [selectedService, setSelectedService] = useState(null);
+  const detailsId = useId();
+  const headingId = useId();
+  const selectedDomains = services.get(selectedService);
+  const selectedRequests = selectedDomains?.flatMap(domain => [...domain.stages.values()].flatMap(stage => stage.requests));
+  const selectedPurpose = selectedDomains ? getServicePurpose(selectedDomains[0].serviceCategory, selectedRequests) : null;
+  const selectedStates = selectedDomains ? observedRequestStates(selectedDomains) : new Set();
+  const onlyAfterYes = completeComparison && selectedStates.size === 1 && selectedStates.has("Accepted");
+
+  return (
+    <>
+      <p className="external-secondary external-services-hint">{t("external.services.hint")}</p>
+      <div className="consent-table-frame external-services-table-frame">
+        <table className="consent-table external-services-table" aria-label={t("external.serviceCount")}>
+          <thead>
+            <tr>
+              {["service", "purpose", "policy", "requests"].map(column =>
+                <th scope="col" key={column}>{t("external.services.column." + column)}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {[...services].map(([service, entries]) => {
+              const requests = entries.flatMap(domain => [...domain.stages.values()].flatMap(stage => stage.requests));
+              const purpose = getServicePurpose(entries[0].serviceCategory, requests);
+              const referenceStatus = references.get(service)?.status ?? "NotCompared";
+              const expanded = selectedService === service;
+              return (
+                <tr key={service} data-selected={expanded}>
+                  <th scope="row">
+                    <button type="button" className="external-service-toggle" aria-expanded={expanded}
+                      aria-controls={expanded ? detailsId : undefined}
+                      onClick={() => setSelectedService(current => current === service ? null : service)}>
+                      <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> {service}
+                    </button>
+                    {entries.some(domain => domain.reviewFirst) && <span className="network-review-badge">{t("external.reviewFirst")}</span>}
+                  </th>
+                  <td>{purpose ? t("external.servicePurpose." + purpose) : t("external.services.unknownPurpose")}</td>
+                  <td>{t("external.policy.short." + referenceStatus, { defaultValue: t("external.policy.short.NotCompared") })}</td>
+                  <td className="external-service-count">{entries.reduce((total, domain) => total + domainCount(domain), 0)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {selectedDomains && <section className="external-service-details" id={detailsId} aria-labelledby={headingId}>
+        <h5 id={headingId}>{selectedService}</h5>
+        {selectedPurpose && <p className="external-purpose">{t(
+          ["analytics", "advertising"].includes(selectedPurpose) ? "external.kind." + selectedPurpose : "external.servicePurpose." + selectedPurpose)}</p>}
+        <ul className="external-stages">
+          {scenarioOrder.filter(state => selectedStates.has(state)).map(state =>
+            <li key={state}><PhaseBadge state={state} /></li>)}
+        </ul>
+        {onlyAfterYes && <p>{t("external.serviceOnlyYes", { service: selectedService })}</p>}
+        <PolicyReference reference={references.get(selectedService)} />
+        <h6>{t("external.services.observedDomains")}</h6>
+        <div className="external-domain-list">
+          {selectedDomains.map(domain => <DomainRow key={domain.name} domain={domain} showService={false} showReviewBadge={false} />)}
+        </div>
+      </section>}
+    </>
   );
 }
 
@@ -286,6 +365,7 @@ export default function ExternalConnections({ result, requestsByState = {}, load
       <header className="consent-card-heading">
         <span className="consent-card-icon" aria-hidden="true"><span className="external-link-icon" /></span>
         <h3>{t("external.title")}</h3>
+        <ExternalConnectionsInfo />
       </header>
       <p className="external-secondary">{t("external.measurementScope")}</p>
       {domains.length === 0 && !measured ? (
@@ -305,30 +385,18 @@ export default function ExternalConnections({ result, requestsByState = {}, load
             ))}
           </div>
           {view && <section id={panelId} className="external-view-panel" aria-labelledby={headingId}>
-            {view === "review" && !empty && <p className="external-secondary">{t("external.reviewScope")}</p>}
             {view === "other" && !empty && <p className="external-secondary">{t("external.otherIntro")}</p>}
             {empty ? <p>{t(emptyMessages[view])}</p> : view === "review" ? (
               <>
                 {[...reviewedServices].map(([service, entries]) => (
                   <ReviewCard key={service} service={service} domains={entries} reference={references.get(service)} />
                 ))}
-                {standaloneReview.length > 0 && <div className="external-domain-list">{domainRows(standaloneReview, { showReviewBadge: false })}</div>}
+                {standaloneReview.map(domain => (
+                  <ReviewCard key={domain.name} service={domain.name} domains={[domain]} />
+                ))}
               </>
             ) : view === "services" ? (
-              [...services].map(([service, entries]) => {
-                const requests = entries.flatMap(domain => [...domain.stages.values()].flatMap(stage => stage.requests));
-                const purpose = getServicePurpose(entries[0].serviceCategory, requests);
-                return (
-                  <section className="external-service-group" key={service} aria-label={service}>
-                    <header>
-                      <h5>{service}</h5>
-                      {purpose && <p className="external-secondary">{t(`external.servicePurpose.${purpose}`)}</p>}
-                    </header>
-                    <div className="external-domain-list">{domainRows(entries, { showService: false, showPolicy: false })}</div>
-                    <PolicyReference reference={references.get(service)} />
-                  </section>
-                );
-              })
+              <IdentifiedServices services={services} references={references} completeComparison={completeComparison} />
             ) : (
               <div className="external-domain-list">{domainRows(shownDomains)}</div>
             )}

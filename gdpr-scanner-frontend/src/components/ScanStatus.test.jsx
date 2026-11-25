@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import ScanStatus from "./ScanStatus";
+import { changeReportLanguage } from "../i18n";
 import { cancelScan, getScanStatus, getPrivacyPolicyResult } from "../api/scanApi";
 import PrivacyPolicyResultLoader from "./PrivacyPolicyResultLoader";
 import { createScanHubConnection } from "../api/signalRClient";
@@ -325,6 +326,33 @@ test("shows a readable error when the scan has failed", async () => {
   );
 
   expect(screen.queryByText("Scan completed.")).not.toBeInTheDocument();
+});
+
+test("translates the timeout message when the report language changes", async () => {
+  const scanId = "timeout-language";
+  getScanStatus.mockResolvedValue({
+    scanId, status: "Failed", errorMessage: "The scan exceeded the time limit.", elapsedSeconds: 60,
+  });
+  await changeReportLanguage("sv");
+  render(<ScanStatus scanId={scanId} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Skanningen tog längre tid än tillåtet och avbröts.");
+  expect(screen.getByRole("timer")).toHaveTextContent("1 min 00 s");
+  await act(() => changeReportLanguage("en"));
+  expect(screen.getByRole("alert")).toHaveTextContent("The scan exceeded the time limit.");
+  expect(getScanStatus).toHaveBeenCalledTimes(1);
+});
+
+test.each(["sv", "en"])("shows the form-search phase in %s", async language => {
+  await changeReportLanguage(language);
+  getScanStatus.mockResolvedValue({ scanId: "form-progress", status: "Running",
+    phase: "ScanningForms", revision: 3, elapsedSeconds: 20 });
+  render(<ScanStatus scanId="form-progress" />);
+  expect(await screen.findByText(language === "sv"
+    ? "Letar efter formulär på webbplatsens sidor..."
+    : "Looking for forms across the website...")).toBeVisible();
+  expect(screen.queryByText(language === "sv"
+    ? "Letar efter en länk till integritetspolicyn..."
+    : "Looking for a privacy-policy link...")).not.toBeInTheDocument();
 });
 
 test("shows an error when the initial connection fails", async () => {

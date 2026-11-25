@@ -103,15 +103,15 @@ test("distinguishes an empty no-choice measurement from missing or failed measur
   render(<TrackingOverview scanId="partial" />);
 
   const table = within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" }));
-  const noChoiceRow = within(table.getByRole("row", { name: /Without the visitor making a choice/ }));
+  const noChoiceRow = within(table.getByRole("row", { name: /Before the choice/ }));
   fireEvent.click(noChoiceRow.getByText("About the cookie measurement"));
   expect(noChoiceRow.getByText("The scanner checked for cookies on page load and 2 more times while the page was left untouched.")).toBeVisible();
   expect(noChoiceRow.getAllByRole("cell")[0]).toHaveTextContent(/^0/);
   expect(noChoiceRow.queryByRole("list")).not.toBeInTheDocument();
   expect(table.getAllByText("Not measured")).toHaveLength(2);
-  const rejectRow = within(table.getByRole("row", { name: /After the visitor said no/ }));
+  const rejectRow = within(table.getByRole("row", { name: /After No/ }));
   expect(rejectRow.getByText("The scanner could not find a usable way to reject cookies.")).toBeVisible();
-  const acceptRow = within(table.getByRole("row", { name: /After the visitor said yes/ }));
+  const acceptRow = within(table.getByRole("row", { name: /After Yes/ }));
   expect(acceptRow.getByText("The result for this step is unavailable.")).toBeVisible();
   expect(await screen.findByText("No link to cookie information was detected on the scanned page.")).toBeVisible();
   expect(await screen.findByText("External connections could not be checked.")).toBeVisible();
@@ -124,7 +124,7 @@ test("distinguishes an empty no-choice measurement from missing or failed measur
   fireEvent.click(disclosure);
   expect(bannerRow.getByText(matchedText)).toBeVisible();
   expect(screen.getAllByText(matchedText)).toHaveLength(1);
-  const comparisons = screen.getByText("Technical details").parentElement;
+  const comparisons = screen.getByText("Technical details").closest("details");
   expect(comparisons).not.toHaveAttribute("open");
   expect(within(comparisons).getByText("Third-party requests observed before consent")).not.toBeVisible();
   expect(api.getConsentComparisonFindings).toHaveBeenCalledExactlyOnceWith("partial", expect.any(AbortSignal));
@@ -146,7 +146,7 @@ test("summarizes observed cookie purposes and keeps individual cookies expandabl
 
   render(<TrackingOverview scanId="no-choice-cookies" />);
 
-  const row = within(await screen.findByRole("row", { name: /Without the visitor making a choice/ }));
+  const row = within(within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" })).getByRole("row", { name: /Before the choice/ }));
   expect(row.getByRole("button", { name: /Cookies likely used for analytics/ })).toHaveTextContent("1");
   expect(row.getByRole("button", { name: /Cookies that need review/ })).toHaveTextContent("1");
   expect(screen.queryByText("_ga")).not.toBeInTheDocument();
@@ -195,7 +195,7 @@ test("describes known requests without assuming a result for a missing measureme
   const youtube = within(otherExternal.getByText("YouTube").closest("summary"));
   expect(youtube.getByText("Seen through cookies")).toBeVisible();
 
-  const acceptRow = within(screen.getByRole("row", { name: /After the visitor said yes/ }));
+  const acceptRow = within(within(screen.getByRole("table", { name: "Cookie counts by visitor choice" })).getByRole("row", { name: /After Yes/ }));
   fireEvent.click(acceptRow.getByRole("button", { name: /Cookies that need review/ }));
   expect(screen.getByText("example-cookie")).toBeVisible();
   expect(screen.queryByText("New since the measurement before the choice")).not.toBeInTheDocument();
@@ -215,8 +215,8 @@ test("explains missing accept and reject controls once", async () => {
 
   const table = within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" }));
   expect(table.getAllByRole("rowheader")).toHaveLength(3);
-  const afterNo = within(table.getByRole("row", { name: /After the visitor said no/ }));
-  const afterYes = within(table.getByRole("row", { name: /After the visitor said yes/ }));
+  const afterNo = within(table.getByRole("row", { name: /After No/ }));
+  const afterYes = within(table.getByRole("row", { name: /After Yes/ }));
   expect(afterNo.getByText("Not measured")).toBeVisible();
   expect(afterYes.getByText("Not measured")).toBeVisible();
   expect(afterNo.getByText("The scanner could not find a usable way to reject cookies.")).toBeVisible();

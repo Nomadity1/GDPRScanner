@@ -5,6 +5,7 @@ using GDPRScanner.Domain.Entities.Cookies;
 using GDPRScanner.Domain.Entities.Forms;
 using GDPRScanner.Domain.Entities.Network;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Shared.Enums;
 
 namespace GDPRScanner.Application.Models.Scanning;
 
@@ -32,6 +33,9 @@ public sealed class WebsiteScanResult
     public PrivacyPolicyObservation? PrivacyPolicyObservation { get; init; }
 
     ///============================= Form Observations =============================///
+    // Completed preserves compatibility for existing scanner implementations.
+    public FormScanStatus FormStatus { get; init; } = FormScanStatus.Completed;
+
     public IReadOnlyList<FormObservation> FormObservations { get; init; }
     = Array.Empty<FormObservation>();
 

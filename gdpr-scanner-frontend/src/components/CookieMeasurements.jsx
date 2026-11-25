@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import CookieDetails from "./CookieDetails";
 import VisitorChoiceText from "./VisitorChoiceText";
@@ -31,7 +31,7 @@ export default function CookieMeasurements({ cookies = {}, reject, accept, snaps
     return {
       ...row, observations, added, addedIds, measuredWithoutChoice,
       groups: groupCookies(observations ?? []),
-      label: t(measuredWithoutChoice ? "tracking.withoutChoice" : `tracking.${row.key}`),
+      label: t(`external.phase.${{ before: "BeforeConsent", reject: "Rejected", accept: "Accepted" }[row.key]}`),
     };
   });
   const selected = rows.find(row => row.key === selection?.row && row.groups[selection?.group]?.length > 0);
@@ -47,8 +47,8 @@ export default function CookieMeasurements({ cookies = {}, reject, accept, snaps
 
   return (
     <>
-      <div className="consent-table-frame tracking-technical-table-frame">
-        <table className="consent-table tracking-measurements" aria-label={t("tracking.table")}>
+      <div className="consent-table-frame tracking-technical-table-frame tracking-cookie-table-frame">
+        <table className="consent-table tracking-measurements tracking-cookie-table" aria-label={t("tracking.table")}>
           <thead><tr>
             <th scope="col">{t("measurement.column.scenario")}</th>
             <th scope="col">{t("cookies.column.total")}</th>
@@ -56,7 +56,8 @@ export default function CookieMeasurements({ cookies = {}, reject, accept, snaps
           </tr></thead>
           <tbody>
             {rows.map(row => (
-              <tr key={row.key}>
+              <Fragment key={row.key}>
+              <tr>
                 <th scope="row"><VisitorChoiceText text={row.label} state={{ reject: "Rejected", accept: "Accepted" }[row.key]} /></th>
                 <td className="tracking-numeric">
                   {row.observations ? row.observations.length : <span aria-label={t("tracking.unmeasured")}>–</span>}
@@ -74,9 +75,9 @@ export default function CookieMeasurements({ cookies = {}, reject, accept, snaps
                           return (
                             <div className="tracking-cookie-summary-row" key={group}>
                               <button type="button" className="tracking-cookie-group-button"
-                                aria-label={action} title={action} aria-expanded={active} aria-controls={evidenceId}
+                                aria-label={action} title={action} aria-expanded={active} aria-controls={active ? evidenceId + "-" + row.key : undefined}
                                 onClick={() => setSelection(active ? null : { row: row.key, group })}>
-                                <strong>{items.length}</strong>{" "}<span>{label}</span><span className="tracking-cookie-group-chevron" aria-hidden="true">›</span>
+                                <strong>{items.length}</strong>{" "}<span>{label}</span><span className="tracking-cookie-group-chevron" aria-hidden="true">{active ? "▾" : "▸"}</span>
                               </button>
                             </div>
                           );
@@ -96,21 +97,27 @@ export default function CookieMeasurements({ cookies = {}, reject, accept, snaps
                   )}
                 </td>
               </tr>
+              {selected?.key === row.key && (
+                <tr className="tracking-cookie-expanded-row">
+                  <td colSpan={3}>
+                    <section className="tracking-cookie-evidence" id={evidenceId + "-" + row.key}
+                      aria-label={t("cookies.selectedList")}>
+                      <h4>{t(`cookies.groupTitle.${selection.group}`, { count: ordered.length })}</h4>
+                      <p className="tracking-cookie-context">{selected.label}</p>
+                      <ul>{ordered.map((cookie, index) =>
+                        <li key={cookie.id ?? index}>
+                          <CookieDetails cookie={cookie} hideAssessmentBadge={selection.group === "choice" ||
+                            (selection.group === "tracking" && cookie.assessment?.kind === "observed")} />
+                        </li>)}</ul>
+                    </section>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
-      <section className="tracking-cookie-evidence" id={evidenceId} hidden={!selected}
-        aria-label={t("cookies.selectedList")}>
-        {selected && <>
-          <h4>{t(`cookies.groupTitle.${selection.group}`, { count: ordered.length })}</h4>
-          <p className="tracking-cookie-context">{selected.label}</p>
-          {ordered.length === 0 ? <p>{t("cookies.emptyMeasurement")}</p> : (
-            <ul>{ordered.map((cookie, index) =>
-              <li key={cookie.id ?? index}><CookieDetails cookie={cookie} /></li>)}</ul>
-          )}
-        </>}
-      </section>
     </>
   );
 }

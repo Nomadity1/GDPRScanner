@@ -1,4 +1,5 @@
 .policy-help { display: flex; flex: 0 0 auto; align-items: center; }
+.policy-category-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .policy-help-button {
   display: inline-flex;
   align-items: center;

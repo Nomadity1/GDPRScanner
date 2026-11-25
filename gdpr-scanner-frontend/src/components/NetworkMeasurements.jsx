@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import NetworkObservations from "./NetworkObservations";
 import VisitorChoiceText from "./VisitorChoiceText";
@@ -6,7 +6,7 @@ import { summarizeNetworkRequests } from "./summarizeNetworkRequests";
 
 export default function NetworkMeasurements({ before, reject, accept }) {
   const { t } = useTranslation();
-  const [selectedScenario, setSelectedScenario] = useState(null);
+  const [selection, setSelection] = useState(null);
   const evidenceId = useId();
   const measurements = [
     { scenario: "BeforeConsent", requests: before, completed: Array.isArray(before) },
@@ -20,7 +20,27 @@ export default function NetworkMeasurements({ before, reject, accept }) {
       ? summarizeNetworkRequests(measurement.requests) : null,
   }));
 
-  const selected = measurements.find(measurement => measurement.scenario === selectedScenario && measurement.counts);
+  const selected = measurements.find(measurement => measurement.scenario === selection?.scenario && measurement.counts);
+  const externalOnly = selection?.view === "external";
+  const selectedRequests = selected ? (externalOnly
+    ? selected.requests.filter(request => request.domain && request.partyType === "ThirdParty")
+    : selected.requests) : [];
+
+  function countButton(count, scenario, view) {
+    if (count == null) return <span aria-label={t("tracking.unmeasured")}>–</span>;
+    if (count === 0) return <span>0</span>;
+    const expanded = selected?.scenario === scenario && selection.view === view;
+    const label = t(`measurement.${view === "external" ? "showExternalDomains" : "showRequests"}.${scenario}`, { count });
+    return (
+      <button type="button" className="tracking-count-button tracking-expandable-count"
+        aria-label={label} title={label} aria-expanded={expanded}
+        aria-controls={expanded ? evidenceId + "-" + scenario : undefined}
+        onClick={() => setSelection(expanded ? null : { scenario, view })}>
+        <span>{count}</span>
+        <span className="tracking-count-chevron" aria-hidden="true">{expanded ? "▾" : "▸"}</span>
+      </button>
+    );
+  }
 
   function reasonFor({ completed, scenario, result }) {
     if (completed || scenario === "BeforeConsent") return t("measurement.networkUnavailable");
@@ -43,47 +63,46 @@ export default function NetworkMeasurements({ before, reject, accept }) {
             {measurements.map(measurement => {
               const { scenario, counts, method, result } = measurement;
               return (
-                <tr key={scenario}>
-                  <th scope="row"><VisitorChoiceText text={t(`external.phase.${scenario}`)} state={scenario} /></th>
-                  <td className="tracking-numeric">
-                    {counts ? (
-                      <button type="button" className="tracking-count-button"
-                        aria-label={t(`measurement.showRequests.${scenario}`, { count: counts.requestCount })}
-                        title={t(`measurement.showRequests.${scenario}`, { count: counts.requestCount })}
-                        aria-expanded={selected?.scenario === scenario} aria-controls={evidenceId}
-                        onClick={() => setSelectedScenario(selectedScenario === scenario ? null : scenario)}>
-                        {counts.requestCount}
-                      </button>
-                    ) : <span aria-label={t("tracking.unmeasured")}>–</span>}
-                  </td>
-                  {[counts?.domainCount, counts?.externalDomainCount].map((value, index) =>
-                    <td key={index} className="tracking-numeric">{value ?? <span aria-label={t("tracking.unmeasured")}>–</span>}</td>)}
-                  <td>
-                    <span className="tracking-status">{t(counts ? "measurement.status.Completed" : "tracking.unmeasured")}</span>
-                    {(!counts || result?.errorMessage?.trim()) && (
-                      <details className="tracking-diagnostics">
-                        <summary>{t("measurement.diagnostics")}</summary>
-                        {!counts && <p>{reasonFor(measurement)}</p>}
-                        {result?.errorMessage?.trim() && <p lang="en">{result.errorMessage}</p>}
-                      </details>
-                    )}
-                  </td>
-                  <td>{method && method !== "None" ? t(`measurement.choiceMethod.${method}`, {
-                    defaultValue: t("measurement.method.unknown"),
-                  }) : "–"}</td>
-                </tr>
+                <Fragment key={scenario}>
+                  <tr>
+                    <th scope="row"><VisitorChoiceText text={t(`external.phase.${scenario}`)} state={scenario} /></th>
+                    <td className="tracking-numeric">
+                      {countButton(counts?.requestCount, scenario, "all")}
+                    </td>
+                    <td className="tracking-numeric">{counts?.domainCount ?? <span aria-label={t("tracking.unmeasured")}>–</span>}</td>
+                    <td className="tracking-numeric">{countButton(counts?.externalDomainCount, scenario, "external")}</td>
+                    <td>
+                      <span className="tracking-status">{t(counts ? "measurement.status.Completed" : "tracking.unmeasured")}</span>
+                      {(!counts || result?.errorMessage?.trim()) && (
+                        <details className="tracking-diagnostics">
+                          <summary>{t("measurement.diagnostics")}</summary>
+                          {!counts && <p>{reasonFor(measurement)}</p>}
+                          {result?.errorMessage?.trim() && <p lang="en">{result.errorMessage}</p>}
+                        </details>
+                      )}
+                    </td>
+                    <td>{method && method !== "None" ? t(`measurement.choiceMethod.${method}`, {
+                      defaultValue: t("measurement.method.unknown"),
+                    }) : "–"}</td>
+                  </tr>
+                  {selected?.scenario === scenario && selectedRequests.length > 0 && (
+                    <tr className="tracking-network-expanded-row">
+                      <td colSpan={6}>
+                        <section id={evidenceId + "-" + scenario} className="tracking-network-evidence"
+                          aria-label={t(externalOnly ? "measurement.externalDetails" : "measurement.requestDetails")}>
+                          <h4>{externalOnly ? t("measurement.externalHeading", { measurement: t(`external.phase.${scenario}`) })
+                            : t(`network.heading.${scenario}`)}</h4>
+                          <NetworkObservations key={scenario + "-" + selection.view} observations={selectedRequests} scenario={scenario} listOnly />
+                        </section>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
-      <section id={evidenceId} hidden={!selected} className="tracking-measurement-evidence"
-        aria-label={t("measurement.requestDetails")}>
-        {selected && <>
-          <h4>{t(`network.heading.${selected.scenario}`)}</h4>
-          <NetworkObservations key={selected.scenario} observations={selected.requests} scenario={selected.scenario} listOnly />
-        </>}
-      </section>
     </div>
   );
 }

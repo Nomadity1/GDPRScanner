@@ -4,6 +4,8 @@ import { getAcceptResult, getConsentComparisonFindings, getRejectResult } from "
 
 import ConsentStateBadge from "./ConsentStateBadge";
 import CookieDetails from "./CookieDetails";
+import VisitorChoiceText from "./VisitorChoiceText";
+import { cookiesOnlyInMeasurement } from "./cookiesOnlyInMeasurement";
 import NetworkRequestDetails from "./NetworkRequestDetails";
 
 const passiveWordingRuleId = "CONSENT-BANNER-001";
@@ -109,6 +111,8 @@ export default function ConsentFindings({ scanId, scenarioResults, summarizeNetw
 }
 
 function presentedInCookieTable(finding, scenarios) {
+  if (finding.ruleId === "CONSENT-COOKIE-002") return cookiesOnlyInMeasurement(
+    scenarios?.baselineCookies, scenarios?.reject, scenarios?.accept, "Accepted") !== null;
   const source = {
     "CONSENT-COOKIE-001": ["reject", "remainingCookies"],
     "CONSENT-COOKIE-000": ["accept", "addedCookies"],
@@ -132,8 +136,8 @@ function CookieOnlyAfterAccept({ finding, cookies }) {
   const evidenceById = new Map((finding.evidence ?? []).map(item => [item.observationId, item]));
   return (
     <article className="tracking-cookie-only" aria-label={t("cookies.onlyAfterYes.badge")}>
-      <span className="tracking-cookie-only-badge">{t("cookies.onlyAfterYes.badge")}</span>
-      <p>{t("cookies.onlyAfterYes.description", { count: ids.length })}</p>
+      <span className="tracking-cookie-only-badge"><VisitorChoiceText text={t("cookies.onlyAfterYes.badge")} state="Accepted" /></span>
+      <p><VisitorChoiceText text={t("cookies.onlyAfterYes.description", { count: ids.length })} states={["Accepted", "Rejected"]} /></p>
       <details>
         <summary>{t("cookies.showList", { count: ids.length })}</summary>
         <ul className="network-request-list">

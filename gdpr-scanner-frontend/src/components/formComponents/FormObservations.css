@@ -2,6 +2,37 @@
   text-align: center;
   margin-bottom: 16px;
 }
+.form-summary-frame {
+  margin: 0 0 16px;
+}
+.form-summary-title,
+.form-details-title {
+  font-size: 1.2rem;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.form-summary-table {
+  table-layout: fixed;
+}
+.form-card .form-summary-table thead th:first-child {
+  width: 15%;
+  text-align: center;
+}
+.form-summary-table td:first-child {
+  text-align: center;
+}
+.form-summary-table thead th:nth-child(2) {
+  width: 50%;
+}
+.form-summary-table thead th:last-child,
+.form-summary-table tbody td:last-child {
+  width: 35%;
+  text-align: center;
+}
+.form-summary-table tbody td:last-child {
+  font-weight: 700;
+}
 .form-table td,
 .form-table th {
   vertical-align: top;
@@ -9,10 +40,39 @@
 .form-table tbody th {
   font-weight: 400;
 }
-.consent-card .form-table thead th:first-child {
+.form-table thead th:first-child,
+.form-table tbody th:first-child {
+  text-align: center;
+}
+.form-card .form-table thead th:first-child {
   width: 12%;
-  min-width: 7rem;
-  white-space: nowrap;
+}
+.form-card .form-table thead th:nth-child(2) {
+  width: 38%;
+}
+.form-card .form-table thead th:nth-child(3) {
+  width: 32%;
+}
+.form-card .form-table thead th:nth-child(4) {
+  width: 18%;
+}
+.standalone-fields {
+  margin-top: 20px;
+}
+.standalone-fields-table td {
+  vertical-align: top;
+}
+.standalone-fields h3 {
+  margin-bottom: 12px;
+}
+.form-card .standalone-fields-table thead th:first-child {
+  width: 44%;
+}
+.standalone-fields-table thead th:nth-child(2) {
+  width: 38%;
+}
+.standalone-fields-table thead th:nth-child(3) {
+  width: 18%;
 }
 .form-fields {
   margin: 0;

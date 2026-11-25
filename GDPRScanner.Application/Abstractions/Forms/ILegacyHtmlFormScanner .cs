@@ -3,12 +3,12 @@
 namespace GDPRScanner.Application.Abstractions.Forms
 {
     // Defines how the application requests form detection
-    public interface IFormScanner
+    public interface ILegacyHtmlFormScanner
     {
-        Task<IReadOnlyList<FormObservation>> CreateFormObservation(
+        Task<IReadOnlyList<FormObservation>> CreateFormObservationAsync(
             Guid scanId,
-            string url, 
-            string renderedHtml, 
+            string pageUrl,
+            string renderedHtml,
             CancellationToken cancellationToken = default);
     }
 }

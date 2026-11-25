@@ -7,9 +7,9 @@ using GDPRScanner.Infrastructure.Scanning.Forms;
 namespace GDPRScanner.Infrastructure.Tests.Forms;
 
 // Class to test that FormScanner finds and describes forms and form fields correctly, including their attributes and classification
-public class FormScannerTests
+public class LegacyHtmlFormScannerTests
 {
-    private readonly FormScanner _scanner =
+    private readonly LegacyHtmlFormScanner _legacyHtmlscanner =
         new(new FormFieldClassifier());
 
     private const string PageUrl = "https://example.com/contact";
@@ -35,7 +35,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -61,7 +61,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -89,7 +89,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -113,7 +113,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -139,7 +139,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -161,7 +161,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -193,7 +193,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -226,7 +226,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -260,7 +260,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -285,7 +285,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -320,7 +320,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -347,7 +347,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -380,7 +380,7 @@ public class FormScannerTests
             """;
 
         // Act
-        var result = await _scanner.CreateFormObservation(
+        var result = await _legacyHtmlscanner.CreateFormObservationAsync(
             scanId, PageUrl, html);
 
         // Assert
@@ -419,7 +419,7 @@ public class FormScannerTests
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => _scanner.CreateFormObservation(
+            () => _legacyHtmlscanner.CreateFormObservationAsync(
                 scanId,
                 PageUrl,
                 html,

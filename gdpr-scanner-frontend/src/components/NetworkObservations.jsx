@@ -2,15 +2,8 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import NetworkRequestDetails from "./NetworkRequestDetails";
 import { countNetworkRequests } from "./countNetworkRequests";
+import { summarizeNetworkRequests } from "./summarizeNetworkRequests";
 import "./NetworkObservations.css";
-
-const reviewOrder = ["analytics", "advertising", "consentManagement"];
-const domainKey = request => request.domain?.toLowerCase() || null;
-const serviceNames = {
-  googleAnalyticsCollection: "Google Analytics",
-  googleAdSenseScript: "Google AdSense",
-  cookiebotScript: "Cookiebot",
-};
 
 function groupRequests(requests, keyOf) {
   const groups = new Map();
@@ -22,24 +15,14 @@ function groupRequests(requests, keyOf) {
   return groups;
 }
 
-function reviewReason(request, scenario) {
-  const kind = request.assessment?.kind;
-  if (kind === "consentManagement") return kind;
-  if (scenario === "Accepted") return null;
-  if (kind === "analytics" || kind === "advertising") return kind;
-  return null;
-}
-
-function Requests({ requests, scenario, showDomain = false, showParty = true }) {
+function Requests({ requests, scenario }) {
   return (
     <ul className="network-request-list">
       {requests.map(request => (
         <li key={request.id}>
           <NetworkRequestDetails
             request={request}
-            showDomain={showDomain}
             showConsent={request.consentState !== scenario}
-            showParty={showParty}
           />
         </li>
       ))}
@@ -47,7 +30,7 @@ function Requests({ requests, scenario, showDomain = false, showParty = true }) 
   );
 }
 
-function DomainRequests({ domain, requests, scenario, showParty = true }) {
+function DomainRequests({ domain, requests, scenario }) {
   const { t } = useTranslation();
   const count = countNetworkRequests(requests);
   const byResourceType = groupRequests(requests, request => request.resourceType || "other");
@@ -65,26 +48,25 @@ function DomainRequests({ domain, requests, scenario, showParty = true }) {
       </ul>
       <details className="network-domain-requests">
         <summary>{t("network.showRequests", { count })}</summary>
-        <Requests requests={requests} scenario={scenario} showParty={showParty} />
+        <Requests requests={requests} scenario={scenario} />
       </details>
     </details>
   );
 }
 
-export default function NetworkObservations({ observations = [], scenario = "BeforeConsent" }) {
+export default function NetworkObservations({ observations = [], scenario = "BeforeConsent", listOnly = false }) {
   const { t, i18n } = useTranslation();
   const headingId = useId();
-  const requestsByDomain = groupRequests(observations, domainKey);
-  const externalDomains = [...requestsByDomain].filter(([domain, requests]) =>
-    domain && requests.some(request => request.partyType === "ThirdParty"));
-  const domainCount = requestsByDomain.size - Number(requestsByDomain.has(null));
-  const requestCount = countNetworkRequests(observations);
-  const byReview = groupRequests(observations, request => reviewReason(request, scenario));
-  const otherExternal = groupRequests(
-    (byReview.get(null) ?? []).filter(request => request.partyType === "ThirdParty"),
-    domainKey,
+  const { requestsByDomain, requestCount, domainCount, externalDomainCount } = summarizeNetworkRequests(observations);
+  const domainList = [...requestsByDomain].sort(([, a], [, b]) => countNetworkRequests(b) - countNetworkRequests(a))
+    .map(([domain, requests]) => (
+      <DomainRequests key={domain ?? ""} domain={domain} requests={requests} scenario={scenario} />
+    ));
+  if (listOnly) return (
+    <div lang={i18n.resolvedLanguage}>
+      {observations.length === 0 ? <p>{t("network.empty")}</p> : domainList}
+    </div>
   );
-  const requestLabel = requests => t("external.requests", { count: countNetworkRequests(requests) });
 
   return (
     <section lang={i18n.resolvedLanguage} aria-labelledby={headingId}>
@@ -92,57 +74,14 @@ export default function NetworkObservations({ observations = [], scenario = "Bef
       <p className="network-summary">
         {t("external.requests", { count: requestCount })} ·{" "}
         {t("network.domains", { count: domainCount })} ·{" "}
-        {t("network.externalDomains", { count: externalDomains.length })}
+        {t("network.externalDomains", { count: externalDomainCount })}
       </p>
       {observations.length === 0 && <p>{t("network.empty")}</p>}
-
-      {reviewOrder.some(reason => byReview.has(reason)) && (
-        <div className="network-review">
-          <h3>{t("network.review")}</h3>
-          {reviewOrder.map(reason => {
-            const requests = byReview.get(reason);
-            if (!requests?.length) return null;
-
-            return (
-              <div key={reason}>
-                <h4>{t(`network.review.${reason}`)}</h4>
-                {[...groupRequests(requests, domainKey)].map(([domain, related]) => {
-                  const service = related.map(request => serviceNames[request.assessment?.reasonCode]).find(Boolean);
-                  return (
-                    <details className="network-review-entry" key={domain ?? ""}>
-                      <summary>
-                        {service && <strong>{service} · </strong>}
-                        <span>{domain ?? t("network.unknownDomain")}</span>
-                        <span className="network-review-timing">
-                          {t(`network.observed.${scenario}`)} · {requestLabel(related)}
-                        </span>
-                      </summary>
-                      <Requests requests={related} scenario={scenario} showDomain />
-                    </details>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {otherExternal.size > 0 && (
-        <div className="network-other-external">
-          <h3>{t("network.otherExternal")}</h3>
-          {[...otherExternal].map(([domain, requests]) => (
-            <DomainRequests key={domain ?? ""} domain={domain} requests={requests} scenario={scenario} showParty={false} />
-          ))}
-        </div>
-      )}
 
       {observations.length > 0 && (
         <details className="network-request-details">
           <summary>{t("network.all", { count: requestCount })}</summary>
-          {[...requestsByDomain].sort(([, a], [, b]) => countNetworkRequests(b) - countNetworkRequests(a))
-            .map(([domain, requests]) => (
-              <DomainRequests key={domain ?? ""} domain={domain} requests={requests} scenario={scenario} />
-            ))}
+          {domainList}
         </details>
       )}
     </section>

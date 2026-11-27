@@ -221,7 +221,10 @@ export default function ScanStatus({ scanId, children }) {
   if (status === "Running" && phaseMessage) message = phaseMessage;
   if (cancellationPending && !finishedStatuses.has(status))
     message = t("scan.status.Cancelling");
-  if (status === "Failed" && errorMessage) message = errorMessage;
+  if (status === "Failed" && errorMessage) {
+    message = errorMessage.trim() === "The scan exceeded the time limit."
+      ? t("scan.error.timeLimit") : errorMessage;
+  }
 
   return (
     <div className="scan-status" data-status={status}>

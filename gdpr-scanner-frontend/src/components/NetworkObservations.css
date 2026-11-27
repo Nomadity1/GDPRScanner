@@ -1,19 +1,8 @@
 .network-summary { margin: 0 0 16px; color: var(--muted); }
-.network-review {
-  padding: 12px 16px;
-  margin-bottom: 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.network-review h3 { margin: 0; }
-.network-review h4 { margin: 10px 0 3px; font-size: .925rem; }
 .network-request-details { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; }
-.network-review, .network-other-external, .network-request-details, .network-request { overflow-wrap: anywhere; }
-.network-review summary, .network-domain > summary, .network-request-details summary, .network-request summary { cursor: pointer; }
-.network-review-entry, .network-domain { margin-top: 6px; }
-.network-review-timing { display: block; margin-inline-start: 16px; color: var(--muted); font-size: .875rem; }
-.network-other-external { margin-bottom: 16px; }
-.network-other-external h3 { margin: 0 0 6px; }
+.network-request-details, .network-request { overflow-wrap: anywhere; }
+.network-domain > summary, .network-request-details summary, .network-request summary { cursor: pointer; }
+.network-domain { margin-top: 6px; }
 .network-request-details > summary, .network-domain > summary { font-weight: 650; }
 .network-request-list, .network-resource-list { list-style: none; margin: 6px 0; padding-inline-start: 14px; }
 .network-domain-total { margin: 6px 0; padding-inline-start: 14px; font-size: .875rem; }

@@ -22,13 +22,14 @@ test.each([
     policyReferences: [{ serviceName, status: "CategoryMentioned", excerpt: "We share data with analytics providers.",
       sourceUrl: "https://example.com/privacy" }],
   }} />);
+  if (reviewFirst) fireEvent.click(screen.getByRole("button", { name: "Show Review first (1)" }));
   const review = screen.queryByRole("region", { name: "Review first" });
   if (reviewFirst) {
     expect(within(review).getByRole("heading", { name: serviceName })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Other external domains" })).not.toBeInTheDocument();
   } else {
     expect(review).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("View other external domains (1)"));
+    fireEvent.click(screen.getByRole("button", { name: "Show Other external domains (1)" }));
     fireEvent.click(screen.getByText(domain).closest("summary"));
     expect(screen.getByText("The scanner saw requests to Google Analytics only after “Yes” in this scan.")).toBeVisible();
   }
@@ -54,22 +55,21 @@ test("shows known purposes beside the domain and keeps other domains neutral", (
     }],
   }} />);
 
+  fireEvent.click(screen.getByRole("button", { name: "Show Other external domains (2)" }));
   const cookieSummary = screen.getByText(cookieConsent.domain).closest("summary");
-  const showOtherDomains = screen.getByText("View other external domains (2)");
-  expect(cookieSummary).not.toBeVisible();
-  fireEvent.click(showOtherDomains);
   expect(within(cookieSummary).getByText("Cookiebot")).toBeVisible();
   expect(within(cookieSummary).getByText("Consent management")).toBeVisible();
   expect(within(screen.getByText(unknown.domain).closest("summary")).queryByText("Consent management")).not.toBeInTheDocument();
-  expect(screen.getByText("Needs review").nextElementSibling).toHaveTextContent(/^0$/);
+  expect(screen.getByRole("button", { name: "Show Review first (0)" })).toHaveTextContent("0");
   fireEvent.click(cookieSummary);
   expect(screen.getByText("The service is mentioned in the privacy policy").closest("p"))
     .toHaveTextContent("Policy check: The service is mentioned in the privacy policy");
   expect(screen.getByText("We use Cookiebot to store your choices.")).not.toBeVisible();
   fireEvent.click(screen.getByText("View excerpt"));
   expect(screen.getByText("We use Cookiebot to store your choices.")).toBeVisible();
-  fireEvent.click(showOtherDomains);
-  expect(cookieSummary).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show Review first (0)" }));
+  expect(cookieSummary).not.toBeInTheDocument();
+  expect(screen.getByText("No services or domains were marked for priority review.")).toBeVisible();
 });
 
 test("distinguishes an empty no-choice measurement from missing or failed measurements", async () => {
@@ -103,14 +103,15 @@ test("distinguishes an empty no-choice measurement from missing or failed measur
   render(<TrackingOverview scanId="partial" />);
 
   const table = within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" }));
-  const noChoiceRow = within(table.getByRole("row", { name: /Without the visitor making a choice/ }));
+  const noChoiceRow = within(table.getByRole("row", { name: /Before the choice/ }));
+  fireEvent.click(noChoiceRow.getByText("About the cookie measurement"));
   expect(noChoiceRow.getByText("The scanner checked for cookies on page load and 2 more times while the page was left untouched.")).toBeVisible();
-  expect(noChoiceRow.getByRole("cell")).toHaveTextContent(/^0/);
+  expect(noChoiceRow.getAllByRole("cell")[0]).toHaveTextContent(/^0/);
   expect(noChoiceRow.queryByRole("list")).not.toBeInTheDocument();
   expect(table.getAllByText("Not measured")).toHaveLength(2);
-  const rejectRow = within(table.getByRole("row", { name: /After the visitor said no/ }));
+  const rejectRow = within(table.getByRole("row", { name: /After No/ }));
   expect(rejectRow.getByText("The scanner could not find a usable way to reject cookies.")).toBeVisible();
-  const acceptRow = within(table.getByRole("row", { name: /After the visitor said yes/ }));
+  const acceptRow = within(table.getByRole("row", { name: /After Yes/ }));
   expect(acceptRow.getByText("The result for this step is unavailable.")).toBeVisible();
   expect(await screen.findByText("No link to cookie information was detected on the scanned page.")).toBeVisible();
   expect(await screen.findByText("External connections could not be checked.")).toBeVisible();
@@ -123,7 +124,7 @@ test("distinguishes an empty no-choice measurement from missing or failed measur
   fireEvent.click(disclosure);
   expect(bannerRow.getByText(matchedText)).toBeVisible();
   expect(screen.getAllByText(matchedText)).toHaveLength(1);
-  const comparisons = screen.getByText("Technical details").parentElement;
+  const comparisons = screen.getByText("Technical details").closest("details");
   expect(comparisons).not.toHaveAttribute("open");
   expect(within(comparisons).getByText("Third-party requests observed before consent")).not.toBeVisible();
   expect(api.getConsentComparisonFindings).toHaveBeenCalledExactlyOnceWith("partial", expect.any(AbortSignal));
@@ -145,14 +146,17 @@ test("summarizes observed cookie purposes and keeps individual cookies expandabl
 
   render(<TrackingOverview scanId="no-choice-cookies" />);
 
-  const row = within(await screen.findByRole("row", { name: /Without the visitor making a choice/ }));
-  const purposes = within(row.getByRole("list", { name: "Likely purposes of cookies observed without a visitor choice" }));
-  expect(purposes.getByText("1 likely used for analytics")).toBeVisible();
-  expect(purposes.getByText("1 with an unknown purpose")).toBeVisible();
-  expect(row.getByText("_ga")).not.toBeVisible();
-  fireEvent.click(row.getByText("2"));
-  expect(row.getByText("_ga")).toBeVisible();
-  expect(row.getByText("unidentified")).toBeVisible();
+  const row = within(within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" })).getByRole("row", { name: /Before the choice/ }));
+  expect(row.getByRole("button", { name: /Cookies likely used for analytics/ })).toHaveTextContent("1");
+  expect(row.getByRole("button", { name: /Cookies that need review/ })).toHaveTextContent("1");
+  expect(screen.queryByText("_ga")).not.toBeInTheDocument();
+  fireEvent.click(row.getByRole("button", { name: /Cookies likely used for analytics/ }));
+  const list = within(screen.getByRole("region", { name: "Cookies for selected measurement" }));
+  expect(list.getByText("_ga")).toBeVisible();
+  expect(list.queryByText("unidentified")).not.toBeInTheDocument();
+  fireEvent.click(row.getByRole("button", { name: /Cookies that need review/ }));
+  expect(screen.getByText("unidentified")).toBeVisible();
+  expect(screen.queryByText("_ga")).not.toBeInTheDocument();
 });
 
 test("describes known requests without assuming a result for a missing measurement", async () => {
@@ -180,9 +184,9 @@ test("describes known requests without assuming a result for a missing measureme
 
   render(<TrackingOverview scanId="missing-reject" />);
 
-  const otherExternal = within(await screen.findByRole("region", { name: "Other external domains" }));
-  const vimeoSummary = (await otherExternal.findByText("Vimeo")).closest("summary");
-  fireEvent.click(otherExternal.getByText("View other external domains (2)"));
+  fireEvent.click(await screen.findByRole("button", { name: "Show Other external domains (2)" }));
+  const otherExternal = within(screen.getByRole("region", { name: "Other external domains" }));
+  const vimeoSummary = otherExternal.getByText("Vimeo").closest("summary");
   fireEvent.click(vimeoSummary);
   const vimeo = within(vimeoSummary.closest("details"));
   expect(vimeo.getByText("After Yes")).toBeVisible();
@@ -191,8 +195,8 @@ test("describes known requests without assuming a result for a missing measureme
   const youtube = within(otherExternal.getByText("YouTube").closest("summary"));
   expect(youtube.getByText("Seen through cookies")).toBeVisible();
 
-  const acceptRow = within(screen.getByRole("row", { name: /After the visitor said yes/ }));
-  fireEvent.click(acceptRow.getByText("1"));
+  const acceptRow = within(within(screen.getByRole("table", { name: "Cookie counts by visitor choice" })).getByRole("row", { name: /After Yes/ }));
+  fireEvent.click(acceptRow.getByRole("button", { name: /Cookies that need review/ }));
   expect(screen.getByText("example-cookie")).toBeVisible();
   expect(screen.queryByText("New since the measurement before the choice")).not.toBeInTheDocument();
 });
@@ -210,9 +214,12 @@ test("explains missing accept and reject controls once", async () => {
   render(<TrackingOverview scanId="no-controls" />);
 
   const table = within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" }));
-  expect(table.getAllByRole("rowheader")).toHaveLength(2);
-  const afterRow = within(table.getByRole("row", { name: /After accepting or rejecting/ }));
-  expect(afterRow.getByText("Not measured")).toBeVisible();
-  expect(afterRow.getByText("The scanner found no clear way to accept or reject.")).toBeVisible();
+  expect(table.getAllByRole("rowheader")).toHaveLength(3);
+  const afterNo = within(table.getByRole("row", { name: /After No/ }));
+  const afterYes = within(table.getByRole("row", { name: /After Yes/ }));
+  expect(afterNo.getByText("Not measured")).toBeVisible();
+  expect(afterYes.getByText("Not measured")).toBeVisible();
+  expect(afterNo.getByText("The scanner could not find a usable way to reject cookies.")).toBeVisible();
+  expect(afterYes.getByText("The scanner could not find a clear way to accept cookies.")).toBeVisible();
   expect(await screen.findByText("No link to cookie information was detected on the scanned page.")).toBeVisible();
 });

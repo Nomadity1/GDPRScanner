@@ -182,6 +182,14 @@ builder.Services.AddScoped<IPlaywrightFormScanner, PlaywrightFormScanner>();
 // --------------------------------------------------------------
 // THE SCAN WORKER
 // --------------------------------------------------------------
+// Bound the total scan duration while allowing time for multi-page form scanning.
+builder.Services.AddOptions<ScanWorkerOptions>()
+    .BindConfiguration(ScanWorkerOptions.SectionName)
+    .Validate(options => options.TimeoutSeconds is >= 30 and <= 300,
+        "Scanning:TimeoutSeconds must be between 30 and 300 seconds.")
+    .Validate(options => options.FormTimeoutSeconds is >= 5 and <= 60,
+        "Scanning:FormTimeoutSeconds must be between 5 and 60 seconds.")
+    .ValidateOnStart();
 // Start the background worker that processes queued scans.
 builder.Services.AddHostedService<ScanWorker>();
 // --------------------------------------------------------------

@@ -196,7 +196,7 @@ test.each(["ManualReviewRequired", "NotFound"])(
     render(<PrivacyPolicyResult policy={{ detectionStatus: "Found", analysis: [
       { category: "InternationalTransfers", status },
     ] }} />);
-    expect(screen.getByText("Transfers outside the EU/EEA")).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: /Transfers outside the EU\/EEA/ })).toBeInTheDocument();
     expect(screen.getByText("Needs assessment")).toHaveAttribute("data-status", "ManualReviewRequired");
     expect(screen.queryByText("Not found")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("View details"));

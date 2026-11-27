@@ -18,7 +18,7 @@ function isSavedSummary(result) {
       (item.serviceCategory === null || typeof item.serviceCategory === "string" && item.serviceCategory.trim().length > 0));
 }
 
-export default function ThirdPartyOverviewLoader({ scanId, requestsByState }) {
+export default function ThirdPartyOverviewLoader({ scanId, requestsByState, children }) {
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export default function ThirdPartyOverviewLoader({ scanId, requestsByState }) {
   if (!scanId) return null;
   const current = snapshot?.scanId === scanId ? snapshot : null;
   if (requestsByState) {
-    return <ExternalConnections result={current?.result} requestsByState={requestsByState} loading={!current} />;
+    return <ExternalConnections result={current?.result} requestsByState={requestsByState} loading={!current}>{children}</ExternalConnections>;
   }
   if (!current || current.error) {
     return (

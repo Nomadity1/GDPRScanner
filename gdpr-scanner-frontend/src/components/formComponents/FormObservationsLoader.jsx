@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getFormObservations } from "../../api/scanApi";
 import FormObservations from "./FormObservations";
+import FormInfo from "../FormInfo";
 import "../ConsentResult.css";
 import "./FormObservations.css";
 
@@ -28,6 +29,7 @@ export default function FormObservationsLoader({ scanId }) {
         if (isActive)
           setSnapshot({
             scanId,
+            status: result.status ?? "Completed",
             observations: result.observations,
             findings: result.findings,
             error: null,
@@ -98,10 +100,16 @@ export default function FormObservationsLoader({ scanId }) {
             </svg>
           </span>
           <h2>{t("forms.title")}</h2>
+          <FormInfo />
         </header>
         {!current || current.error ? (
           <p role={current?.error ? "alert" : "status"}>
             {t(current?.error ?? "forms.loading")}
+          </p>
+        ) : current.status !== "Completed" ? (
+          <p role="status">
+            <strong>{t("forms.incomplete.title")}</strong><br />
+            {t(`forms.incomplete.${current.status}`, { defaultValue: t("forms.incomplete.Failed") })}
           </p>
         ) : (
           <>

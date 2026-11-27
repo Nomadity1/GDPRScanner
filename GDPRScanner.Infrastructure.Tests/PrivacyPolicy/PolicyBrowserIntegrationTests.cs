@@ -44,6 +44,29 @@ namespace GDPRScanner.Infrastructure.Tests.PrivacyPolicy;
 public class PolicyBrowserIntegrationTests
 {
     [Fact]
+    public async Task Scanner_FindsPersonalDataLinkRenderedAfterInitialPageLoad()
+    {
+        await using var server = new PolicyTestServer();
+        server.HtmlPages["/late-policy"] = """
+            <html><body><a href="/kontakt">Kontakt</a>
+            <script>
+                setTimeout(() => {
+                    const footer = document.createElement("footer");
+                    footer.innerHTML = '<a href="/om-oss/behandling-av-personuppgifter/">Behandling av personuppgifter</a>';
+                    document.body.append(footer);
+                }, 4000);
+            </script></body></html>
+            """;
+        var scanner = new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var result = await scanner.ScanAsync(Guid.NewGuid(), server.Origin + "/late-policy", timeout.Token);
+
+        Assert.Equal(PolicyDetectionStatus.Found, result.PrivacyPolicyObservation?.DetectionStatus);
+        Assert.Equal(server.Origin + "/om-oss/behandling-av-personuppgifter", result.PrivacyPolicyObservation?.PolicyUrl);
+        Assert.Equal("Behandling av personuppgifter", result.PrivacyPolicyObservation?.MatchedLinkText);
+    }
+
+    [Fact]
     public async Task Scanner_KeepsFooterPolicyLink_WhenScriptsInsertOtherLinks()
     {
         await using var server = new PolicyTestServer();

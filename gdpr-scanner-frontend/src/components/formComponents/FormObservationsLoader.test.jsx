@@ -46,7 +46,7 @@ test("translates form results without fetching them again when the language chan
 
     expect(screen.getByRole("heading", { name: "Formulär" })).toBeVisible();
     expect(screen.getByText("Formulär hittades")).toBeVisible();
-    expect(screen.getByRole("columnheader", { name: "Fält" })).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "Formulärfält" })).toBeVisible();
     expect(screen.getByRole("rowheader", { name: "1" })).toBeVisible();
     expect(
       screen.queryByRole("table", { name: "Fristående inmatningsfält" }),

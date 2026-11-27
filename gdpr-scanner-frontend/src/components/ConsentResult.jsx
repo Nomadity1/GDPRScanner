@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import "./ConsentResult.css";
+import CookieBannerInfo from "./CookieBannerInfo";
 
 function controlStatus(detected) {
   if (typeof detected !== "boolean") return "NotChecked";
@@ -34,6 +35,7 @@ export default function ConsentResult({ consent, loading = false, requestError, 
       <header className="consent-card-heading">
         <span className="consent-card-icon" aria-hidden="true"><span className="consent-cookie-icon" /></span>
         <h3 id={headingId}>{t("banner.title")}</h3>
+        <CookieBannerInfo />
       </header>
       {loading ? <p role="status">{t("banner.loading")}</p> : (
         <div className="consent-table-frame">

@@ -14,6 +14,9 @@ namespace GDPRScanner.Shared.DTOs.Forms
         public string? Placeholder { get; init; }
         public string? Label { get; init; }
         public bool IsRequired { get; init; }
+        public string? RequiredSource { get; init; }
+        public string? RequiredScope { get; init; }
+        public bool? IsVisible { get; init; }
         public string? Category { get; init; } = "Unknown"; // Default value 
     }
 }

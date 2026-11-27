@@ -65,6 +65,22 @@ namespace GDPRScanner.Api.Controllers.Forms
                         Action = form.Action,
                         Method = form.Method,
                         IsStandalone = form.IsStandalone,
+                        PageLanguage = form.PageLanguage,
+                        LanguageFallbackFrom = form.LanguageFallbackFrom,
+                        Identification = form.Identification is { } identity ? new FormIdentificationDto
+                        {
+                            Name = identity.Name,
+                            NameSource = identity.NameSource,
+                            Purpose = identity.Purpose,
+                            PurposeSource = identity.PurposeSource,
+                            Evidence = identity.Evidence
+                        } : null,
+                        PrivacyInformationCheckCompleted = form.PrivacyInformationCheckCompleted,
+                        PrivacyLinkFound = form.PrivacyLinkFound,
+                        PrivacyTextFound = form.PrivacyTextFound,
+                        AssociationIsUnclear = form.AssociationIsUnclear,
+                        PrivacyInformationUrl = form.PrivacyInformation?.PolicyUrl,
+                        PrivacyInformationExcerpt = form.PrivacyInformationExcerpt,
                         FieldObservations = [.. form.FieldObservations.Select(field => new FormFieldObservationDto
                         {
                             FormFieldId = field.FormFieldId,
@@ -74,6 +90,10 @@ namespace GDPRScanner.Api.Controllers.Forms
                             Autocomplete = field.Autocomplete,
                             Placeholder = field.Placeholder,
                             Label = field.Label,
+                            IsRequired = field.IsRequired,
+                            RequiredSource = field.RequiredSource,
+                            RequiredScope = field.RequiredScope,
+                            IsVisible = field.IsVisible,
                             Category = field.Category.ToString()
                         })],
                     })],

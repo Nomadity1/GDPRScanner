@@ -9,6 +9,16 @@ namespace GDPRScanner.Shared.DTOs.Forms
         public string? Action { get; init; }
         public string? Method { get; init; }
         public bool IsStandalone { get; init; }
+        public FormIdentificationDto? Identification { get; init; }
+        public string? PageLanguage { get; init; }
+        public string? LanguageFallbackFrom { get; init; }
+
+        public bool PrivacyInformationCheckCompleted { get; init; }
+        public bool PrivacyLinkFound { get; init; }
+        public bool PrivacyTextFound { get; init; }
+        public bool AssociationIsUnclear { get; init; }
+        public string? PrivacyInformationUrl { get; init; }
+        public string? PrivacyInformationExcerpt { get; init; }
 
         // Canonical property used by the frontend.
         public IReadOnlyList<FormFieldObservationDto> FieldObservations { get; init; } = [];

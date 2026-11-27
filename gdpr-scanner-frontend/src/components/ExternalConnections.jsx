@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import NetworkRequestDetails from "./NetworkRequestDetails";
 import ExternalConnectionsInfo from "./ExternalConnectionsInfo";
+import ResultSummaryCards from "./ResultSummaryCards";
 import { countNetworkRequests } from "./countNetworkRequests";
 import "./ConsentResult.css";
 import "./ExternalConnections.css";
@@ -372,18 +373,10 @@ export default function ExternalConnections({ result, requestsByState = {}, load
         <p>{t(loading ? "external.loading" : "external.unavailable")}</p>
       ) : (
         <>
-          <div className="external-counts" role="group" aria-label={t("external.views")}>
-            {summaries.map(([key, label, count]) => (
-              <button type="button" className="external-count-button" key={key}
-                aria-pressed={view === key} aria-expanded={view === key}
-                aria-controls={view === key ? panelId : undefined}
-                aria-label={t("external.showView", { view: t(label), count })}
-                onClick={() => setSelection(current => current === key ? null : key)}>
-                <span id={view === key ? headingId : undefined} className="external-count-label">{t(label)}</span>
-                <strong className="external-count-number">{count}</strong>
-              </button>
-            ))}
-          </div>
+          <ResultSummaryCards selected={view} onSelect={setSelection} panelId={panelId} headingId={headingId}
+            label={t("external.views")} items={summaries.map(([key, label, count]) => ({
+              key, label: t(label), count, accessibleLabel: t("external.showView", { view: t(label), count }),
+            }))} />
           {view && <section id={panelId} className="external-view-panel" aria-labelledby={headingId}>
             {view === "other" && !empty && <p className="external-secondary">{t("external.otherIntro")}</p>}
             {empty ? <p>{t(emptyMessages[view])}</p> : view === "review" ? (

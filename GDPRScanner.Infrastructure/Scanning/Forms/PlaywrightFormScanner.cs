@@ -51,6 +51,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
 
                 // Get the form at index i
                 var form = forms.Nth(i);
+                var configuration = await FormDomMetadata.ReadConfigurationAsync(form, cancellationToken);
 
                 // Create an observation (FormObservation object)
                 var formObservation = new FormObservation
@@ -82,12 +83,15 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                     var fieldObservation = await CreateFieldObservationAsync(
                         scanId,
                         field,
-                        page,
+                        configuration,
                         cancellationToken);
 
                     // Add the field observation to the form observation
                     formObservation.FieldObservations.Add(fieldObservation);
                 }
+                await FormPrivacyInformationScanner.ObserveAsync(form, formObservation, cancellationToken);
+                await FormIdentityScanner.ObserveAsync(form, formObservation, cancellationToken, configuration.Name);
+
                 // Add the form observation to the list of form observations
                 formObservationList.Add(formObservation);
             }
@@ -118,7 +122,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                     var fieldObservation = await CreateFieldObservationAsync(
                         scanId,
                         field,
-                        page,
+                        null,
                         cancellationToken);
                     detachedObservation.FieldObservations.Add(fieldObservation);
                 }
@@ -155,72 +159,29 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                 ? "GET"
                 : method.Trim().ToUpperInvariant();
         }
-        // ... to get the type of a field
-        private static async Task<string> GetFieldTypeAsync(ILocator field)
-        {
-            // Collect tag names for type identification 
-            var tagName = await field.EvaluateAsync<string>("element => element.tagName.toLowerCase()");
-            // Text areas
-            if (tagName == "textarea") return "textarea";
-            // Selection fields
-            if (tagName == "select")
-            {
-                // Multiple choice selection fields
-                var isMultiple = await field.GetAttributeAsync("multiple");
-                return isMultiple != null ? "select-multiple" : "select-one";
-            }
-            // Free text input fields
-            var type = await field.GetAttributeAsync("type");
-            return string.IsNullOrWhiteSpace(type) ? "text" : type.Trim().ToLowerInvariant();
-        }
-        // ... to get the label associated with a field
-        private static async Task<string?> GetFieldLabelAsync(ILocator field, IPage page)
-        {
-            var id = await field.GetAttributeAsync("id");
-
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                var labels = page.Locator($"label[for='{id}']");
-                var labelCount = await labels.CountAsync();
-
-                for (var i = 0; i < labelCount; i++)
-                {
-                    var labelText = (await labels.Nth(i).InnerTextAsync()).Trim();
-                    if (!string.IsNullOrWhiteSpace(labelText))
-                    {
-                        return labelText;
-                    }
-                }
-            }
-
-            var parentLabel = field.Locator("xpath=ancestor::label[1]");
-            if (await parentLabel.CountAsync() > 0)
-            {
-                var parentLabelText = (await parentLabel.InnerTextAsync()).Trim();
-                return string.IsNullOrWhiteSpace(parentLabelText) ? null : parentLabelText;
-            }
-
-            return null;
-        }
         // ... to create and classify field observations 
         private async Task<FormFieldObservation> CreateFieldObservationAsync(
             Guid scanId,
             ILocator field,
-            IPage page,
+            FormConfiguration? configuration,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            var metadata = await FormDomMetadata.ReadFieldAsync(field, configuration, cancellationToken);
             var fieldObservation = new FormFieldObservation
             {
                 ScanId = scanId,
-                FieldName = await field.GetAttributeAsync("name"),
-                HtmlId = await field.GetAttributeAsync("id"),
-                FieldType = await GetFieldTypeAsync(field),
-                Autocomplete = await field.GetAttributeAsync("autocomplete"),
-                Placeholder = await field.GetAttributeAsync("placeholder"),
-                Label = await GetFieldLabelAsync(field, page),
-                IsRequired = await field.GetAttributeAsync("required") is not null
+                FieldName = metadata.FieldName,
+                HtmlId = metadata.HtmlId,
+                FieldType = metadata.FieldType,
+                Autocomplete = metadata.Autocomplete,
+                Placeholder = metadata.Placeholder,
+                Label = metadata.Label,
+                IsRequired = metadata.IsRequired,
+                RequiredSource = metadata.RequiredSource,
+                RequiredScope = metadata.RequiredScope,
+                IsVisible = metadata.IsVisible
             };
 
             var category = _classifier.Classify(fieldObservation);
@@ -235,6 +196,9 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                 Placeholder = fieldObservation.Placeholder,
                 Label = fieldObservation.Label,
                 IsRequired = fieldObservation.IsRequired,
+                RequiredSource = fieldObservation.RequiredSource,
+                RequiredScope = fieldObservation.RequiredScope,
+                IsVisible = fieldObservation.IsVisible,
                 Category = category
             };
         }

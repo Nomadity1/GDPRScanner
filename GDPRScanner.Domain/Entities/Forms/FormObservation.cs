@@ -20,6 +20,10 @@ namespace GDPRScanner.Domain.Entities.Forms
         // Identifies synthetic observations containing fields outside form elements.
         public bool IsStandalone { get; set; }
 
+        public FormIdentification? Identification { get; set; }
+        public string? PageLanguage { get; set; }
+        public string? LanguageFallbackFrom { get; set; }
+
         // List of identified form fields
         public List<FormFieldObservation> FieldObservations { get; init; }
             = [];
@@ -32,6 +36,9 @@ namespace GDPRScanner.Domain.Entities.Forms
         public bool AssociationIsUnclear { get; set; }
 
         public bool PrivacyInformationCheckCompleted { get; set; }
+
+        // A short DOM excerpt; this is an observation, not a policy content assessment.
+        public string? PrivacyInformationExcerpt { get; set; }
 
         // Privacy information associated with the form
         public PrivacyPolicyObservation? PrivacyInformation { get; set; }

@@ -32,5 +32,6 @@
 
   <ItemGroup>
     <None Update="Fixtures\*.pdf" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

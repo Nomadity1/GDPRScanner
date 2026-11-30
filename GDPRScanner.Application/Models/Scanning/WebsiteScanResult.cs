@@ -35,6 +35,7 @@ public sealed class WebsiteScanResult
     ///============================= Form Observations =============================///
     // Completed preserves compatibility for existing scanner implementations.
     public FormScanStatus FormStatus { get; init; } = FormScanStatus.Completed;
+    public IReadOnlyList<BookingObservation> BookingObservations { get; init; } = [];
 
     public IReadOnlyList<FormObservation> FormObservations { get; init; }
     = Array.Empty<FormObservation>();

@@ -118,8 +118,8 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(forms.getByRole("button", { name: "About forms" }).closest("header"))
     .toContainElement(forms.getByRole("heading", { name: "Forms" }));
   const policy = within(await screen.findByRole("region", { name: "Privacy policy", exact: true }));
-  expect(await forms.findByRole("rowheader", { name: "1" })).toBeVisible();
-  expect(forms.getByText("Forms detected", { selector: ".consent-table-status" })).toBeVisible();
+  expect(await forms.findByRole("button", { name: "Form 1" })).toBeVisible();
+  expect(forms.getByRole("button", { name: "Show Forms found (1)" })).toBeVisible();
   expect(policy.queryByText("Forms detected")).not.toBeInTheDocument();
   expect(policy.getByRole("heading", { name: "Privacy policy link not detected" })).toBeVisible();
   expect(forms.queryByRole("heading", { name: "Privacy policy link not detected" })).not.toBeInTheDocument();

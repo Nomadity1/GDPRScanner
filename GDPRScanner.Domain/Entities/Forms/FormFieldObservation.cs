@@ -18,6 +18,9 @@ namespace GDPRScanner.Domain.Entities.Forms
         public string? Placeholder { get; init; }
         public string? Label { get; init; }
         public bool IsRequired { get; init; }
+        public string? RequiredSource { get; init; }
+        public string? RequiredScope { get; init; }
+        public bool? IsVisible { get; init; }
 
         // Category of the form field
         public FormFieldCategory Category { get; init; } = FormFieldCategory.Unknown;

@@ -13,7 +13,8 @@ namespace GDPRScanner.Api.Controllers.Forms
     public sealed class FormController(
         IScanStateStore scanStateStore,
         IFormObservationStore formStore,
-        IFindingStore findingStore) : ControllerBase
+        IFindingStore findingStore,
+        IBookingObservationStore? bookingStore = null) : ControllerBase
     {
         private readonly IScanStateStore _scanStateStore = scanStateStore;
         private readonly IFormObservationStore _formStore = formStore;
@@ -35,6 +36,8 @@ namespace GDPRScanner.Api.Controllers.Forms
             {
                 // Retrieve observations from form observation storage
                 var observations = await _formStore.GetFormObservationsAsync(scanId, cancellationToken);
+
+                var bookings = bookingStore is null ? [] : await bookingStore.GetAsync(scanId, cancellationToken);
 
                 // Retrieve findings and keep only form-related rules
                 var findings = await _findingStore.GetAsync(scanId, cancellationToken);
@@ -65,6 +68,24 @@ namespace GDPRScanner.Api.Controllers.Forms
                         Action = form.Action,
                         Method = form.Method,
                         IsStandalone = form.IsStandalone,
+                        IsEmbedded = form.IsEmbedded,
+                        FrameUrl = form.FrameUrl,
+                        PageLanguage = form.PageLanguage,
+                        LanguageFallbackFrom = form.LanguageFallbackFrom,
+                        Identification = form.Identification is { } identity ? new FormIdentificationDto
+                        {
+                            Name = identity.Name,
+                            NameSource = identity.NameSource,
+                            Purpose = identity.Purpose,
+                            PurposeSource = identity.PurposeSource,
+                            Evidence = identity.Evidence
+                        } : null,
+                        PrivacyInformationCheckCompleted = form.PrivacyInformationCheckCompleted,
+                        PrivacyLinkFound = form.PrivacyLinkFound,
+                        PrivacyTextFound = form.PrivacyTextFound,
+                        AssociationIsUnclear = form.AssociationIsUnclear,
+                        PrivacyInformationUrl = form.PrivacyInformation?.PolicyUrl,
+                        PrivacyInformationExcerpt = form.PrivacyInformationExcerpt,
                         FieldObservations = [.. form.FieldObservations.Select(field => new FormFieldObservationDto
                         {
                             FormFieldId = field.FormFieldId,
@@ -74,8 +95,22 @@ namespace GDPRScanner.Api.Controllers.Forms
                             Autocomplete = field.Autocomplete,
                             Placeholder = field.Placeholder,
                             Label = field.Label,
+                            IsRequired = field.IsRequired,
+                            RequiredSource = field.RequiredSource,
+                            RequiredScope = field.RequiredScope,
+                            IsVisible = field.IsVisible,
                             Category = field.Category.ToString()
                         })],
+                    })],
+                    BookingObservations = [.. bookings.Select(booking => new BookingObservationDto
+                    {
+                        Id = booking.Id, SourcePageUrl = booking.SourcePageUrl, SourcePageUrls = booking.SourcePageUrls,
+                        Kind = booking.Kind, Label = booking.Label, TargetUrl = booking.TargetUrl,
+                        ElementTag = booking.ElementTag, ElementRole = booking.ElementRole, TargetSource = booking.TargetSource,
+                        ProviderName = booking.ProviderName, IsExternal = booking.IsExternal,
+                        Purpose = booking.Purpose, PurposeSource = booking.PurposeSource,
+                        InspectionStatus = booking.InspectionStatus, RelatedFormIds = booking.RelatedFormIds,
+                        PageLanguage = booking.PageLanguage, LanguageFallbackFrom = booking.LanguageFallbackFrom
                     })],
                     Findings = [.. formFindings.Select(finding => new FindingDto
                     {

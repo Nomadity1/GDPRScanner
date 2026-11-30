@@ -4,8 +4,24 @@
   --external-tab-radius: 10px;
 }
 .form-results-intro { margin: 0 0 14px; }
-.form-results .form-summary-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-results .form-summary-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .form-view-panel { min-width: 0; }
+.booking-table { width: 100%; min-width: 16rem; table-layout: fixed; }
+.form-card .booking-table > thead > tr > th:first-child { width: 38%; }
+.form-card .booking-table > thead > tr > th:nth-child(2) { width: 22%; }
+.form-card .booking-table > thead > tr > th:last-child { width: 40%; }
+.booking-table th, .booking-table td { overflow-wrap: anywhere; }
+.booking-detail p { margin: 8px 0; }
+.booking-detail h4 { margin: 16px 0 8px; }
+.booking-table td { vertical-align: top; }
+.booking-detail .form-source-link { margin-right: 16px; }
+.booking-destination + .booking-destination { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); }
+.booking-form-references { display: grid; justify-items: start; margin-top: 10px; gap: 6px; }
+.booking-routes { margin-top: 18px; }
+.booking-routes > summary { color: #303c9d; font-weight: 650; cursor: pointer; }
+.booking-routes > summary:focus-visible { outline: 2px solid #303c9d; outline-offset: 3px; }
+.booking-routes .booking-destination { padding: 12px; background: #f3f6fc; border-radius: 8px; }
+.booking-destination .form-metadata + .form-metadata { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .form-table-label-short { display: none; }
 .form-overview-frame, .form-field-frame { overflow-x: auto; }
 .form-overview-table { min-width: 30rem; }
@@ -76,6 +92,11 @@
 .form-assessment li[data-type="ManualReviewRequired"] { color: #694092; }
 .form-muted { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
 @media (max-width: 650px) {
+  .booking-table { font-size: .8125rem; }
+  .form-card .booking-table > thead > tr > th:first-child { width: 38%; }
+  .form-card .booking-table > thead > tr > th:nth-child(2) { width: 34%; }
+  .form-card .booking-table > thead > tr > th:last-child { width: 28%; }
+  .booking-table > tbody > tr > th { font-size: .8125rem; }
   .form-results .form-summary-cards { grid-template-columns: 1fr; }
   .form-overview-table { min-width: 16rem; table-layout: fixed; font-size: .8125rem; }
   .form-card .form-overview-table > thead > tr > th:first-child { width: 40%; }

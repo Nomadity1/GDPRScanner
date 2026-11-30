@@ -183,6 +183,25 @@ public sealed class FormLanguageCrawlTests
     private static string Page(string language, string body) =>
         $"<html lang='{language}'><body><a href='#privacy'>Privacy Policy</a>{body}</body></html>";
 
+    [Fact]
+    public async Task SwedishBookingLinksAreMergedAcrossPagesAndDoNotBecomeEnglishForms()
+    {
+        await using var server = new PolicyTestServer();
+        const string booking = "<a href='https://www.bokadirekt.se/places/test'>Boka tid</a>";
+        server.HtmlPages["/"] = Page("sv", booking + "<a href='/kontakt'>Kontakt</a><a href='/en/home'>English</a>");
+        server.HtmlPages["/kontakt"] = Page("sv", booking);
+        server.HtmlPages["/en/home"] = Page("en", Form);
+        var result = await Scan(server, new RecordingForms());
+        Assert.Equal(FormScanStatus.Completed, result.FormStatus);
+        Assert.DoesNotContain(result.FormObservations, form => !form.IsStandalone);
+        var link = Assert.Single(result.BookingObservations);
+        Assert.Equal("Bokadirekt", link.ProviderName);
+        Assert.Equal("sv", link.PageLanguage);
+        Assert.Null(link.LanguageFallbackFrom);
+        Assert.Equal(2, link.SourcePageUrls.Count);
+        Assert.DoesNotContain("/en/home", server.ReceivedPaths);
+    }
+
     private static async Task<GDPRScanner.Application.Models.Scanning.WebsiteScanResult> Scan(
         PolicyTestServer server, RecordingForms recording, string path = "/")
     {

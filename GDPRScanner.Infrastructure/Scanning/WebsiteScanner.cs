@@ -162,6 +162,7 @@ public class WebsiteScanner : IWebsiteScanner
         PrivacyPolicyLinkCandidate[] candidates;
         PrivacyPolicyObservation policyObservation;
         IReadOnlyList<FormObservation> formObservations = Array.Empty<FormObservation>();
+        IReadOnlyList<BookingObservation> bookingObservations = [];
         var formStatus = FormScanStatus.NotAttempted;
         string finalUrl;
 
@@ -261,7 +262,10 @@ public class WebsiteScanner : IWebsiteScanner
             {
                 await ReportPhaseAsync(ScanPhase.ScanningForms, cancellationToken);
                 using var formStage = new ScanStage(_logger, scanId, "Form discovery across pages");
-                (formObservations, formStatus) = await RunFormSearchAsync(browser, scanId, finalUrl, cancellationToken);
+                var search = await RunFormSearchAsync(browser, scanId, finalUrl, cancellationToken);
+                formObservations = search.Observations.Forms;
+                bookingObservations = search.Observations.Bookings;
+                formStatus = search.Status;
             }
 
             // ***********************************************************************
@@ -298,6 +302,7 @@ public class WebsiteScanner : IWebsiteScanner
                 RejectResult = rejectResult,
                 AcceptResult = acceptResult,
                 FormObservations = formObservations,
+                BookingObservations = bookingObservations,
                 FormStatus = formStatus
             };
         }
@@ -309,13 +314,15 @@ public class WebsiteScanner : IWebsiteScanner
     // HELPER METHODS
 
     // Isolate the form deadline and browser context from baseline and consent measurements.
-    private async Task<(IReadOnlyList<FormObservation> Observations, FormScanStatus Status)> RunFormSearchAsync(
+    private sealed record FormSearchObservations(IReadOnlyList<FormObservation> Forms, IReadOnlyList<BookingObservation> Bookings);
+
+    private async Task<(FormSearchObservations Observations, FormScanStatus Status)> RunFormSearchAsync(
         IBrowser browser, Guid scanId, string pageUrl, CancellationToken scanToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(scanToken);
         deadline.CancelAfter(_formBudget);
         IBrowserContext? context = null;
-        Task<IReadOnlyList<FormObservation>>? operation = null;
+        Task<FormSearchObservations>? operation = null;
         try
         {
             context = await CreateContextAsync(browser, scanId, deadline.Token);
@@ -328,13 +335,13 @@ public class WebsiteScanner : IWebsiteScanner
         {
             _logger.LogWarning("Scan {ScanId}: form search exceeded its {BudgetSeconds} second budget. Other checks will continue.",
                 scanId, _formBudget.TotalSeconds);
-            return (Array.Empty<FormObservation>(), FormScanStatus.TimedOut);
+            return (new([], []), FormScanStatus.TimedOut);
         }
         catch (Exception error) when (!scanToken.IsCancellationRequested &&
             error is PlaywrightException or TimeoutException or HttpRequestException)
         {
             _logger.LogWarning(error, "Scan {ScanId}: form search could not finish. Other checks will continue.", scanId);
-            return (Array.Empty<FormObservation>(), FormScanStatus.Failed);
+            return (new([], []), FormScanStatus.Failed);
         }
         finally
         {
@@ -363,7 +370,7 @@ public class WebsiteScanner : IWebsiteScanner
     }
 
     // FORM helper method
-    private async Task<IReadOnlyList<FormObservation>>CollectFormObservationsAcrossPagesAsync(
+    private async Task<FormSearchObservations> CollectFormObservationsAcrossPagesAsync(
             Guid scanId,
             IPage page,
             string pageUrl,
@@ -379,7 +386,7 @@ public class WebsiteScanner : IWebsiteScanner
         cancellationToken.ThrowIfCancellationRequested();
 
         if (_playwrightFormScanner is null)
-            return Array.Empty<FormObservation>();
+            return new([], []);
 
         var startUri = new Uri(pageUrl);
         var preferredLanguage = FormPageLanguages.FromUrl(startUri);
@@ -397,6 +404,8 @@ public class WebsiteScanner : IWebsiteScanner
 
         var observations = new List<FormObservation>();
         var fallbackObservations = new List<FormObservation>();
+        var bookings = new List<BookingObservation>();
+        var fallbackBookings = new List<BookingObservation>();
         var hasPreferredForms = false;
         var navigationLabels = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var observedPages = new Dictionary<string, IReadOnlyList<FormObservation>>(StringComparer.OrdinalIgnoreCase);
@@ -496,13 +505,21 @@ public class WebsiteScanner : IWebsiteScanner
                 : await _playwrightFormScanner.ScanPageAsync(
                     scanId, page, actualUri.AbsoluteUri, cancellationToken);
 
-            foreach (var form in pageObservations)
-                form.PageLanguage = actualLanguage == FormPageLanguage.Swedish ? "sv" : "en";
-            if (actualLanguage == fallbackLanguage) fallbackObservations.AddRange(pageObservations);
+            var pageBookings = actualLanguage == fallbackLanguage && hasPreferredForms
+                ? [] : await ExternalFormServiceDiscovery.ObserveAsync(scanId, page, actualUri.AbsoluteUri, pageObservations, cancellationToken);
+            var languageCode = actualLanguage == FormPageLanguage.Swedish ? "sv" : "en";
+            foreach (var form in pageObservations) form.PageLanguage = languageCode;
+            foreach (var booking in pageBookings) booking.PageLanguage = languageCode;
+            if (actualLanguage == fallbackLanguage)
+            {
+                fallbackObservations.AddRange(pageObservations);
+                fallbackBookings.AddRange(pageBookings);
+            }
             else
             {
                 observations.AddRange(pageObservations);
-                hasPreferredForms |= pageObservations.Any(form => !form.IsStandalone);
+                bookings.AddRange(pageBookings);
+                hasPreferredForms |= pageObservations.Any(form => !form.IsStandalone) || pageBookings.Count > 0;
             }
             observedPages[currentUrl] = pageObservations;
 
@@ -580,15 +597,17 @@ public class WebsiteScanner : IWebsiteScanner
             if (navigationLabels.TryGetValue(url, out var labels))
                 FormIdentityScanner.ApplyNavigationHints(pageForms, labels);
         }
-        // Standalone fields do not establish that a form was found in the preferred language.
-        if (hasPreferredForms) return observations;
-        if (fallbackObservations.Any(form => !form.IsStandalone))
+        // A booking route is also a preferred-language result; standalone fields alone are not.
+        if (hasPreferredForms) return new(observations, ExternalFormServiceDiscovery.Merge(bookings));
+        if (fallbackObservations.Any(form => !form.IsStandalone) || fallbackBookings.Count > 0)
         {
             foreach (var form in fallbackObservations)
                 form.LanguageFallbackFrom = preferredLanguage == FormPageLanguage.Swedish ? "sv" : "en";
-            return fallbackObservations;
+            foreach (var booking in fallbackBookings)
+                booking.LanguageFallbackFrom = preferredLanguage == FormPageLanguage.Swedish ? "sv" : "en";
+            return new(fallbackObservations, ExternalFormServiceDiscovery.Merge(fallbackBookings));
         }
-        return observations.Concat(fallbackObservations).ToArray();
+        return new(observations.Concat(fallbackObservations).ToArray(), []);
     }
 
     private sealed class FormNavigationLink

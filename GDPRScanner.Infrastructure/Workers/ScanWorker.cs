@@ -201,6 +201,10 @@ public class ScanWorker : BackgroundService
                         scanResult.FormObservations,
                         timeoutCts.Token);
 
+                    var bookingStore = scope.ServiceProvider.GetService<IBookingObservationStore>();
+                    if (bookingStore is not null)
+                        await bookingStore.SaveAsync(job.ScanId, scanResult.BookingObservations, timeoutCts.Token);
+
                     // Save the Accept scenario result and comparison for later retrieval
                     AcceptComparisonResult? acceptComparisonResult = null;
 

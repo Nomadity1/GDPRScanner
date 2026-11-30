@@ -5,7 +5,7 @@ import { safeFormUrl } from "./formPresentation";
 // Raw form metadata is supporting evidence, not the main result.
 export default function FormDetails({ form }) {
   const { t } = useTranslation();
-  const metadata = [["method", form.method], ["action", form.action], ["page", form.pageUrl]]
+  const metadata = [["method", form.method], ["action", form.action], ["page", form.pageUrl], ["frame", form.frameUrl]]
     .filter(([, value]) => value);
   const identity = form.identification;
   const identification = identity ? [

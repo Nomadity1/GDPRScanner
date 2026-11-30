@@ -13,6 +13,7 @@ internal static class FormIdentityScanner
         ("Contact", Terms(@"^\s*contact\s*$|\bcontact\s+(?:us|form)\b|\bget in touch\b|\bsend\s+(?:us\s+)?(?:a\s+)?(?:message|enquiry|inquiry)\b|\bkontakt(?:formulär|form)?\b|\bkontakta\b|\bskriv till oss\b|\bskicka\s+(?:ett\s+)?(?:meddelande|fråga)\b")),
         ("Newsletter", Terms(@"\b(?:nyhetsbrev|newsletter|subscribe|prenumerera|prenumeration)\b")),
         ("Booking", Terms(@"\b(?:bokningsformulär|bokning|boka|booking|reservation)\b|\bbook\s+(?:an?\s+)?(?:appointment|table|room|visit)\b")),
+        ("Ordering", Terms(@"\b(?:beställ(?:a|ning)?\s+(?:mat|pizza|takeaway)|matbeställning|order(?:ing)?\s+(?:food|pizza|take[ -]?away)|food\s+order(?:ing)?)\b")),
         ("Search", Terms(@"\b(?:sök|sökning|sökformulär|search)\b"))
     ];
 
@@ -20,8 +21,9 @@ internal static class FormIdentityScanner
         new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     internal static async Task ObserveAsync(
-        ILocator form, FormObservation observation, CancellationToken cancellationToken, string? configuredName = null)
+        ILocator form, FormObservation observation, CancellationToken cancellationToken, string? configuredName = null, string? documentUrl = null)
     {
+        var sourceDocument = documentUrl ?? observation.SourcePageUrl;
         var snapshot = await form.EvaluateAsync<Snapshot>(
             """
             (form, context) => {
@@ -102,7 +104,7 @@ internal static class FormIdentityScanner
                     Links: links, PageLinks: pageLinks, SingleForm: singleForm
                 };
             }
-            """, new { PageUrl = observation.SourcePageUrl, ConfiguredName = configuredName }).WaitAsync(cancellationToken);
+            """, new { PageUrl = sourceDocument, ConfiguredName = configuredName }).WaitAsync(cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
         var levels = new List<(string Source, IEnumerable<Hint> Hints)>
@@ -112,7 +114,7 @@ internal static class FormIdentityScanner
             ("FieldPattern", FieldHints(observation)),
             ("FormLink", TextHints(snapshot.Links)),
             ("PageLink", TextHints(snapshot.PageLinks)),
-            ("PageUrl", TextHints(snapshot.SingleForm ? UrlHints(observation.SourcePageUrl) : []))
+            ("PageUrl", TextHints(snapshot.SingleForm ? UrlHints(sourceDocument) : []))
         };
         foreach (var (source, values) in levels)
         {

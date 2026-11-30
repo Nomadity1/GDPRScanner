@@ -23,7 +23,8 @@ export default function FormObservationsLoader({ scanId }) {
         // Do not turn missing or malformed data into a misleading empty result.
         if (
           !Array.isArray(result.observations) ||
-          !Array.isArray(result.findings)
+          !Array.isArray(result.findings) ||
+          (result.bookingObservations != null && !Array.isArray(result.bookingObservations))
         )
           throw new Error("Could not load the form results.");
         if (isActive)
@@ -32,6 +33,10 @@ export default function FormObservationsLoader({ scanId }) {
             status: result.status ?? "Completed",
             observations: result.observations,
             findings: result.findings,
+            // The legacy API field formerly contained booking observations only.
+            externalServices: (result.bookingObservations ?? []).map(observation => ({
+              ...observation, purpose: observation.purpose ?? "Booking",
+            })),
             error: null,
           });
       } catch (error) {
@@ -91,6 +96,7 @@ export default function FormObservationsLoader({ scanId }) {
           <FormObservations key={scanId}
             observations={current.observations}
             findings={current.findings}
+            externalServices={current.externalServices}
           />
         )}
       </div>

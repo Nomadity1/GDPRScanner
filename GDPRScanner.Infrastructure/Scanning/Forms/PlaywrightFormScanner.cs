@@ -71,7 +71,7 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                 // Count fields
                 var fieldCount = await fields.CountAsync();
 
-                // Create observations for each field 
+                // Create observations for each field
                 for (var j = 0; j < fieldCount; j++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -130,7 +130,86 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                 formObservationList.Add(detachedObservation);
             }
 
+            var formFrames = await ExternalFormServiceDiscovery.FramesAsync(page, pageUrl, cancellationToken);
+            foreach (var target in formFrames.Where(target => target.Frame is not null).Take(ExternalFormServiceDiscovery.MaxReadableFrames))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var frame = target.Frame!;
+                if (frame.IsDetached || frame.Url == "about:blank") continue;
+                try
+                {
+                    await frame.WaitForLoadStateAsync(LoadState.DOMContentLoaded,
+                        new FrameWaitForLoadStateOptions { Timeout = 750 }).WaitAsync(cancellationToken);
+                    formObservationList.AddRange(await ScanEmbeddedFormAsync(scanId, frame, target.Key, pageUrl, cancellationToken));
+                }
+                catch (PlaywrightException) { cancellationToken.ThrowIfCancellationRequested(); }
+                catch (TimeoutException) { cancellationToken.ThrowIfCancellationRequested(); }
+            }
             return formObservationList;
+        }
+
+        private async Task<IReadOnlyList<FormObservation>> ScanEmbeddedFormAsync(
+            Guid scanId, IFrame frame, string frameKey, string sourceUrl, CancellationToken cancellationToken)
+        {
+            var documentUrl = Uri.TryCreate(frame.Url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+                ? frame.Url : sourceUrl;
+            var observations = new List<FormObservation>();
+            var forms = frame.Locator("form");
+            var formCount = Math.Min(await forms.CountAsync().WaitAsync(cancellationToken), 12);
+            for (var i = 0; i < formCount; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // Get the form at index i
+                var form = forms.Nth(i);
+                var configuration = await FormDomMetadata.ReadConfigurationAsync(form, cancellationToken);
+
+                // Create an observation (FormObservation object)
+                var formObservation = new FormObservation
+                {
+                    ScanId = scanId,
+                    SourcePageUrl = sourceUrl,
+                    IsEmbedded = true, FrameUrl = frame.Url, FrameKey = frameKey,
+                    Action = await GetFormActionAsync(form, documentUrl),
+                    Method = await GetFormMethodAsync(form),
+                    FieldObservations = []
+                };
+
+                // COLLECT FIELDS THAT BELONG TO ACTUAL <FORM> ELEMENTS
+
+                // Locate all input, textarea, and select elements within the form
+                var fields = form.Locator("input, textarea, select");
+
+                // Count fields
+                var fieldCount = await fields.CountAsync();
+
+                // Create observations for each field
+                for (var j = 0; j < fieldCount; j++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    // Get the field at index j
+                    var field = fields.Nth(j);
+
+                    // Create a FormFieldObservation for the field
+                    var fieldObservation = await CreateFieldObservationAsync(
+                        scanId,
+                        field,
+                        configuration,
+                        cancellationToken);
+
+                    // Add the field observation to the form observation
+                    formObservation.FieldObservations.Add(fieldObservation);
+                }
+                // Inspect privacy evidence within this frame; later booking steps remain outside the observation.
+                await FormPrivacyInformationScanner.ObserveAsync(form, formObservation, cancellationToken);
+                await FormIdentityScanner.ObserveAsync(form, formObservation, cancellationToken, configuration.Name, documentUrl);
+
+                // Add the form observation to the list of form observations
+                observations.Add(formObservation);
+            }
+
+            return observations;
         }
 
         // --------------------------------------------

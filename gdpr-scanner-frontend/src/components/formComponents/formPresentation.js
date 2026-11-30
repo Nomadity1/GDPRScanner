@@ -31,7 +31,7 @@ export function fieldRelevance(field) {
   return field.category === "FreeText" ? "freeText" : "unknown";
 }
 
-const knownFormPurposes = new Set(["Contact", "Newsletter", "Booking", "Search"]);
+const knownFormPurposes = new Set(["Contact", "Newsletter", "Booking", "Ordering", "Search"]);
 
 export function formDisplayName(form, number, t) {
   const name = form.identification?.name?.trim();

@@ -2,6 +2,8 @@ import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ResultSummaryCards from "../ResultSummaryCards";
 import FormDetails from "./FormDetails";
+import ExternalFormServices from "./ExternalFormServices";
+import { groupExternalFormServices, serviceProvidersForForm } from "./externalFormServicesPresentation";
 import FormFields from "./FormFields";
 import FormAssessment from "./FormAssessment";
 import FormPrivacyInformation from "./FormPrivacyInformation";
@@ -40,9 +42,9 @@ function FormPanel({ form, number, findings }) {
   );
 }
 
-export default function FormObservations({ observations = [], findings = [] }) {
+export default function FormObservations({ observations = [], findings = [], externalServices = [] }) {
   const { t } = useTranslation();
-  const [view, setView] = useState("forms");
+  const [view, setView] = useState(() => !observations.some(form => !form.isStandalone) && externalServices.length > 0 ? "externalServices" : "forms");
   const [selection, setSelection] = useState(null);
   const panelId = useId();
   const headingId = useId();
@@ -53,10 +55,10 @@ export default function FormObservations({ observations = [], findings = [] }) {
     (form.fieldObservations ?? []).map(field => ({ field, form, number: index + 1 })));
   const standaloneEntries = standalone.flatMap(form =>
     (form.fieldObservations ?? []).map(field => ({ field, form })));
-  const counts = { forms: forms.length, fields: entries.length, standalone: standaloneEntries.length };
-  const fallback = forms.find(form => form.languageFallbackFrom && form.pageLanguage
+  const counts = { forms: forms.length, fields: entries.length, standalone: standaloneEntries.length, externalServices: groupExternalFormServices(externalServices, forms).services.length };
+  const fallback = [...forms, ...externalServices].find(form => form.languageFallbackFrom && form.pageLanguage
     && form.languageFallbackFrom !== form.pageLanguage);
-  const items = ["forms", "fields", "standalone"].map(key => ({
+  const items = ["forms", "fields", "standalone", "externalServices"].map(key => ({
     key, label: t("forms.cards." + key), count: counts[key],
     accessibleLabel: t("forms.cards.show", { view: t("forms.cards." + key), count: counts[key] }),
   }));
@@ -110,6 +112,9 @@ export default function FormObservations({ observations = [], findings = [] }) {
                           </button>
                           {name !== numbered && <small className="form-identity-number">{numbered}</small>}
                           {purposeHint && <small className="form-identity-purpose">{purposeHint}</small>}
+                          {form.isEmbedded && <small className="form-identity-purpose">{serviceProvidersForForm(form, externalServices).length > 0
+                            ? t("forms.externalServices.externalEmbeddedForm", { provider: serviceProvidersForForm(form, externalServices).join(", ") })
+                            : t("forms.externalServices.embeddedForm")}</small>}
                         </th>
                         <td>{form.fieldObservations?.length ?? 0}</td>
                         <td><span className="form-privacy-status" data-state={state}>{t("forms.privacy.short." + state)}</span></td>
@@ -127,7 +132,9 @@ export default function FormObservations({ observations = [], findings = [] }) {
               </tbody>
             </table>
           </div>
-        ) : view === "fields" ? <FormFields key="fields" entries={entries} showForm /> : (
+        ) : view === "fields" ? <FormFields key="fields" entries={entries} showForm /> : view === "externalServices" ? (
+          <ExternalFormServices observations={externalServices} forms={forms} onShowForm={id => { setView("forms"); setSelection(id); }} />
+        ) : (
           <>
             <p className="form-standalone-note">{t("forms.standalone.explanation")}</p>
             {(hiddenCount > 0 || searchCount > 0) && <ul className="form-type-summary" aria-label={t("forms.standalone.types")}>

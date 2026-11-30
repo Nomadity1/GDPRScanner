@@ -9,6 +9,8 @@ namespace GDPRScanner.Shared.DTOs.Forms
         public string? Action { get; init; }
         public string? Method { get; init; }
         public bool IsStandalone { get; init; }
+        public bool IsEmbedded { get; init; }
+        public string? FrameUrl { get; init; }
         public FormIdentificationDto? Identification { get; init; }
         public string? PageLanguage { get; init; }
         public string? LanguageFallbackFrom { get; init; }

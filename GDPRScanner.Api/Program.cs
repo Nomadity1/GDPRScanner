@@ -171,6 +171,7 @@ builder.Services.AddScoped<IFormFieldClassifier, FormFieldClassifier>();
 builder.Services.AddScoped<FormRulesEngine>();
 // Memory management
 builder.Services.AddSingleton<IFormObservationStore, InMemoryFormObservationStore>();
+builder.Services.AddSingleton<IBookingObservationStore, InMemoryBookingObservationStore>();
 // Rules
 builder.Services.AddScoped<IFormAnalysisRule, FormDetectedRule>();
 builder.Services.AddScoped<IFormAnalysisRule, UnclearPrivacyInformationRule>();

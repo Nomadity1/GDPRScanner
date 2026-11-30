@@ -8,7 +8,8 @@ export default function FormPrivacyInformation({ form }) {
   return (
     <section className="form-privacy" aria-label={t("forms.table.privacy")}>
       <h4>{t("forms.table.privacy")}</h4>
-      <p>{t("forms.privacy." + state)}</p>
+      {form.isEmbedded && form.privacyInformationCheckCompleted === true && <p className="form-muted">{t("forms.externalServices.embeddedPrivacyScope")}</p>}
+      <p>{t(form.isEmbedded && state === "notChecked" ? "forms.externalServices.privacyScope" : "forms.privacy." + state)}</p>
       {state === "unclear" && <p>{t("forms.privacy.reviewAssociation")}</p>}
       {form.privacyInformationCheckCompleted === true && (form.privacyInformationExcerpt || url) && (
         <details className="form-evidence">

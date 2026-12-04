@@ -364,8 +364,9 @@ test("shows an error when the initial connection fails", async () => {
   render(<ScanStatus scanId="11111111-1111-1111-1111-111111111111" />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not connect to scan updates.",
+    "The current scan status is unknown.",
   );
+  expect(screen.queryByText("Could not connect to scan updates.")).not.toBeInTheDocument();
 
   // Do not attempt a subscription when the connection failed.
   expect(connection.invoke).not.toHaveBeenCalled();
@@ -592,6 +593,160 @@ test("a delayed snapshot of the same phase cannot move the running timer backwar
   expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 25 s");
 });
 
+
+
+test.each(["sv", "en"])("pauses unknown progress and recovers from HTTP polling in %s", async language => {
+  vi.useFakeTimers();
+  await changeReportLanguage(language);
+  const scanId = "lost-server";
+  getScanStatus.mockResolvedValueOnce({
+    scanId, status: "Running", phase: "ScanningForms", revision: 1, elapsedSeconds: 20,
+  }).mockRejectedValue(new Error("Failed to fetch"));
+  const view = render(<ScanStatus scanId={scanId} />);
+  try {
+    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.getByRole("timer")).toHaveTextContent("22 s");
+
+    act(() => connection.onclose.mock.calls[0][0]());
+    expect(screen.getByRole("alert")).toHaveTextContent(language === "sv"
+      ? "Skanningens aktuella status är okänd." : "The current scan status is unknown.");
+    expect(screen.queryByText(language === "sv"
+      ? "Letar efter formulär på webbplatsens sidor..."
+      : "Looking for forms across the website...")).not.toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent(language === "sv"
+      ? "Senast bekräftad tid: 20 s (pausad)" : "Last confirmed elapsed time: 20 s (paused)");
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(12000); });
+    expect(screen.getByRole("timer")).toHaveTextContent("20 s");
+    expect(screen.getByRole("button", { name: language === "sv" ? "Avbryt skanningen" : "Cancel scan" }))
+      .toBeEnabled();
+
+    getScanStatus.mockResolvedValue({
+      scanId, status: "Running", phase: "RetrievingPolicy", revision: 2, elapsedSeconds: 25,
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Resume using confirmed server time, without adding the whole disconnected interval.
+    expect(screen.getByRole("timer")).toHaveTextContent(language === "sv"
+      ? "Tid hittills: 25 s" : "Elapsed: 25 s");
+    expect(screen.getByText(language === "sv"
+      ? "Liveuppdateringar är inte tillgängliga. Status hämtas regelbundet från servern."
+      : "Live updates are unavailable. Status is being retrieved regularly from the server.")).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.getByRole("timer")).toHaveTextContent("26 s");
+
+    getScanStatus.mockResolvedValue({
+      scanId, status: "Completed", revision: 3, elapsedSeconds: 30,
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.getByRole("timer")).toHaveTextContent(language === "sv"
+      ? "Total tid: 30 s" : "Duration: 30 s");
+    expect(screen.queryByText(/Live updates|Liveuppdateringar/)).not.toBeInTheDocument();
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("polls even when the initial live connection fails", async () => {
+  vi.useFakeTimers();
+  const scanId = "initial-live-failure";
+  connection.start.mockRejectedValue(new Error("Internal transport details"));
+  getScanStatus.mockResolvedValue({ scanId, status: "Completed", elapsedSeconds: 15 });
+  const view = render(<ScanStatus scanId={scanId}><p>Recovered result</p></ScanStatus>);
+  try {
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("The current scan status is unknown.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByText("Recovered result")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(connection.invoke).not.toHaveBeenCalled();
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("recovers after the initial HTTP request fails despite a connected hub", async () => {
+  vi.useFakeTimers();
+  const scanId = "initial-http-failure";
+  getScanStatus.mockRejectedValueOnce(new Error("Raw server error"))
+    .mockResolvedValue({ scanId, status: "Running", elapsedSeconds: 8 });
+  const view = render(<ScanStatus scanId={scanId} />);
+  try {
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("The current scan status is unknown.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByText("Scanning...")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText("Raw server error")).not.toBeInTheDocument();
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("a failed HTTP poll pauses progress even while the hub appears connected", async () => {
+  vi.useFakeTimers();
+  const scanId = "http-outage";
+  getScanStatus.mockResolvedValueOnce({ scanId, status: "Running", elapsedSeconds: 12 })
+    .mockRejectedValue(new Error("<html>Site disabled</html>"));
+  const view = render(<ScanStatus scanId={scanId} />);
+  try {
+    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByRole("alert")).toHaveTextContent("The current scan status is unknown.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+    expect(screen.getByRole("timer")).toHaveTextContent("12 s (paused)");
+    expect(screen.queryByText(/Site disabled/)).not.toBeInTheDocument();
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("a missing scan is explained without inventing a final result", async () => {
+  vi.useFakeTimers();
+  const scanId = "missing-scan";
+  getScanStatus.mockResolvedValueOnce({ scanId, status: "Running", elapsedSeconds: 9 })
+    .mockRejectedValue(Object.assign(new Error('{"message":"Scan not found."}'), { status: 404 }));
+  const view = render(<ScanStatus scanId={scanId}><p>Result content</p></ScanStatus>);
+  try {
+    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByRole("alert")).toHaveTextContent("The scan could not be found on the server.");
+    expect(screen.getByRole("timer")).toHaveTextContent("9 s (paused)");
+    expect(screen.queryByText("The scan could not be completed.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Result content")).not.toBeInTheDocument();
+    expect(screen.queryByText(/"message"/)).not.toBeInTheDocument();
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("a late failed poll cannot undo a newer live confirmation", async () => {
+  vi.useFakeTimers();
+  const scanId = "late-failed-poll";
+  let rejectPoll;
+  getScanStatus.mockResolvedValueOnce({ scanId, status: "Running", revision: 1, elapsedSeconds: 10 })
+    .mockImplementation(() => new Promise((resolve, reject) => { rejectPoll = reject; }));
+  const view = render(<ScanStatus scanId={scanId} />);
+  try {
+    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    const handler = connection.on.mock.calls.find(([name]) => name === "ScanStatusChanged")[1];
+    act(() => connection.onclose.mock.calls[0][0]());
+    expect(screen.getByRole("alert")).toBeVisible();
+    act(() => handler({ scanId, status: "Running", revision: 2, elapsedSeconds: 20 }));
+    await act(async () => { rejectPoll(Object.assign(new Error("Not found"), { status: 404 })); });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent("Elapsed: 20 s");
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+test("a closed live connection cannot obscure a completed result or restart polling", async () => {
+  vi.useFakeTimers();
+  const scanId = "finished-before-close";
+  getScanStatus.mockResolvedValue({ scanId, status: "Completed", elapsedSeconds: 40 });
+  const view = render(<ScanStatus scanId={scanId}><p>Finished result</p></ScanStatus>);
+  try {
+    await act(async () => {});
+    act(() => connection.onclose.mock.calls[0][0]());
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+    expect(screen.getByText("Finished result")).toBeVisible();
+    expect(screen.getByRole("timer")).toHaveTextContent("Duration: 40 s");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Live updates/)).not.toBeInTheDocument();
+    expect(getScanStatus).toHaveBeenCalledTimes(1);
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
 
 test("shows the website access denial message from scan status", async () => {
   const scanId = "11111111-1111-1111-1111-111111111111";

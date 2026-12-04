@@ -45,15 +45,24 @@ export async function cancelScan(scanId) {
 export async function getScanStatus(scanId) {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-  const response = await fetch(`${API_BASE_URL}/scans/${scanId}/status`);
-
-  if (!response.ok) {
-    const message = await response.text();
-
-    throw new Error(message || "Could not fetch scan status.");
+  const controller = new AbortController();
+  // A stalled HTTP request must not leave the UI claiming the scan is still running.
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/scans/${encodeURIComponent(scanId)}/status`,
+      { signal: controller.signal },
+    );
+    if (!response.ok) {
+      // Preserve the status for presentation without exposing raw JSON or Azure error HTML.
+      throw Object.assign(new Error("Could not fetch scan status."), {
+        status: response.status,
+      });
+    }
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
   }
-
-  return await response.json();
 }
 
 // ---------- PRIVACY POLICY OBSERVATIONS ----------

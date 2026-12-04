@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cancelScan, getScanStatus } from "../api/scanApi";
 import { createScanHubConnection } from "../api/signalRClient";
@@ -29,7 +29,7 @@ function mergeSnapshot(previous, scanId, values) {
     // Connection information can still change after a scan finishes; stale progress cannot.
     const connectionValues = Object.fromEntries(
       Object.entries(values).filter(
-        ([key]) => key === "connectionState" || key === "connectionError",
+        ([key]) => key === "connectionState" || key === "statusUnknown" || key === "statusIssue",
       ),
     );
     return { ...current, ...connectionValues };
@@ -38,6 +38,7 @@ function mergeSnapshot(previous, scanId, values) {
     typeof values.elapsedSeconds === "number" ? Date.now() : current.receivedAt;
   let elapsedSeconds = values.elapsedSeconds ?? current.elapsedSeconds;
   if (
+    !current.statusUnknown &&
     ["Running", "Cancelling"].includes(values.status) &&
     typeof values.elapsedSeconds === "number" &&
     typeof current.elapsedSeconds === "number" &&
@@ -59,27 +60,42 @@ export default function ScanStatus({ scanId, children }) {
   const [cancelRequest, setCancelRequest] = useState(null);
   const currentStatus = snapshot?.scanId === scanId ? snapshot.status : null;
   const [clockNow, setClockNow] = useState(() => Date.now());
+  const observationVersion = useRef(0);
+  const statusUnknown = snapshot?.scanId === scanId && snapshot.statusUnknown &&
+    !finishedStatuses.has(currentStatus);
 
   // Tick only during processing. Queued time is separate, and finished scans keep their final duration.
   useEffect(() => {
-    if (!["Running", "Cancelling"].includes(currentStatus)) return;
+    if (statusUnknown || !["Running", "Cancelling"].includes(currentStatus)) return;
     const timer = setInterval(() => setClockNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [scanId, currentStatus]);
+  }, [scanId, currentStatus, statusUnknown]);
 
   // Recover the latest phase/status if a live update is missed, including during browser cleanup.
   useEffect(() => {
-    if (!["Queued", "Running", "Cancelling"].includes(currentStatus)) return;
+    // Poll even if the initial live connection or initial status request failed.
+    if (!scanId || finishedStatuses.has(currentStatus)) return;
     let active = true;
     let timer;
     const delay = currentStatus === "Cancelling" ? 1000 : 3000;
     async function refresh() {
+      const version = observationVersion.current;
       try {
         const result = await getScanStatus(scanId);
-        if (active)
-          setSnapshot((previous) => mergeSnapshot(previous, scanId, result));
-      } catch {
-        // Keep the pending status and retry; never claim cleanup succeeded without confirmation.
+        if (active && version === observationVersion.current) {
+          observationVersion.current++;
+          setSnapshot((previous) => mergeSnapshot(previous, scanId, {
+            ...result, statusUnknown: false, statusIssue: null,
+          }));
+        }
+      } catch (error) {
+        if (active && version === observationVersion.current) {
+          observationVersion.current++;
+          setSnapshot((previous) => mergeSnapshot(previous, scanId, {
+            statusUnknown: true,
+            statusIssue: error.status === 404 ? "missing" : "unavailable",
+          }));
+        }
       }
       if (active) timer = setTimeout(refresh, delay);
     }
@@ -110,7 +126,6 @@ export default function ScanStatus({ scanId, children }) {
 
     const connection = createScanHubConnection();
     let isActive = true;
-    let updateVersion = 0;
     let refreshVersion = 0;
 
     function updateView(values) {
@@ -121,8 +136,8 @@ export default function ScanStatus({ scanId, children }) {
     function handleStatusChanged(update) {
       if (!isActive || update.scanId.toLowerCase() !== scanId.toLowerCase())
         return;
-      updateVersion++;
-      updateView(update);
+      observationVersion.current++;
+      updateView({ ...update, statusUnknown: false, statusIssue: null });
     }
 
     async function subscribeAndRefresh() {
@@ -130,22 +145,36 @@ export default function ScanStatus({ scanId, children }) {
       await connection.invoke("SubscribeToScan", scanId);
       if (!isActive || refresh !== refreshVersion) return;
 
-      updateView({ connectionState: "Connected", connectionError: null });
-      const version = updateVersion;
-      const current = await getScanStatus(scanId);
-
-      // Do not let an older HTTP response overwrite a newer live update.
-      if (isActive && refresh === refreshVersion && version === updateVersion) {
-        updateView(current);
+      updateView({ connectionState: "Connected" });
+      const version = observationVersion.current;
+      try {
+        const current = await getScanStatus(scanId);
+        // A late HTTP response or error must not undo newer confirmed progress.
+        if (isActive && refresh === refreshVersion &&
+            version === observationVersion.current) {
+          observationVersion.current++;
+          updateView({ ...current, statusUnknown: false, statusIssue: null });
+        }
+      } catch (error) {
+        if (isActive && refresh === refreshVersion &&
+            version === observationVersion.current) {
+          observationVersion.current++;
+          updateView({
+            statusUnknown: true,
+            statusIssue: error.status === 404 ? "missing" : "unavailable",
+          });
+        }
       }
     }
 
-    function showError(error) {
-      updateView({
-        connectionError:
-          error instanceof Error
-            ? error.message
-            : "Could not receive scan updates.",
+    function showError() {
+      updateView({ connectionState: "Disconnected" });
+      // HTTP polling can still confirm progress when the live connection fails.
+      setSnapshot((previous) => {
+        if (!isActive) return previous;
+        const hasStatus = previous?.scanId === scanId && previous.status;
+        return mergeSnapshot(previous, scanId,
+          hasStatus ? {} : { statusUnknown: true, statusIssue: "unavailable" });
       });
     }
 
@@ -153,7 +182,7 @@ export default function ScanStatus({ scanId, children }) {
     connection.on("ScanStatusChanged", handleStatusChanged);
     connection.onreconnecting(() => {
       refreshVersion++;
-      updateView({ connectionState: "Reconnecting", connectionError: null });
+      updateView({ connectionState: "Reconnecting", statusUnknown: true });
     });
     connection.onreconnected(() => {
       if (isActive) subscribeAndRefresh().catch(showError);
@@ -162,8 +191,7 @@ export default function ScanStatus({ scanId, children }) {
       refreshVersion++;
       updateView({
         connectionState: "Disconnected",
-        connectionError:
-          "Live updates disconnected. Reload the page to reconnect.",
+        statusUnknown: true,
       });
     });
 
@@ -171,9 +199,9 @@ export default function ScanStatus({ scanId, children }) {
       try {
         await connection.start();
         if (isActive) await subscribeAndRefresh();
-      } catch (error) {
+      } catch {
         // Expected when cleanup stops the connection mid-negotiation (StrictMode).
-        if (isActive) showError(error);
+        if (isActive) showError();
       }
     }
 
@@ -193,7 +221,7 @@ export default function ScanStatus({ scanId, children }) {
   if (!scanId) return null;
 
   const current = snapshot?.scanId === scanId ? snapshot : {};
-  const { status, errorMessage, connectionError } = current;
+  const { status, errorMessage } = current;
   const connectionState = current.connectionState ?? "Connecting";
   const phaseMessage = current.phase
     ? t(`scan.phase.${current.phase}`, { defaultValue: "" })
@@ -202,7 +230,7 @@ export default function ScanStatus({ scanId, children }) {
   const elapsedSeconds =
     typeof current.elapsedSeconds === "number"
       ? current.elapsedSeconds +
-        (isProcessing
+        (isProcessing && !statusUnknown
           ? Math.max(0, clockNow - (current.receivedAt ?? clockNow)) / 1000
           : 0)
       : null;
@@ -226,17 +254,22 @@ export default function ScanStatus({ scanId, children }) {
       ? t("scan.error.timeLimit") : errorMessage;
   }
 
+  if (statusUnknown) {
+    message = t(current.statusIssue === "missing"
+      ? "scan.status.missing" : "scan.status.unknown");
+  }
+
   return (
     <div className="scan-status" data-status={status}>
       <div className="scan-status-actions">
         <p
           className="scan-status-message"
-          role={status === "Failed" ? "alert" : "status"}
+          role={status === "Failed" || statusUnknown ? "alert" : "status"}
         >
           {message}
         </p>
       </div>
-      {status === "Cancelling" && phaseMessage && (
+      {status === "Cancelling" && !statusUnknown && phaseMessage && (
         <p className="scan-progress-detail">{phaseMessage}</p>
       )}
       {elapsedSeconds !== null && (
@@ -246,7 +279,7 @@ export default function ScanStatus({ scanId, children }) {
           aria-label={t("scan.timeLabel")}
           aria-live="off"
         >
-          {t(isProcessing ? "scan.elapsed" : "scan.duration", {
+          {t(statusUnknown ? "scan.timePaused" : isProcessing ? "scan.elapsed" : "scan.duration", {
             time: formatElapsed(elapsedSeconds),
           })}
         </p>
@@ -267,10 +300,10 @@ export default function ScanStatus({ scanId, children }) {
       {cancellationError && !finishedStatuses.has(status) && (
         <p role="alert">{cancellationError}</p>
       )}
-      {connectionState !== "Connected" && (
-        <p>{t(`scan.live.${connectionState}`)}</p>
+      {!finishedStatuses.has(status) && connectionState !== "Connected" && (
+        <p>{t(!statusUnknown && status
+          ? "scan.live.polling" : `scan.live.${connectionState}`)}</p>
       )}
-      {connectionError && <p role="alert">{connectionError}</p>}
 
       {/* Display result content only after the scan has completed. */}
       {status === "Completed" && children}

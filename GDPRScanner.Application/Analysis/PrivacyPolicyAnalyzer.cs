@@ -1,7 +1,11 @@
-using GDPRScanner.Domain.Enums.PrivacyPolicies;
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
+using GDPRScanner.Domain.Entities.PrivacyPolicies;
+using GDPRScanner.Domain.Enums.PrivacyPolicies;
+using System.Reflection;
+using System.Runtime.Intrinsics.Arm;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace GDPRScanner.Application.Analysis;
 
@@ -102,22 +106,52 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
     // A navigation label such as Kontakt/Contact is not evidence of privacy contact details.
     // Require privacy/DPO context and an actual email address or labelled telephone number in the same sentence.
     // Keep the complete contact detail in the evidence rather than returning just a heading.
-    private static readonly Regex ContactPattern = new(
-        @"(?im)\b
-            (?=[^.!?\r\n]{0,400}\b(?:kontakt\w*|contact|e[-\s]?post|mejl|email|e-mail|phone|telefon|dpo|dataskyddsombud)\b)
-            [^.!?\r\n]{0,200}?
-            \b(?:personuppgifter|personuppgiftsbehandling|dataskydd\w*|integritet\w*|privacy|personal\s+data|data\s+(?:protection|processing)|dpo)\b
-            [^.!?\r\n]{0,250}?
-            (?:
-                [\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}|
-                (?:tel(?:efon)?|phone)\s*:?\s*\+?\d[\d\s()-]{5,}\d
-            )",
-        RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
 
-    /// <summary>
-    /// Analyses all currently supported privacy-policy categories.
-    /// </summary>
-    public IReadOnlyCollection<PrivacyPolicyAnalysisObservation> Analyze(
+    // LMM: New regex-block for privacy contact skanning
+private static readonly Regex ContactPattern = new(
+    @"(?im)
+(?:
+    # Case 1: explicit reference to data-protection contact
+    \b(?:dataskyddsombud|dataskyddsansvarig|data\s+protection\s+officer|privacy\s+officer|dpo|dso)\b
+    [^.!?\r\n]{0,180}?
+    \b(?:kontakt\w*|contact\w*|reach|vänder\s+sig\s+till)\b
+    |
+    # Reverse order
+    \b(?:kontakt\w*|contact\w*|reach|vänder\s+sig\s+till)\b
+    [^.!?\r\n]{0,180}?
+    \b(?:dataskyddsombud|dataskyddsansvarig|data\s+protection\s+officer|privacy\s+officer|dpo|dso)\b
+    |
+    # Case 2: privacy context + contact detail
+    (?=[^.!?\r\n]{0,400}\b(?:kontakt\w*|contact\w*|e[-\s]?post|mejl|email|e-mail|phone|telefon|dpo|data\s+protection\s+officer|privacy\s+officer|dataskyddsansvarig|dataskyddsombud)\b)
+    [^.!?\r\n]{0,200}?
+    \b(?:personuppgifter|personuppgiftsbehandling|integritetsfrågor|gdpr-ansvarig|personuppgiftsansvarig|ansvarig|dataskydd\w*|integritet\w*|privacy|personal\s+data|data\s+(?:protection|processing)|dpo|dso)\b
+    [^.!?\r\n]{0,250}?
+    (?:
+        [\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}
+        |
+        (?:tel(?:efon)?|phone)\s*:?\s*\+?\d[\d\s()-]{5,}\d
+    )
+)",
+    RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
+
+
+// LMM Commented out this block to try another strategy - See block just above
+//private static readonly Regex ContactPattern = new(
+//    @"(?im)\b
+//        (?=[^.!?\r\n]{0,400}\b(?:kontakt\w*|contact|e[-\s]?post|mejl|email|e-mail|phone|telefon|dpo|data\s+protection\s+officer|privacy\s+officer|dataskyddsansvarig|dataskyddsombud)\b)
+//        [^.!?\r\n]{0,200}?
+//        \b(?:personuppgifter|personuppgiftsbehandling|integritetsfrågor|gdpr-ansvarig|personuppgiftsansvarig|ansvarig|dataskydd\w*|integritet\w*|privacy|personal\s+data|data\s+(?:protection|processing)|dpo|dso)\b
+//        [^.!?\r\n]{0,250}?
+//        (?:
+//            [\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}|
+//            (?:tel(?:efon)?|phone)\s*:?\s*\+?\d[\d\s()-]{5,}\d
+//        )",
+//    RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
+
+/// <summary>
+/// Analyses all currently supported privacy-policy categories.
+/// </summary>
+public IReadOnlyCollection<PrivacyPolicyAnalysisObservation> Analyze(
         GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);

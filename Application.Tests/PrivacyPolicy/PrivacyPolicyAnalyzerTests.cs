@@ -179,4 +179,39 @@ public sealed class PrivacyPolicyAnalyzerTests
         Assert.Equal(PrivacyPolicyAnalysisStatus.Found, result.Status);
         Assert.NotNull(result.EvidenceText);
     }
+
+    //  Test for the scenario where the privacy policy references a data protection officer without providing contact details 
+    [Fact]
+    public void Analyze_WhenPolicyReferencesDataProtectionOfficerWithoutContactDetails_ReturnsFound()
+    {
+        // Arrange
+        var policy = new PolicyDocument
+        {
+            Text = """
+            Om du har frågor om behandlingen av dina personuppgifter -
+            kontakta i första hand den förvaltning som inhämtat personuppgifterna.
+            Du kan också kontakta Malmö stads dataskyddsombud.
+            """
+        };
+
+        var analyzer = new PrivacyPolicyAnalyzer();
+
+        // Act
+        var result = analyzer.Analyze(policy);
+
+        // Assert
+        var contactResult = Assert.Single(
+            result,
+            item => item.Category ==
+                PrivacyPolicyAnalysisCategory.ContactOrDataProtectionOfficer);
+
+        Assert.Equal(
+            PrivacyPolicyAnalysisStatus.Found,
+            contactResult.Status);
+
+        Assert.Contains(
+            "dataskyddsombud",
+            contactResult.EvidenceText,
+            StringComparison.OrdinalIgnoreCase);
+    }
 }

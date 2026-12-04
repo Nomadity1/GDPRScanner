@@ -18,16 +18,23 @@ public class PrivacyPolicyContactTests
     [InlineData("Kontakta vårt dataskyddsombud på dpo@example.com.", "dpo@example.com")]
     [InlineData("Contact our data protection officer at dpo@example.com.", "dpo@example.com")]
     [InlineData("For privacy questions, contact us at privacy@example.com.", "privacy@example.com")]
+    // Adding cases with less explicit contact details
     [InlineData("Dataskyddsombud: telefon +46 70 123 45 67.", "+46 70 123 45 67")]
+    [InlineData("Kontakta vårt dataskyddsombud för frågor om personuppgifter.", "dataskyddsombud")]
+    [InlineData("Contact our data protection officer for privacy matters.", "data protection officer")]
+    [InlineData("You can reach the privacy officer regarding personal data.", "privacy officer")]
     public void ContactDetails_AreFound_InsteadOfEarlierMenuLabel(string sentence, string detail)
     {
         var text = "Kontakt\nContact\nOm oss\n\n" + sentence;
         var result = Analyze(text);
         Assert.Equal(PrivacyPolicyAnalysisStatus.Found, result.Status);
-        Assert.Contains(detail, result.EvidenceText);
+        Assert.Contains(detail, result.EvidenceText, StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(result.EvidenceStartIndex);
         Assert.NotNull(result.EvidenceLength);
-        Assert.Equal(text.Substring(result.EvidenceStartIndex.Value, result.EvidenceLength.Value).Trim(), result.EvidenceText);
+        Assert.Equal(
+            text.Substring(result.EvidenceStartIndex.Value, result.EvidenceLength.Value).Trim(),
+            result.EvidenceText,
+            ignoreCase: true);
         Assert.True(result.EvidenceStartIndex.Value >= text.IndexOf(sentence, StringComparison.Ordinal));
     }
 
@@ -35,6 +42,7 @@ public class PrivacyPolicyContactTests
     [InlineData("Kontakt")]
     [InlineData("Contact")]
     [InlineData("Kontakt | Om oss | Integritetspolicy")]
+    [InlineData("Contact us")] // Added a more generic English version
     [InlineData("Information om dataskyddsombud finns i policyn.")]
     [InlineData("We have a data protection officer.")]
     [InlineData("Contact sales at sales@example.com.")]

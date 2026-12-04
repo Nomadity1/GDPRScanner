@@ -1,11 +1,7 @@
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Domain.Entities.PrivacyPolicies;
 using GDPRScanner.Domain.Enums.PrivacyPolicies;
-using System.Reflection;
-using System.Runtime.Intrinsics.Arm;
-using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace GDPRScanner.Application.Analysis;
 
@@ -60,7 +56,39 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
                     [^.!?\r\n]{0,50}?\bpersonuppgifter|
                 invända\s+mot\s+[^.!?\r\n]{0,100}?\bbehandling(?:en)?\b
                     [^.!?\r\n]{0,60}?\bpersonuppgifter|
-                # English policies also describe rights using everyday verbs and bullet lists.
+
+# Swedish plain-language descriptions of data subject rights.
+# Require an explicit action concerning personal data or information about the person.
+(?:du\s+)?har\s+rätt\s+att\s+
+(?:
+    få\s+(?:information|tillgång)\s+till\s+
+        (?:dina\s+)?(?:personuppgifter|uppgifter\s+om\s+dig)|
+    få\s+(?:veta|information\s+om)\s+
+        (?:vilka\s+)?(?:personuppgifter|uppgifter\s+om\s+dig)|
+    få\s+(?:felaktiga\s+)?(?:personuppgifter|uppgifter)\s+
+        (?:rättade|korrigerade)|
+    få\s+(?:dina\s+)?(?:personuppgifter|uppgifter)\s+
+        (?:raderade|borttagna)|
+    begära\s+(?:att\s+)?(?:dina\s+)?personuppgifter\s+
+        (?:raderas|tas\s+bort|rättas|korrigeras)|
+    begära\s+begränsning\s+av\s+behandlingen|
+    invända\s+mot\s+behandlingen|
+    flytta\s+(?:dina\s+)?personuppgifter|
+    få\s+ut\s+(?:dina\s+)?personuppgifter
+)|
+# Plain-language descriptions without the exact phrase right to.
+(?:du\s+)?(?:kan|får)\s+
+(?:
+    begära\s+att\s+(?:vi\s+)?(?:tar\s+bort|raderar|rättar)
+        [^.!?\r\n]{0,80}?
+        (?:personuppgifter|uppgifter\s+om\s+dig)|
+    säga\s+nej\s+till\s+behandling(?:en)?\s+
+        (?:av\s+)?(?:dina\s+)?personuppgifter|
+    invända\s+mot\s+behandling(?:en)?\s+
+        (?:av\s+)?(?:dina\s+)?personuppgifter
+)|
+
+# English policies also describe rights using everyday verbs and bullet lists.
                 # Require access to personal data, not just the words right to or a rights heading.
                 right\s+to\s*:?\s*(?:[-•*]\s*)?access\s+
                     (?:(?:the|your|their|my)\s+)?personal\s+data|
@@ -108,8 +136,8 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
     // Keep the complete contact detail in the evidence rather than returning just a heading.
 
     // LMM: New regex-block for privacy contact skanning
-private static readonly Regex ContactPattern = new(
-    @"(?im)
+    private static readonly Regex ContactPattern = new(
+        @"(?im)
 (?:
     # Case 1: explicit reference to data-protection contact
     \b(?:dataskyddsombud|dataskyddsansvarig|data\s+protection\s+officer|privacy\s+officer|dpo|dso)\b
@@ -132,27 +160,27 @@ private static readonly Regex ContactPattern = new(
         (?:tel(?:efon)?|phone)\s*:?\s*\+?\d[\d\s()-]{5,}\d
     )
 )",
-    RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
+        RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
 
 
-// LMM Commented out this block to try another strategy - See block just above
-//private static readonly Regex ContactPattern = new(
-//    @"(?im)\b
-//        (?=[^.!?\r\n]{0,400}\b(?:kontakt\w*|contact|e[-\s]?post|mejl|email|e-mail|phone|telefon|dpo|data\s+protection\s+officer|privacy\s+officer|dataskyddsansvarig|dataskyddsombud)\b)
-//        [^.!?\r\n]{0,200}?
-//        \b(?:personuppgifter|personuppgiftsbehandling|integritetsfrågor|gdpr-ansvarig|personuppgiftsansvarig|ansvarig|dataskydd\w*|integritet\w*|privacy|personal\s+data|data\s+(?:protection|processing)|dpo|dso)\b
-//        [^.!?\r\n]{0,250}?
-//        (?:
-//            [\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}|
-//            (?:tel(?:efon)?|phone)\s*:?\s*\+?\d[\d\s()-]{5,}\d
-//        )",
-//    RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
+    // LMM Commented out this block to try another strategy - See block just above
+    //private static readonly Regex ContactPattern = new(
+    //    @"(?im)\b
+    //        (?=[^.!?\r\n]{0,400}\b(?:kontakt\w*|contact|e[-\s]?post|mejl|email|e-mail|phone|telefon|dpo|data\s+protection\s+officer|privacy\s+officer|dataskyddsansvarig|dataskyddsombud)\b)
+    //        [^.!?\r\n]{0,200}?
+    //        \b(?:personuppgifter|personuppgiftsbehandling|integritetsfrågor|gdpr-ansvarig|personuppgiftsansvarig|ansvarig|dataskydd\w*|integritet\w*|privacy|personal\s+data|data\s+(?:protection|processing)|dpo|dso)\b
+    //        [^.!?\r\n]{0,250}?
+    //        (?:
+    //            [\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}|
+    //            (?:tel(?:efon)?|phone)\s*:?\s*\+?\d[\d\s()-]{5,}\d
+    //        )",
+    //    RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
 
-/// <summary>
-/// Analyses all currently supported privacy-policy categories.
-/// </summary>
-public IReadOnlyCollection<PrivacyPolicyAnalysisObservation> Analyze(
-        GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy policy)
+    /// <summary>
+    /// Analyses all currently supported privacy-policy categories.
+    /// </summary>
+    public IReadOnlyCollection<PrivacyPolicyAnalysisObservation> Analyze(
+            GDPRScanner.Domain.Entities.PrivacyPolicies.PrivacyPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
 

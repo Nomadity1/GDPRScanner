@@ -149,6 +149,13 @@ powershell -ExecutionPolicy Bypass -File .\GDPRScanner.Infrastructure.Tests\bin\
 dotnet test GDPRScanner.Infrastructure.Tests --filter Category=BrowserIntegration
 ```
 
+The infrastructure test project copies `xunit.runner.json` to its output directory, so both
+Visual Studio Test Explorer and `dotnet test` use at most two concurrent test collections.
+This prevents simultaneous Chromium sessions from exhausting local resources and causing
+unrelated navigation, cancellation and cleanup checks to exceed their time limits. The
+setting changes test scheduling only; it does not change scanner timeouts or skip tests.
+See the [xUnit runner configuration](https://xunit.net/docs/config-xunit-runner-json#maxParallelThreads).
+
 These tests launch real Chromium against a temporary loopback HTTP server. The
 server provides Swedish/English policy links, visible and hidden text, redirects,
 HTTP failures and a stalled response. No public website is required. Only the

@@ -37,6 +37,34 @@ public sealed class PrivacyPolicyAnalyzerTests
             StringComparison.OrdinalIgnoreCase);
     }
 
+    // Test alternative date context formulations
+    [Theory]
+    [InlineData("Sidan granskad: 2026-10-13")]
+    [InlineData("Sidan granskad 2026-10-13")]
+    [InlineData("Senast granskad: 2026-10-13")]
+    public void Analyze_FindsSwedishReviewedDate(string text)
+    {
+        // Arrange
+        var policy = new PolicyDocument
+        {
+            ObservationId = Guid.NewGuid(),
+            Text = text
+        };
+
+        // Act
+        var result = _analyzer
+            .Analyze(policy)
+            .Single(x =>
+                x.Category == PrivacyPolicyAnalysisCategory.DateOrVersion);
+
+        // Assert
+        Assert.Equal(
+            PrivacyPolicyAnalysisStatus.Found,
+            result.Status);
+
+        Assert.Contains("2026-10-13", result.EvidenceText);
+    }
+
     [Fact]
     public void Analyze_DoesNotTreatEnglishVersionLinkAsPolicyVersion()
     {

@@ -15,7 +15,15 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
     private static readonly Regex DateOrVersionPattern =
         new(
             @"(?im)(
-                (?:senast\s+uppdaterad|uppdaterades\s+senast|gäller\s+från|last\s+updated|effective\s+from)
+                (?:
+    senast\s+uppdaterad|
+    uppdaterades\s+senast|
+    gäller\s+från|
+    sidan\s+granskad|
+    senast\s+granskad|
+    last\s+updated|
+    effective\s+from
+)
                 .{0,30}?
                 (?:
                     \d{1,4}[./-]\d{1,2}[./-]\d{2,4}|
@@ -179,7 +187,6 @@ rätt\s+att\s+få\s+tillgång\s+till\s+
     )
 )",
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant);
-
 
     // LMM Commented out this block to try another strategy - See block just above
     //private static readonly Regex ContactPattern = new(

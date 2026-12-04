@@ -88,6 +88,24 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
         (?:av\s+)?(?:dina\s+)?personuppgifter
 )|
 
+# Swedish plain-language descriptions of access rights.
+rätt\s+att\s+få\s+tillgång\s+till\s+
+    (?:(?:dina|era|sina|de)\s+)?
+    personuppgifter
+    (?:\s+om\s+dig)?
+|
+# Swedish plain-language descriptions of other rights.
+(?:du\s+)?kan\s+(?:också\s+)?
+    begära\s+att\s+
+    (?:dina\s+)?personuppgifter\s+
+    ska\s+
+    (?:raderas|tas\s+bort|rättas|korrigeras|begränsas|flyttas)
+|
+# Right to object expressed as ""lämna invändning"".
+(?:du\s+)?(?:kan\s+)?
+    lämna\s+invändning\s+mot\s+
+    (?:behandling(?:en)?|användning(?:en)?)
+|
 # English policies also describe rights using everyday verbs and bullet lists.
                 # Require access to personal data, not just the words right to or a rights heading.
                 right\s+to\s*:?\s*(?:[-•*]\s*)?access\s+
@@ -220,6 +238,11 @@ public sealed class PrivacyPolicyAnalyzer : IPrivacyPolicyAnalyzer
                 Status = PrivacyPolicyAnalysisStatus.ManualReviewRequired
             };
         }
+
+        // Temporary logg for debugging
+        Console.WriteLine("===== PRIVACY POLICY TEXT =====");
+        Console.WriteLine(policy.Text);
+        Console.WriteLine("===== END PRIVACY POLICY TEXT =====");
 
         var match = pattern.Match(policy.Text);
         if (category == PrivacyPolicyAnalysisCategory.InternationalTransfers && match.Success)

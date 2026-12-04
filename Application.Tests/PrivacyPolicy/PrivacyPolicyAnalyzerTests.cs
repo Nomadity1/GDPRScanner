@@ -138,6 +138,42 @@ public sealed class PrivacyPolicyAnalyzerTests
             StringComparison.OrdinalIgnoreCase);
     }
 
+    // Adding test 
+    [Fact]
+    public void Analyze_WhenPolicyDescribesDataSubjectRightsInPlainLanguage_ReturnsFound()
+    {
+        // Arrange
+        var policy = new PolicyDocument
+        {
+            Text = """
+            Vill du ha tillgång till dina personuppgifter?
+
+            Du har rätt att få tillgång till de personuppgifter om dig
+            som Malmö stad behandlar.
+
+            Du kan också begära att dina personuppgifter ska raderas,
+            rättas, begränsas eller flyttas samt lämna invändning
+            mot behandlingen.
+            """
+        };
+
+        var analyzer = new PrivacyPolicyAnalyzer();
+
+        // Act
+        var result = analyzer.Analyze(policy);
+
+        // Assert
+        var rightsResult = Assert.Single(
+            result,
+            item => item.Category ==
+                PrivacyPolicyAnalysisCategory.DataSubjectRights);
+
+        Assert.Equal(
+            PrivacyPolicyAnalysisStatus.Found,
+            rightsResult.Status);
+    }
+
+
     [Theory]
     [InlineData(PrivacyPolicyAnalysisCategory.LegalBases, "berättigat intresse")]
     [InlineData(PrivacyPolicyAnalysisCategory.RetentionPeriod, "lagringstid")]

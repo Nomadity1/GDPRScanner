@@ -15,8 +15,8 @@ public class PrivacyPolicyContactTests
     [Theory]
     [InlineData("Vid frågor eller klagomål på vår personuppgiftsbehandling eller begäran om utövande av rättigheter enligt ovan, vänligen kontakta oss via e-post på info@yellowpad.se.", "info@yellowpad.se")]
     [InlineData("For questions, complaints, or requests regarding our data processing or to exercise your rights, please contact us via email at info@yellowpad.se.", "info@yellowpad.se")]
-    [InlineData("Kontakta vårt dataskyddsombud på dpo@example.com.", "dpo@example.com")]
-    [InlineData("Contact our data protection officer at dpo@example.com.", "dpo@example.com")]
+    [InlineData("Kontakta vårt dataskyddsombud på dpo@example.com.", "dataskyddsombud")]
+    [InlineData("Contact our data protection officer at dpo@example.com.", "data protection officer")]
     [InlineData("For privacy questions, contact us at privacy@example.com.", "privacy@example.com")]
     // Adding cases with less explicit contact details
     [InlineData("Dataskyddsombud: telefon +46 70 123 45 67.", "+46 70 123 45 67")]

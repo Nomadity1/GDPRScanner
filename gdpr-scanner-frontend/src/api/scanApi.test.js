@@ -1,5 +1,31 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { cancelScan, getPrivacyPolicyResult } from "./scanApi";
+import { cancelScan, getScanStatus, getPrivacyPolicyResult } from "./scanApi";
+
+test.each([403, 404, 500])("status HTTP %s preserves the code without exposing the response body", async status => {
+  const text = vi.fn().mockResolvedValue("<html>Internal server response</html>");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status, text }));
+  await expect(getScanStatus("scan-id")).rejects.toMatchObject({
+    message: "Could not fetch scan status.", status,
+  });
+  expect(text).not.toHaveBeenCalled();
+});
+
+test("aborts a stalled status request and permits a later retry", async () => {
+  vi.useFakeTimers();
+  const fetchMock = vi.fn().mockImplementationOnce((url, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+  })).mockResolvedValue({ ok: true, json: async () => ({ status: "Completed" }) });
+  vi.stubGlobal("fetch", fetchMock);
+  try {
+    const pending = expect(getScanStatus("scan/id")).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(10000);
+    await pending;
+    expect(fetchMock.mock.calls[0][0]).toBe("https://localhost:7059/api/scans/scan%2Fid/status");
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    await expect(getScanStatus("scan/id")).resolves.toEqual({ status: "Completed" });
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
 
 // Restore the real fetch after each test.
 afterEach(() => {

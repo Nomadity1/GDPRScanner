@@ -1,9 +1,8 @@
+using System.Linq;
 using System.Text.RegularExpressions;
 
 using GDPRScanner.Application.Abstractions.PrivacyPolicy;
 using GDPRScanner.Application.Abstractions.Scanning;
-
-using GDPRScanner.Domain.Entities.PrivacyPolicies;
 
 using GDPRScanner.Infrastructure.Diagnostics;
 using GDPRScanner.Infrastructure.Security;
@@ -167,7 +166,46 @@ public class PrivacyPolicyFetcher : IPrivacyPolicyFetcher
         if (requirePdf)
             throw new HttpRequestException("The linked policy document did not return application/pdf.");
 
-        var text = (await page.Locator("body").InnerTextAsync()).Trim();
+        // Replace variable to allow for expanding sections
+        //var text = (await page.Locator("body").InnerTextAsync()).Trim();
+
+        // Read normally visible page text
+        var visibleText = await page.Locator("body")
+            .InnerTextAsync()
+            .WaitAsync(cancellationToken);
+
+        // Read text inside collapsed accordion sections directly from the DOM
+        // textContent includes text even when the section is visually hidden
+        var collapsedSectionTexts = await page.Locator("div.env-collapse")
+            .EvaluateAllAsync<string[]>(
+                "elements => elements.map(element => element.textContent || '')")
+            .WaitAsync(cancellationToken);
+
+        // Combine both sources for the policy analysis
+        var text = string.Join(
+            Environment.NewLine,
+            new[] { visibleText }.Concat(collapsedSectionTexts))
+            .Trim();
+
+        // Logger for manual test
+        _logger.LogInformation(
+            "Policy retrieval: navigation completed for {Url}",
+            page.Url);
+
+        // Logger for manual test
+        //_logger.LogInformation(
+        //    "Policy retrieval: accordion expansion completed");
+
+        // Extract the visible text after expansion
+        //var text = (await page.Locator("body")
+        //    .InnerTextAsync()
+        //    .WaitAsync(cancellationToken))
+        //    .Trim();
+
+        // Logger for manual test
+        //_logger.LogInformation(
+        //    "Policy retrieval: extracted {CharacterCount} characters",
+        //    text.Length);
 
         // A full HTML policy can also link to supplementary policies or downloadable copies.
         // Only look for a PDF when the HTML lacks substantial policy text. This is a retrieval

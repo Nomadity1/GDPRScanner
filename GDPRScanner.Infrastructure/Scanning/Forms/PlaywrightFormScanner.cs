@@ -1,6 +1,7 @@
 ﻿using GDPRScanner.Application.Abstractions.Forms;
 using GDPRScanner.Application.Services.Forms;
 using GDPRScanner.Domain.Entities.Forms;
+using GDPRScanner.Domain.Enums.Forms;
 using GDPRScanner.Infrastructure.Abstractions.Forms;
 using Microsoft.Playwright;
 
@@ -13,9 +14,50 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
         // Dependency injection: interface to classification service
         private readonly IFormFieldClassifier _classifier;
 
+        // Constructor to initialize the PlaywrightFormScanner with a form field classifier
+        private static readonly HashSet<FormFieldCategory> PersonalDataCategories = 
+            [
+            FormFieldCategory.Name,
+            FormFieldCategory.Email,
+            FormFieldCategory.Phone,
+            FormFieldCategory.Address,
+            FormFieldCategory.FreeText
+            ];
+        // Tokens to identify cookie consent or related fields that are not relevant for personal data collection
+        private static readonly string[] CookieConsentTokens =
+            [
+            "cookie", "cookies", "consent", "samtycke", "gdpr-consent", "cmp", "oneTrust", "cookiebot"
+            ];
+        // Constructor
+
         public PlaywrightFormScanner(IFormFieldClassifier classifier)
         {
             _classifier = classifier;
+        }
+
+        // Helper method to determine if a standalone field should be kept based on its category and metadata
+        private static bool ShouldKeepStandaloneField(FormFieldObservation field)
+        {
+            // Keep standalone fields that are classified as collecting personal information
+            if (PersonalDataCategories.Contains(field.Category))
+                return true;
+
+            var type = (field.FieldType ?? string.Empty).Trim().ToLowerInvariant();
+
+            // Skip fields that are of types that are not relevant for personal data collection
+            if (type is "checkbox" or "radio" or "button" or "submit" or "reset" or "hidden")
+                return false;
+
+            var metadata = string.Join(" ",
+                field.FieldName, field.HtmlId, field.Label, field.Placeholder, field.Autocomplete);
+
+            // Skip fields that contain cookie consent or related tokens in their metadata
+            if (CookieConsentTokens.Any(t =>
+                    metadata.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                return false;
+
+            // Unknown standalone without personal data signal is filtered out
+            return false;
         }
 
         // Implement IPlaywrightFormScanner interface to scan forms on a website and collect form metadata
@@ -124,10 +166,21 @@ namespace GDPRScanner.Infrastructure.Scanning.Forms
                         field,
                         null,
                         cancellationToken);
-                    detachedObservation.FieldObservations.Add(fieldObservation);
+
+                    //detachedObservation.FieldObservations.Add(fieldObservation);
+                    // Conditional to keep only standalone fields that are likely to collect personal information
+                    if (ShouldKeepStandaloneField(fieldObservation))
+                    {
+                        detachedObservation.FieldObservations.Add(fieldObservation);
+                    }
                 }
 
-                formObservationList.Add(detachedObservation);
+                //formObservationList.Add(detachedObservation);
+                // Save only when at least one standalone field looks relevant for personal data collection
+                if (detachedObservation.FieldObservations.Count > 0)
+                {
+                    formObservationList.Add(detachedObservation);
+                }
             }
 
             var formFrames = await ExternalFormServiceDiscovery.FramesAsync(page, pageUrl, cancellationToken);

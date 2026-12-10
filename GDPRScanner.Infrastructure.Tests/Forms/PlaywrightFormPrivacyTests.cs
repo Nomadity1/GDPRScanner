@@ -52,6 +52,7 @@ public sealed class PlaywrightFormPrivacyTests(FormPrivacyBrowser fixture) : ICl
             Assert.Contains(form.FormId, finding.SupportingObservationIds));
     }
 
+    // Tests that required fields are preserved and standalone fields are not incorrectly marked as privacy-checked
     [Fact]
     public async Task RequiredFieldsArePreserved_AndStandaloneFieldsAreNotClaimedAsPrivacyChecked()
     {
@@ -59,7 +60,7 @@ public sealed class PlaywrightFormPrivacyTests(FormPrivacyBrowser fixture) : ICl
         var page = await context.NewPageAsync();
         await page.SetContentAsync("""
             <form><input name="email" type="email" required><input name="phone" type="tel"></form>
-            <input name="search" type="search">
+            <input name="contactEmail" type="email">
             """);
         var scanner = new PlaywrightFormScanner(new FormFieldClassifier());
 
@@ -68,11 +69,59 @@ public sealed class PlaywrightFormPrivacyTests(FormPrivacyBrowser fixture) : ICl
         var form = Assert.Single(forms, item => !item.IsStandalone);
         Assert.True(form.FieldObservations.Single(field => field.FieldName == "email").IsRequired);
         Assert.False(form.FieldObservations.Single(field => field.FieldName == "phone").IsRequired);
+        
         var standalone = Assert.Single(forms, item => item.IsStandalone);
         Assert.False(standalone.PrivacyInformationCheckCompleted);
+        
         var analysis = new ScanAnalysisContext();
         analysis.AddFormObservations([standalone]);
         Assert.Empty(new FormWithoutPrivacyInformationRule().Evaluate(analysis));
+    }
+
+    // Tests that standalone cookie consent checkboxes are filtered out and not included in the form observations
+    [Fact]
+    public async Task StandaloneCookieConsentCheckboxes_AreFilteredOut()
+    {
+        await using var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await page.SetContentAsync("""
+        <div id="cookie-banner">
+            <label>
+                <input type="checkbox" id="cookie-consent-marketing" name="cookie-consent-marketing" />
+                Marketing cookies
+            </label>
+            <label>
+                <input type="checkbox" id="cookie-consent-analytics" name="cookie-consent-analytics" />
+                Analytics cookies
+            </label>
+        </div>
+        """);
+
+        var scanner = new PlaywrightFormScanner(new FormFieldClassifier());
+        var forms = await scanner.ScanPageAsync(Guid.NewGuid(), page, "https://example.com");
+
+        Assert.DoesNotContain(forms, item => item.IsStandalone);
+    }
+
+    // Tests that standalone personal data fields are preserved and not filtered out
+    [Fact]
+    public async Task StandalonePersonalDataField_IsKept()
+    {
+        await using var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await page.SetContentAsync("""
+        <label for="contact-email">Email</label>
+        <input id="contact-email" name="contactEmail" type="email" />
+        """);
+
+        var scanner = new PlaywrightFormScanner(new FormFieldClassifier());
+        var forms = await scanner.ScanPageAsync(Guid.NewGuid(), page, "https://example.com");
+
+        var standalone = Assert.Single(forms, item => item.IsStandalone);
+        var field = Assert.Single(standalone.FieldObservations);
+
+        Assert.Equal("Email", field.Category.ToString());
+        Assert.False(standalone.PrivacyInformationCheckCompleted);
     }
 
     [Fact]

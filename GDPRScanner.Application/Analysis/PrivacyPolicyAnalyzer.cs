@@ -213,14 +213,14 @@ rätt\s+att\s+få\s+tillgång\s+till\s+
         // policy text is empty or cannot be analysed.
         return
         [
-            AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.DateOrVersion, DateOrVersionPattern),
             AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.DataSubjectRights, DataSubjectRightsPattern),
             AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.LegalBases, LegalBasesPattern),
             AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.RetentionPeriod, RetentionPattern),
             AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.ThirdPartiesOrRecipients, RecipientsPattern),
             AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.InternationalTransfers, TransfersPattern),
             AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.CookiesAnalyticsAdvertising, CookiesPattern),
-            AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.ContactOrDataProtectionOfficer, ContactPattern)
+            AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.ContactOrDataProtectionOfficer, ContactPattern),
+            AnalyzeCategory(policy, PrivacyPolicyAnalysisCategory.DateOrVersion, DateOrVersionPattern)
         ];
     }
 

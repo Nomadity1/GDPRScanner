@@ -54,6 +54,7 @@
   "policy.help.use": "Why the data is used and the legal basis for the processing.",
   "policy.help.sharing": "How long the data is kept and who may receive it, where applicable.",
   "policy.help.rights": "The person's rights and how to complain to a supervisory authority.",
+  "policy.help.date": "Date or version of the privacy policy is not required, but it is recommended to include it for clarity.",
   "policy.help.articles": "GDPR Article 12 describes how information must be provided. Article 13 applies when data is collected from the person, and Article 14 when it comes from other sources.",
   "policy.help.law": "Read GDPR Articles 12–14 on EUR-Lex",
   "policy.help.guidance": "IMY: What should a privacy policy contain? (Swedish)",

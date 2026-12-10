@@ -125,6 +125,7 @@
   "policy.help.use": "Varför uppgifterna används och vilken rättslig grund behandlingen har.",
   "policy.help.sharing": "Hur länge uppgifterna sparas och vilka mottagare som kan få dem, när det är tillämpligt.",
   "policy.help.rights": "Vilka rättigheter personen har och hur man klagar till en tillsynsmyndighet.",
+  "policy.help.date": "Datum eller version av integritetspolicyn är inte obligatoriskt, men det rekommenderas att inkludera det för tydlighetens skull.",
   "policy.help.articles": "GDPR artikel 12 beskriver hur informationen ska ges. Artikel 13 gäller när uppgifter samlas in från personen, och artikel 14 när de hämtas från andra källor.",
   "policy.help.law": "Läs GDPR artikel 12–14 på EUR-Lex",
   "policy.help.guidance": "IMY: Vad ska en integritetspolicy innehålla?",

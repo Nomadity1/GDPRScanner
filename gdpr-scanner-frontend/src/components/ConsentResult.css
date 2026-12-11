@@ -102,6 +102,9 @@
 .consent-table-status[data-state="NotDetected"],
 .consent-table-status[data-status="NotFound"] { background: #fde5e5; color: #991b1b; }
 .consent-table-status[data-status="ManualReviewRequired"] { background: #f3ecfb; color: #694092; }
+.consent-table-status[data-control="passive"][data-state="NotDetected"] { background: #eef2f7; color: #334155; }
+.consent-table-status[data-control="passive"][data-state="Detected"] { background: #fef3c7; color: #854d0e; }
+.consent-table-status[data-category="DateOrVersion"][data-status="NotFound"] { background: #eef2f7; color: #334155; }
 .consent-control-icon { min-width: 1em; text-align: center; }
 .consent-wording { margin-top: 6px; font-size: .875rem; font-weight: 400; }
 .consent-wording summary { cursor: pointer; color: #303c9d; font-weight: 650; }

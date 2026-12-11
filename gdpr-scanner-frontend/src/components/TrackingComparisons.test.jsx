@@ -73,6 +73,8 @@ test("retains cookies in their own comparison and distinguishes missing groups f
   render(<TrackingComparisons kind="cookies" reject={{ status: "Completed", comparison: {
     addedCookies: [cookie], remainingCookies: [], addedRequests: [{ id: "network", requestUrl: "https://network.example/path" }],
   } }} accept={{ status: "ControlMissing" }} />);
+  expect(screen.getByRole("table", { name: "Cookie comparison" })).not.toBeVisible();
+  fireEvent.click(screen.getByText("Show cookie comparison"));
   const cookieTable = screen.getByRole("table", { name: "Cookie comparison" });
   expect(cookieTable).toBeVisible();
   const table = within(cookieTable);
@@ -114,6 +116,7 @@ test.each(["en", "sv"])("shows the cookie comparison explanation only through it
     : "The comparison describes observations. It does not by itself establish whether cookies were created or deleted.";
   const button = screen.getByRole("button", { name: infoTitle });
   expect(within(button.closest("header")).getByRole("heading", { name: title })).toBeVisible();
+  fireEvent.click(screen.getByText(language === "sv" ? "Visa cookiejämförelse" : "Show cookie comparison"));
   expect(screen.getByRole("columnheader", { name: language === "sv" ? "Endast före" : "Only before" })).toBeVisible();
   expect(screen.getByText(explanation)).not.toBeVisible();
   const dialog = screen.getByRole("dialog", { hidden: true });
@@ -129,6 +132,26 @@ test.each(["en", "sv"])("shows the cookie comparison explanation only through it
   expect(within(dialog).getByText(language === "sv" ? "Nya sedan före valet:" : "New since before the choice:")).toBeVisible();
   expect(within(dialog).getByText(language === "sv" ? "Endast i denna mätning:" : "Only in this measurement:")).toBeVisible();
   expect(within(dialog).getByText(language === "sv" ? /Alla tre mätningarna behöver/ : /All three measurements must/)).toBeVisible();
+  expect(within(dialog).getByText(language === "sv" ? /Exempel:/ : /Example:/)).toHaveTextContent(language === "sv"
+    ? "Exempel: I raden Efter JA räknas cookies som inte observerades före valet eller efter NEJ. En cookie som observerades efter både NEJ och JA räknas alltså inte här."
+    : "Example: In the After Yes row, this counts cookies that were not observed before the choice or after No. A cookie observed after both No and Yes is therefore not counted here.");
+  expect(within(dialog).getByRole("heading", { name: language === "sv" ? "Så jämförs cookies" : "How cookies are compared" })).toBeVisible();
+  expect(within(dialog).getByText(language === "sv"
+    ? "Cookies med samma namn, domän och sökväg räknas som samma cookie i alla jämförelser."
+    : "Cookies with the same name, domain and path count as the same cookie in all comparisons.")).toBeVisible();
+  const explanations = within(dialog).getAllByRole("listitem").map(item => item.textContent);
+  expect(explanations).toContain(language === "sv"
+    ? "0 = inga cookies observerades enbart här."
+    : "0 = no cookies were observed only here.");
+  expect(explanations).toContain(language === "sv"
+    ? "– = underlaget räcker inte för att avgöra detta."
+    : "– = there is not enough evidence to determine this.");
+  expect(explanations).toContain(language === "sv"
+    ? "Nya sedan före valet jämför bara med mätningen före valet."
+    : "New since before the choice compares only with the measurement before the choice.");
+  expect(explanations).toContain(language === "sv"
+    ? "Endast i denna mätning jämför med båda de andra mätningarna."
+    : "Only in this measurement compares with both of the other measurements.");
   expect(within(dialog).getByText(language === "sv"
     ? "Observerades före valet men inte i den senare mätningen."
     : "Observed before the choice but not in the later measurement.")).toBeVisible();
@@ -150,6 +173,7 @@ test.each(["en", "sv"])("opens cookie comparison groups inline with non-interact
   } }} accept={{ status: "Completed", comparison: {
     addedCookies: [accepted], removedCookies: [], remainingCookies: [],
   } }} />);
+  fireEvent.click(screen.getByText(language === "sv" ? "Visa cookiejämförelse" : "Show cookie comparison"));
   const table = screen.getByRole("table");
   const [noRow, yesRow] = within(table).getAllByRole("rowheader").map(header => header.closest("tr"));
   const noButtons = within(noRow).getAllByRole("button");

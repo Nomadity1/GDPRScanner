@@ -144,6 +144,15 @@
 .tracking-count-button.tracking-expandable-count { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .tracking-expandable-count > span:first-child { text-decoration: underline; }
 .tracking-count-chevron { font-size: .85em; }
+.tracking-cookie-comparison-disclosure > summary {
+  width: fit-content;
+  min-height: 32px;
+  color: #303c9d;
+  font-weight: 650;
+  cursor: pointer;
+}
+.tracking-cookie-comparison-disclosure > summary:focus-visible { outline: 2px solid #303c9d; outline-offset: 3px; }
+.tracking-cookie-comparison-disclosure[open] > summary { margin-bottom: 10px; }
 .tracking-cookie-comparison-note { margin: 6px 0 0; color: #475569; font-size: .8rem; }
 .cookie-technical { margin-block: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: #f8fafc; }
 .cookie-technical > summary { color: #303c9d; font-weight: 650; cursor: pointer; }

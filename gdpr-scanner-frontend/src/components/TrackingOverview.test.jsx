@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import * as api from "../api/scanApi";
 import TrackingOverview from "./TrackingOverview";
 import ExternalConnections from "./ExternalConnections";
+import { changeReportLanguage } from "../i18n";
 
 vi.mock("../api/scanApi");
 
@@ -103,6 +104,9 @@ test("distinguishes an empty no-choice measurement from missing or failed measur
   render(<TrackingOverview scanId="partial" />);
 
   const table = within(await screen.findByRole("table", { name: "Cookie counts by visitor choice" }));
+  const cookieHeading = within(screen.getByRole("region", { name: "Cookies", exact: true }))
+    .getByRole("heading", { name: "Cookies", exact: true });
+  expect(within(cookieHeading.closest("header")).getByRole("button", { name: "About cookies" })).toBeVisible();
   const noChoiceRow = within(table.getByRole("row", { name: /Before the choice/ }));
   fireEvent.click(noChoiceRow.getByText("About the cookie measurement"));
   expect(noChoiceRow.getByText("The scanner checked for cookies on page load and 2 more times while the page was left untouched.")).toBeVisible();
@@ -118,7 +122,7 @@ test("distinguishes an empty no-choice measurement from missing or failed measur
 
   const bannerRow = within(await screen.findByRole("row", { name: /Banner text suggests consent/ }));
   const disclosure = await bannerRow.findByText("Read the banner text");
-  expect(bannerRow.getByText("Found")).toBeVisible();
+  expect(bannerRow.getByText("Wording found")).toBeVisible();
   expect(bannerRow.getByText("Review the wording")).toBeVisible();
   expect(bannerRow.getByText(matchedText)).not.toBeVisible();
   fireEvent.click(disclosure);
@@ -129,6 +133,49 @@ test("distinguishes an empty no-choice measurement from missing or failed measur
   expect(within(comparisons).getByText("Third-party requests observed before consent")).not.toBeVisible();
   expect(api.getConsentComparisonFindings).toHaveBeenCalledExactlyOnceWith("partial", expect.any(AbortSignal));
 });
+
+test.each([
+  ["sv", "Antal cookies per besökarval", "Före valet", "Efter nej", "Efter ja", "Mätning saknas",
+    "Skannern hittade ingen cookiebanner.", "Skannern hittade inget sätt att tacka nej som den kunde använda.",
+    "Skannern hittade inget tydligt sätt att tacka ja."],
+  ["en", "Cookie counts by visitor choice", "Before the choice", "After No", "After Yes", "Not measured",
+    "The scanner did not find a cookie banner.", "The scanner could not find a usable way to reject cookies.",
+    "The scanner could not find a clear way to accept cookies."],
+])("shows observed cookies without a banner and leaves unavailable choices unmeasured in %s",
+  async (language, tableName, beforeLabel, rejectLabel, acceptLabel, unmeasured, bannerMessage, rejectReason, acceptReason) => {
+    await act(() => changeReportLanguage(language));
+    api.getCookieObservations.mockResolvedValue({ beforeChoiceCookieSnapshotCount: 2, observations: [
+      { id: "baseline", name: "no-banner-session", domain: "example.com", path: "/", consentState: "BeforeConsent" },
+    ] });
+    api.getNetworkObservations.mockResolvedValue({ observations: [] });
+    api.getRejectResult.mockResolvedValue({ reject: { status: "ControlMissing", cookies: [] } });
+    api.getAcceptResult.mockResolvedValue({ accept: { status: "ControlMissing", cookies: [] } });
+    api.getCookieInformation.mockResolvedValue({ cookieInformation: { detectionStatus: "NotDetected" } });
+    api.getConsentComparisonFindings.mockResolvedValue([]);
+    api.getConsentResult.mockResolvedValue({ consent: { detectionStatus: "NotDetected" } });
+    api.getThirdPartyServices.mockResolvedValue({ observations: [] });
+
+    render(<TrackingOverview scanId="cookies-without-banner" />);
+
+    expect(await screen.findByText(text => text.startsWith(bannerMessage))).toBeVisible();
+    const table = within(await screen.findByRole("table", { name: tableName }));
+    const before = within(table.getByRole("row", { name: new RegExp(beforeLabel) }));
+    expect(before.getAllByRole("cell")[0]).toHaveTextContent(/^1$/);
+    expect(before.queryByText(unmeasured)).not.toBeInTheDocument();
+    fireEvent.click(before.getByText(language === "sv" ? "Om cookiemätningen" : "About the cookie measurement"));
+    expect(before.getByText(language === "sv"
+      ? "Skannern kontrollerade cookies vid sidladdning och en gång till medan sidan var orörd."
+      : "The scanner checked for cookies on page load and once more while the page was left untouched.")).toBeVisible();
+    for (const [label, reason] of [[rejectLabel, rejectReason], [acceptLabel, acceptReason]]) {
+      const row = within(table.getByRole("row", { name: new RegExp(label, "i") }));
+      expect(row.getAllByRole("cell")[0]).toHaveTextContent(/^–$/);
+      expect(row.getByText(unmeasured)).toBeVisible();
+      expect(row.getByText(reason)).toBeVisible();
+      expect(row.queryByRole("button")).not.toBeInTheDocument();
+    }
+    fireEvent.click(before.getByRole("button"));
+    expect(screen.getByText("no-banner-session")).toBeVisible();
+  });
 
 test("summarizes observed cookie purposes and keeps individual cookies expandable", async () => {
   api.getCookieObservations.mockResolvedValue({ beforeChoiceCookieSnapshotCount: 3, observations: [

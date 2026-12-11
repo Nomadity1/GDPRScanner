@@ -217,7 +217,7 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(within(bannerTable.getByRole("row", { name: /Option to accept/ })).getByText("Found")).toBeVisible();
   expect(within(bannerTable.getByRole("row", { name: /Option to reject/ })).getByText("Found")).toBeVisible();
   expect(within(bannerTable.getByRole("row", { name: /Option to change cookie settings/ })).getByText("Not found")).toBeVisible();
-  expect(within(bannerTable.getByRole("row", { name: /Banner text suggests consent/ })).getByText("Not found")).toBeVisible();
+  expect(within(bannerTable.getByRole("row", { name: /Banner text suggests consent/ })).getByText("No such wording found")).toBeVisible();
   expect(banner.getByText("Checked page: https://example.com/")).toBeVisible();
   expect(technicalDetails).not.toContainElement(bannerRegion);
 
@@ -301,6 +301,7 @@ test("groups cookies, network requests and third-party services after scan compl
   expect(technical.getByRole("table", { name: "Technical comparison" })).toBeVisible();
   expect(technical.queryByRole("table", { name: "Cookie comparison" })).not.toBeInTheDocument();
   expect(technical.queryByText("View additional cookie observations")).not.toBeInTheDocument();
+  fireEvent.click(tracking.getByText("Show cookie comparison"));
   const cookieComparison = tracking.getByRole("table", { name: "Cookie comparison" });
   expect(cookieComparison).toBeVisible();
   expect(technicalDetails.contains(cookieComparison)).toBe(false);

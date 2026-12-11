@@ -4,6 +4,7 @@ import { changeReportLanguage } from "../i18n";
 import PrivacyPolicyInfo from "./PrivacyPolicyInfo";
 import FormInfo from "./FormInfo";
 import CookieBannerInfo from "./CookieBannerInfo";
+import CookiesInfo from "./CookiesInfo";
 import ExternalConnectionsInfo from "./ExternalConnectionsInfo";
 
 test.each([
@@ -13,6 +14,8 @@ test.each([
     "GDPR: Article 6, Articles 13–14 and Chapter V", "GDPR: Artikel 6, 13–14 och kapitel V"],
   [PrivacyPolicyInfo, "Why is this needed?", "Why is a privacy policy needed?", "Varför behövs en integritetspolicy?",
     "Read GDPR Articles 12–14 on EUR-Lex", "Läs GDPR artikel 12–14 på EUR-Lex"],
+  [CookiesInfo, "About cookies", "What are cookies used for?", "Vad används cookies till?",
+    "GDPR: Articles 5, 6 and 13", "GDPR: Artikel 5, 6 och 13"],
   [CookieBannerInfo, "About the cookie banner", "Why is a clear cookie choice needed?", "Varför behövs ett tydligt cookieval?",
     "GDPR: Consent, Articles 4(11) and 7", "GDPR: Samtycke, artikel 4.11 och 7"],
 ])("opens %s legal information on demand, updates its source language and restores focus", async (Component, label, title, swedishTitle, law, swedishLaw) => {
@@ -28,7 +31,7 @@ test.each([
   fireEvent.click(trigger);
   expect(screen.getByRole("dialog", { name: title })).toBeVisible();
   const content = within(dialog);
-  expect(content.getAllByRole("listitem")).toHaveLength(4);
+  expect(content.getAllByRole("listitem")).toHaveLength(Component === PrivacyPolicyInfo ? 5 : 4);
   expect(content.getByRole("link", { name: law }))
     .toHaveAttribute("href", "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32016R0679");
   await act(() => changeReportLanguage("sv"));
@@ -38,7 +41,7 @@ test.each([
   for (const link of content.getAllByRole("link")) {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   }
-  if (Component === CookieBannerInfo || Component === ExternalConnectionsInfo) {
+  if (Component === CookieBannerInfo || Component === ExternalConnectionsInfo || Component === CookiesInfo) {
     expect(content.getByRole("link", { name: "PTS: Vägledning om kakor" }))
       .toHaveAttribute("href", "https://pts.se/internet-och-telefoni/kakor-cookies");
   }

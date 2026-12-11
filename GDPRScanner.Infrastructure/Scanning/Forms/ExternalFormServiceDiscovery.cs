@@ -68,10 +68,14 @@ internal static class ExternalFormServiceDiscovery
         Guid scanId, IPage page, string sourceUrl, IReadOnlyList<FormObservation> forms, CancellationToken token)
     {
         var result = new List<BookingObservation>();
-        var candidates = await page.Locator("a[href],button,[role='button'],input[type='button']").EvaluateAllAsync<LinkMetadata[]>(
+        var candidates = await page.Locator("a[href],button,[role='button'],input[type='button'],[data-glf-cuid][data-glf-ruid]").EvaluateAllAsync<LinkMetadata[]>(
             """
             elements => elements.filter(element => {
                 if (element.closest('[hidden],[aria-hidden="true"]')) return false;
+                const standardControl = element.matches("a[href],button,[role='button'],input[type='button']");
+                const foodWidget = !!element.getAttribute('data-glf-cuid')?.trim()
+                    && !!element.getAttribute('data-glf-ruid')?.trim();
+                if (!standardControl && !foodWidget) return false;
                 if (element.checkVisibility && !element.checkVisibility({opacityProperty:true,visibilityProperty:true})) return false;
                 return element.tagName === 'A' || !element.closest('form');
             }).slice(0,1000).map(element => {
@@ -87,6 +91,8 @@ internal static class ExternalFormServiceDiscovery
                     || (element.tagName === 'BUTTON' && element.closest('[itemtype*="FAQPage"],.faq,[data-faq]')));
                 return {
                     IsLink: element.tagName === 'A', IsDisclosure: !!disclosure,
+                    IsFoodOrderingWidget: !!element.getAttribute('data-glf-cuid')?.trim()
+                        && !!element.getAttribute('data-glf-ruid')?.trim(),
                     ElementTag: element.tagName.toLowerCase(), ElementRole: element.getAttribute('role'),
                     TargetSource: targetSource, Href: targetSource ? element.getAttribute(targetSource) : null,
                     Label: (element.getAttribute('aria-label') || element.innerText || element.getAttribute('title')
@@ -102,7 +108,8 @@ internal static class ExternalFormServiceDiscovery
                 || candidate.Href.Trim().StartsWith("javascript:", StringComparison.OrdinalIgnoreCase);
             var target = opensWidget ? null : ExternalFormServiceSignals.HttpUrl(candidate.Href, sourceUrl);
             if (candidate.IsLink && target is null && !opensWidget) continue;
-            var signal = ExternalFormServiceSignals.Identify(target, candidate.Label);
+            var signal = ExternalFormServiceSignals.Identify(target, candidate.Label,
+                foodOrderingWidget: candidate.IsFoodOrderingWidget);
             if (signal is null) continue;
             result.Add(new BookingObservation
             {
@@ -154,6 +161,7 @@ internal static class ExternalFormServiceDiscovery
     {
         public bool IsLink { get; set; }
         public bool IsDisclosure { get; set; }
+        public bool IsFoodOrderingWidget { get; set; }
         public string? ElementTag { get; set; }
         public string? ElementRole { get; set; }
         public string? TargetSource { get; set; }

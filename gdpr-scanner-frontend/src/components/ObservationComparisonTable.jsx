@@ -20,6 +20,15 @@ export default function ObservationComparisonTable({ reject, accept, beforeCooki
       scenario);
     return result?.status === "Completed" && Array.isArray(result.comparison?.[key]) ? result.comparison[key] : null;
   }
+  const exclusiveUnavailable = kind === "cookies" && scenarios.some(([scenario, result]) =>
+    itemsFor(result, "exclusiveCookies", scenario) === null);
+  // Rely on complete identity comparisons, never on equal snapshot counts.
+  const unchangedCookies = kind === "cookies" && !exclusiveUnavailable &&
+    scenarios.every(([, result]) =>
+      ["addedCookies", "removedCookies", "remainingCookies"].every(key =>
+        Array.isArray(result.comparison?.[key])) &&
+      result.comparison.addedCookies.length === 0 &&
+      result.comparison.removedCookies.length === 0);
   const columnTitle = label => t(kind === "cookies" ? `comparison.cookies.column.${label}` : `comparison.column.${label}`);
   const selectedResult = scenarios.find(([scenario]) => scenario === selection?.scenario)?.[1];
   const evidence = selection ? itemsFor(selectedResult, selection.key, selection.scenario) : null;
@@ -41,14 +50,7 @@ export default function ObservationComparisonTable({ reject, accept, beforeCooki
     </>;
   }
 
-  return (
-    <section className="tracking-observation-comparison" aria-label={t(`comparison.${kind}.title`)}>
-      {kind === "cookies" ? (
-        <header className="tracking-comparison-heading">
-          <h4>{t("comparison.cookies.title")}</h4>
-          <MeasurementInfo variant="cookieComparison" inline />
-        </header>
-      ) : <h3>{t("comparison.requests.title")}</h3>}
+  const table = (
       <div className={`consent-table-frame tracking-technical-table-frame${kind === "cookies" ? " tracking-cookie-table-frame" : ""}`}>
         <table className={`consent-table tracking-technical-table${kind === "cookies" ? " tracking-cookie-table" : ""}`} aria-label={t(`comparison.${kind}.title`)}>
           <thead><tr>
@@ -78,7 +80,10 @@ export default function ObservationComparisonTable({ reject, accept, beforeCooki
                             <span>{items.length}</span>
                             <span className="tracking-count-chevron" aria-hidden="true">{selected ? "▾" : "▸"}</span>
                           </button>
-                        ) : <span>0</span>) : <span aria-label={t("comparison.unavailable")}>–</span>}
+                        ) : <span>0</span>) : <span
+                          aria-label={t(label === "exclusive" ? "comparison.cookies.exclusiveUnavailable" : "comparison.unavailable")}
+                          title={label === "exclusive" ? t("comparison.cookies.exclusiveUnavailable") : undefined}
+                          aria-describedby={label === "exclusive" ? evidenceId + "-missing-exclusive" : undefined}>–</span>}
                       </td>
                     );
                   })}
@@ -98,6 +103,29 @@ export default function ObservationComparisonTable({ reject, accept, beforeCooki
           </tbody>
         </table>
       </div>
+  );
+
+  return (
+    <section className="tracking-observation-comparison" aria-label={t(`comparison.${kind}.title`)}>
+      {kind === "cookies" ? (
+        <>
+          <header className="tracking-comparison-heading">
+            <h4>{t("comparison.cookies.title")}</h4>
+            <MeasurementInfo variant="cookieComparison" inline />
+          </header>
+          {unchangedCookies ? <p>{t("comparison.cookies.unchanged")}</p> : (
+            <details className="tracking-cookie-comparison-disclosure">
+              <summary>{t("comparison.cookies.show")}</summary>
+              {table}
+              {exclusiveUnavailable && (
+                <p id={evidenceId + "-missing-exclusive"} className="tracking-cookie-comparison-note">
+                  {t("comparison.cookies.exclusiveUnavailable")}
+                </p>
+              )}
+            </details>
+          )}
+        </>
+      ) : <><h3>{t("comparison.requests.title")}</h3>{table}</>}
     </section>
   );
 }

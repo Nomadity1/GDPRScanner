@@ -376,6 +376,7 @@ export default function ExternalConnections({ result, requestsByState = {}, load
           <ResultSummaryCards selected={view} onSelect={setSelection} panelId={panelId} headingId={headingId}
             label={t("external.views")} items={summaries.map(([key, label, count]) => ({
               key, label: t(label), count, accessibleLabel: t("external.showView", { view: t(label), count }),
+              description: t("external.cards.help." + key),
             }))} />
           {view && <section id={panelId} className="external-view-panel" aria-labelledby={headingId}>
             {view === "other" && !empty && <p className="external-secondary">{t("external.otherIntro")}</p>}

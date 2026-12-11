@@ -48,6 +48,42 @@ test("counts one service for multiple destinations and keeps every observed rout
   expect(screen.queryByRole("region", { name: "Bokadirekt" })).not.toBeInTheDocument();
 });
 
+test.each(["sv", "en"])("reports a titleless TheFork module and an unresolved pickup control separately in %s", async language => {
+  await changeReportLanguage(language);
+  const booking = {
+    ...link, id: "thefork", kind: "Embedded", label: null, elementTag: "iframe", targetSource: "frame",
+    providerName: "TheFork", targetUrl: "https://module.lafourchette.com/sv_SE/module/200027-e4b5e",
+    inspectionStatus: "Unavailable", sourcePageUrl: "https://restaurant.example/boka-bord/",
+  };
+  const pickup = {
+    ...control, purpose: "Ordering", label: "Beställ för avhämtning", elementTag: "span",
+    sourcePageUrl: "https://restaurant.example/", isExternal: false, purposeSource: "ElementContext",
+  };
+  render(<FormObservations observations={[{ ...embedded, formId: "contact", isEmbedded: false,
+    identification: { purpose: "Contact" } }]} externalServices={[booking, pickup]} />);
+  expect(screen.getByRole("button", { name: language === "sv" ? "Visa Hittade formulär (1)" : "Show Forms found (1)" })).toBeVisible();
+  expect(screen.getByRole("button", { name: language === "sv" ? "Visa Formulärfält (1)" : "Show Form fields (1)" })).toBeVisible();
+  const externalCard = screen.getByRole("button", { name: language === "sv"
+    ? "Visa Externa formulärtjänster (1)" : "Show External form services (1)" });
+  fireEvent.click(externalCard);
+  expect(screen.getByText(language === "sv" ? "Inte granskad" : "Not inspected")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "TheFork" }));
+  expect(screen.getByRole("link", { name: language === "sv" ? "Öppna tjänsten: Destination 1" : "Open service: Destination 1" }))
+    .toHaveAttribute("href", booking.targetUrl);
+  const unresolved = screen.getByText(language === "sv"
+    ? "Möjliga formulärvägar – destination ej fastställd" : "Possible form routes – destination not established");
+  fireEvent.click(unresolved);
+  const pickupDetails = within(unresolved.closest("details"));
+  expect(pickupDetails.getByRole("heading", { name: "Beställ för avhämtning" })).toBeVisible();
+  expect(pickupDetails.getByText(language === "sv" ? "Matbeställning" : "Food ordering")).toBeVisible();
+  expect(pickupDetails.queryByRole("link", { name: /Öppna tjänsten|Open service/ })).not.toBeInTheDocument();
+  expect(pickupDetails.getByText(language === "sv"
+    ? "Flödet verkar öppnas via en knapp. Skannern trycker inte på knappen, så måladressen och eventuella formulär behöver kontrolleras manuellt."
+    : "The flow appears to open through a button. The scanner does not press the button, so the destination and any forms need manual review.")).toBeVisible();
+  fireEvent.click(pickupDetails.getByText(language === "sv" ? "Visa tekniskt underlag" : "Show technical evidence"));
+  expect(pickupDetails.getByText("span")).toBeVisible();
+});
+
 test("different services have separate rows and only one service detail is open", () => {
   const tableBooking = { ...link, id: "table", providerName: "BokaBord", targetUrl: "https://app.bokabord.se/reservation/?hash=two" };
   render(<FormObservations externalServices={[link, tableBooking]} />);

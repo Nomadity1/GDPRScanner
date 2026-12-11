@@ -54,6 +54,27 @@ test("distinguishes measured zero from missing cookies and unavailable compariso
   expect(screen.queryByRole("region", { name: "Cookies for selected measurement" })).not.toBeInTheDocument();
 });
 
+test.each(["sv", "en"].flatMap(language =>
+  ["NotAttempted", "ControlMissing", "SettingsUnsupported", "InteractionFailed", "ObservationFailed", undefined]
+    .map(status => [language, status])))("keeps unavailable choices unmeasured in %s for status %s", async (language, status) => {
+  await act(() => changeReportLanguage(language));
+  // Even an empty or stale cookie array must not turn a failed measurement into zero or a count.
+  render(<CookieMeasurements cookies={{ before: [], reject: [], accept: [{ id: "stale", name: "stale-cookie" }] }}
+    reject={status ? { status } : undefined} accept={status ? { status } : undefined} />);
+  const table = within(screen.getByRole("table", {
+    name: language === "sv" ? "Antal cookies per besökarval" : "Cookie counts by visitor choice",
+  }));
+  const rows = table.getAllByRole("row");
+  expect(within(rows[1]).getAllByRole("cell")[0]).toHaveTextContent(/^0$/);
+  for (const row of rows.slice(2)) {
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[0]).toHaveTextContent(/^–$/);
+    expect(within(cells[1]).getByText(language === "sv" ? "Mätning saknas" : "Not measured")).toBeVisible();
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+  }
+  expect(screen.queryByText("stale-cookie")).not.toBeInTheDocument();
+});
+
 test("does not invent a new-cookie count when the comparison is unavailable", () => {
   const cookie = { id: "session", name: "session", domain: "example.com" };
   render(<CookieMeasurements cookies={{ before: [], reject: [], accept: [cookie] }}

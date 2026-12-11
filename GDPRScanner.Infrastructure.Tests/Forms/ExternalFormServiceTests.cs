@@ -35,6 +35,115 @@ public sealed class ExternalFormServiceTests(FormPrivacyBrowser fixture) : IClas
     public void LogosInformationSupportAndSpoofedHostsAreNotConfirmedOrderingFlows(string url, string label)
         => Assert.Null(ExternalFormServiceSignals.Identify(new Uri(url), label));
 
+    [Theory]
+    [InlineData("https://module.lafourchette.com/sv_SE/module/200027-e4b5e")]
+    [InlineData("https://module.lafourchette.com/en_GB/module/123-test/?origin=website")]
+    public void TitlelessTheForkModuleUrlsIdentifyBooking(string url)
+    {
+        var signal = ExternalFormServiceSignals.Identify(new Uri(url), null, embedded: true);
+        Assert.NotNull(signal);
+        Assert.Equal("TheFork", signal.ProviderName);
+        Assert.Equal(ExternalFormPurpose.Booking, signal.Purpose);
+        Assert.Equal("Destination", signal.PurposeSource);
+    }
+
+    [Theory]
+    [InlineData("https://module.lafourchette.com/")]
+    [InlineData("https://module.lafourchette.com/sv_SE/module/")]
+    [InlineData("https://module.lafourchette.com/sv_SE/module/123/help")]
+    [InlineData("https://module.lafourchette.com/privacy")]
+    [InlineData("https://module.lafourchette.com.evil.example/sv_SE/module/123-test")]
+    [InlineData("https://fakemodule.lafourchette.com/sv_SE/module/123-test")]
+    public void InvalidOrSpoofedModuleUrlsAreNotConfirmedBookingServices(string url)
+        => Assert.Null(ExternalFormServiceSignals.Identify(new Uri(url), null, embedded: true));
+
+    [Theory]
+    [InlineData("Beställ för avhämtning")]
+    [InlineData("Beställ avhämtning")]
+    [InlineData("Order for pickup")]
+    [InlineData("Order for pick-up")]
+    [InlineData("Order for collection")]
+    public void PickupNeedsFoodWidgetContextBeforeItIsClassifiedAsFoodOrdering(string label)
+    {
+        var generic = ExternalFormServiceSignals.Identify(null, label);
+        Assert.NotNull(generic);
+        Assert.Equal(ExternalFormPurpose.Unknown, generic.Purpose);
+        var widget = ExternalFormServiceSignals.Identify(null, label, foodOrderingWidget: true);
+        Assert.NotNull(widget);
+        Assert.Equal(ExternalFormPurpose.Ordering, widget.Purpose);
+        Assert.Equal("ElementContext", widget.PurposeSource);
+        Assert.Null(widget.ProviderName);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TitlelessBookingFramesRemainObservableWhenLazyOrBlocked(bool lazy)
+    {
+        await using var context = await fixture.Browser.NewContextAsync();
+        var externalRequests = 0;
+        await context.RouteAsync("https://module.lafourchette.com/**", route =>
+        {
+            externalRequests++;
+            return route.FulfillAsync(new() { Status = 403, ContentType = "text/html", Body = "<p>Not available</p>" });
+        });
+        var page = await context.NewPageAsync();
+        await page.SetContentAsync($"""
+            <form aria-label="Kontaktformulär"><input name="email" type="email"><button>Skicka</button></form>
+            <iframe {(lazy ? "data-src" : "src")}="https://module.lafourchette.com/sv_SE/module/200027-e4b5e"></iframe>
+            """);
+        var scanId = Guid.NewGuid();
+        var forms = await new PlaywrightFormScanner(new FormFieldClassifier()).ScanPageAsync(scanId, page, Source);
+        Assert.Single(forms);
+        Assert.False(forms[0].IsEmbedded);
+        var requestsBeforeDiscovery = externalRequests;
+        var widget = Assert.Single(await ExternalFormServiceDiscovery.ObserveAsync(scanId, page, Source, forms, default));
+        Assert.Equal("TheFork", widget.ProviderName);
+        Assert.Equal("Embedded", widget.Kind);
+        Assert.True(widget.IsExternal);
+        Assert.Equal(ExternalFormPurpose.Booking, widget.Purpose);
+        Assert.Equal(lazy ? "Unavailable" : "NoFieldsRead", widget.InspectionStatus);
+        Assert.Empty(widget.RelatedFormIds);
+        Assert.Equal(requestsBeforeDiscovery, externalRequests);
+        Assert.Equal("about:blank", page.Url);
+    }
+
+    [Fact]
+    public async Task PickupSpanWidgetsAreReportedWithoutClickingOrInventingADestination()
+    {
+        await using var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await page.SetContentAsync("""
+            <script>window.clicks = 0</script>
+            <span class="glf-button" data-glf-cuid="company" data-glf-ruid="restaurant" onclick="window.clicks++">Beställ för avhämtning</span>
+            <span class="glf-button" data-glf-cuid="company" data-glf-ruid="restaurant" onclick="window.clicks++">Beställ för avhämtning</span>
+            <span>Beställ för avhämtning</span>
+            <span onclick="window.clicks++">Beställ mat</span>
+            <span data-glf-cuid="company">Beställ för avhämtning</span>
+            <span data-glf-cuid="company" data-glf-ruid=" ">Beställ för avhämtning</span>
+            <span hidden data-glf-cuid="company" data-glf-ruid="hidden">Beställ för avhämtning</span>
+            <div aria-hidden="true"><span data-glf-cuid="company" data-glf-ruid="hidden">Beställ för avhämtning</span></div>
+            <span data-glf-cuid="company" data-glf-ruid="faq" aria-expanded="false">Beställ för avhämtning</span>
+            <span data-glf-cuid="company" data-glf-ruid="guide">Beställ vår GDPR-guide</span>
+            <form><span data-glf-cuid="company" data-glf-ruid="form">Beställ för avhämtning</span></form>
+            """);
+        var forms = await new PlaywrightFormScanner(new FormFieldClassifier()).ScanPageAsync(Guid.NewGuid(), page, Source);
+        Assert.DoesNotContain(forms, form => form.FieldObservations.Count > 0);
+        var widget = Assert.Single(await ExternalFormServiceDiscovery.ObserveAsync(Guid.NewGuid(), page, Source, forms, default));
+        Assert.Equal("Beställ för avhämtning", widget.Label);
+        Assert.Equal("span", widget.ElementTag);
+        Assert.Equal("Control", widget.Kind);
+        Assert.Equal(ExternalFormPurpose.Ordering, widget.Purpose);
+        Assert.Equal("ElementContext", widget.PurposeSource);
+        Assert.Equal("InteractionRequired", widget.InspectionStatus);
+        Assert.Null(widget.TargetUrl);
+        Assert.Null(widget.ProviderName);
+        Assert.False(widget.IsExternal);
+        Assert.Empty(widget.RelatedFormIds);
+        Assert.Equal(0, await page.EvaluateAsync<int>("window.clicks"));
+        Assert.Equal("about:blank", page.Url);
+    }
+
     [Fact]
     public async Task BookingAndFoodOrderingShareDiscoveryWithoutNavigationOrSyntheticForms()
     {

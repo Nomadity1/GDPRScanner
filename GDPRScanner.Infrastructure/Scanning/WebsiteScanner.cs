@@ -241,6 +241,18 @@ public class WebsiteScanner : IWebsiteScanner
                     beforeChoiceCookieSnapshotCount = 3;
                     networkObservations = observer.GetNetworkObservations(finalUrl);
                 }
+                else if (consentObservation.DetectionStatus == ConsentDetectionStatus.NotDetected)
+                {
+                    // A missing banner does not mean cookies are absent. Read again after the
+                    // detection window without interacting, preserving cookies from the initial read.
+                    var afterDetection = await observer.CaptureCookiesAsync(baselineContext, finalUrl, cancellationToken);
+                    cookieObservations = cookieObservations
+                        .Concat(afterDetection)
+                        .DistinctBy(ConsentObservationIdentity.CookieKey)
+                        .ToArray();
+                    beforeChoiceCookieSnapshotCount = 2;
+                    networkObservations = observer.GetNetworkObservations(finalUrl);
+                }
             }
             finally
             {

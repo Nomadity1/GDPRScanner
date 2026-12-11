@@ -37,6 +37,9 @@ export default function ConsentResult({ consent, loading = false, requestError, 
         <h3 id={headingId}>{t("banner.title")}</h3>
         <CookieBannerInfo />
       </header>
+      {!loading && state === "NotDetected" && (
+        <p className="consent-banner-explanation">{t("banner.notDetectedExplanation")}</p>
+      )}
       {loading ? <p role="status">{t("banner.loading")}</p> : (
         <div className="consent-table-frame">
           <table className="consent-table" aria-labelledby={headingId}>
@@ -61,16 +64,19 @@ export default function ConsentResult({ consent, loading = false, requestError, 
                     )}
                   </th>
                   <td>
-                    <span className="consent-table-status" data-state={status}
+                    <span className="consent-table-status" data-state={status} data-control={name}
                       role={status === "Failed" ? "alert" : undefined}>
-                      {(status === "Detected" || status === "NotDetected") && (
+                      {(status === "Detected" || status === "NotDetected") &&
+                        (name !== "passive" || status === "Detected") && (
                         <span className="consent-control-icon" aria-hidden="true">
-                          {status === "Detected" ? "✓" : "✕"}
+                          {name === "passive" ? "⚠" : status === "Detected" ? "✓" : "✕"}
                         </span>
                       )}
                       <span>{name === "banner" && requestError
                         ? t("banner.error")
-                        : t(`banner.state.${status}`, { defaultValue: t("banner.state.unknown") })}</span>
+                        : t(name === "passive" && ["Detected", "NotDetected"].includes(status)
+                          ? `banner.passive.${status}` : `banner.state.${status}`,
+                        { defaultValue: t("banner.state.unknown") })}</span>
                     </span>
                     {name === "passive" && status === "Detected" && (
                       <small className="consent-wording-review">{t("banner.reviewWording")}</small>

@@ -2,6 +2,7 @@ import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./ConsentResult.css";
 import PrivacyPolicyInfo from "./PrivacyPolicyInfo";
+import PrivacyPolicyDateInfo from "./PrivacyPolicyDateInfo";
 import InternationalTransfersInfo from "./InternationalTransfersInfo";
 
 // Displays the privacy-policy detection result for a scan.
@@ -129,6 +130,7 @@ export default function PrivacyPolicyResult({ policy }) {
                 {policy.analysis.map((item) => {
                   const status = assessmentStatus(item);
                   const showTransferNote = item.category === "InternationalTransfers";
+                  const dateNotFound = item.category === "DateOrVersion" && status === "NotFound";
                   const sourceUrl = evidenceUrl(item.evidenceText);
                   const hasDetails = Boolean(item.evidenceText || showTransferNote);
                   const isOpen = openDetails[item.category] === true;
@@ -141,11 +143,12 @@ export default function PrivacyPolicyResult({ policy }) {
                           <span className="policy-category-label">
                             <span>{t(`policy.category.${item.category}`, { defaultValue: item.category })}</span>
                             {showTransferNote && <InternationalTransfersInfo />}
+                            {item.category === "DateOrVersion" && <PrivacyPolicyDateInfo />}
                           </span>
                         </th>
                         <td>
-                          <span className="consent-table-status" data-status={status}>
-                            {(status === "Found" || status === "NotFound") && (
+                          <span className="consent-table-status" data-status={status} data-category={item.category}>
+                            {(status === "Found" || status === "NotFound") && !dateNotFound && (
                               <span className="consent-control-icon" aria-hidden="true">
                                 {status === "Found" ? "✓" : "✕"}
                               </span>

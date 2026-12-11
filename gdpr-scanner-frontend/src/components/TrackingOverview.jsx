@@ -5,6 +5,7 @@ import ConsentFindings from "./ConsentFindings";
 import ConsentResultLoader from "./ConsentResultLoader";
 import CookieInformationOverview from "./CookieInformationOverview";
 import CookieMeasurements from "./CookieMeasurements";
+import CookiesInfo from "./CookiesInfo";
 import NetworkMeasurements from "./NetworkMeasurements";
 import MeasurementInfo from "./MeasurementInfo";
 import TrackingComparisons from "./TrackingComparisons";
@@ -73,6 +74,7 @@ export default function TrackingOverview({ scanId }) {
                   <header className="consent-card-heading">
                     <span className="consent-card-icon" aria-hidden="true"><span className="consent-cookie-icon" /></span>
                     <h3 id={cookieHeadingId}>{t("tracking.cookieSection")}</h3>
+                    <CookiesInfo />
                   </header>
                   <CookieMeasurements cookies={cookies} reject={reject} accept={accept}
                     snapshotCount={current.beforeChoiceCookieSnapshotCount} />

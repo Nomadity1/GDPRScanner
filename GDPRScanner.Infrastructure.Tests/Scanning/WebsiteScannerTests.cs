@@ -80,6 +80,43 @@ public class WebsiteScannerTests
         Assert.Equal(AcceptScenarioStatus.ControlMissing, result.AcceptResult?.Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ScanAsync_WithoutBanner_PreservesBeforeConsentCookiesAndLeavesChoicesUnmeasured(bool setsCookies)
+    {
+        await using var server = new PolicyTestServer();
+        server.HtmlPages["/"] = setsCookies
+            ? """
+                <html><body><h1>Welcome</h1>
+                <script>
+                    document.cookie = 'session=observed; path=/';
+                    document.cookie = 'preference=observed; path=/';
+                </script>
+                </body></html>
+                """
+            : "<html><body><h1>Welcome</h1></body></html>";
+        var scanner = new WebsiteScanner(new PrivacyPolicyLocator(), server.IsAllowedAsync);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        // Use the real banner detector and both scenario scanners, not mocked outcomes.
+        var result = await scanner.ScanAsync(Guid.NewGuid(), server.Origin + "/", timeout.Token);
+
+        Assert.Equal(ConsentDetectionStatus.NotDetected, result.ConsentObservation?.DetectionStatus);
+        Assert.Equal(2, result.BeforeChoiceCookieSnapshotCount);
+        Assert.Equal(setsCookies ? new[] { "preference", "session" } : Array.Empty<string>(),
+            result.CookieObservations.Select(cookie => cookie.Name).OrderBy(name => name, StringComparer.Ordinal));
+        Assert.All(result.CookieObservations, cookie => Assert.Equal(ConsentState.BeforeConsent, cookie.ConsentState));
+        Assert.NotNull(result.RejectResult);
+        Assert.Equal(RejectScenarioStatus.ControlMissing, result.RejectResult.Status);
+        Assert.Equal(RejectionMethod.None, result.RejectResult.RejectionMethod);
+        Assert.Empty(result.RejectResult.Cookies);
+        Assert.NotNull(result.AcceptResult);
+        Assert.Equal(AcceptScenarioStatus.ControlMissing, result.AcceptResult.Status);
+        Assert.Equal(AcceptanceMethod.None, result.AcceptResult.AcceptanceMethod);
+        Assert.Empty(result.AcceptResult.Cookies);
+    }
+
     [Fact]
     public async Task ScanAsync_ShouldRejectInternalTarget()
     {

@@ -14,6 +14,7 @@ public class PrivacyPolicyFetcherBehaviorTests
     private readonly Mock<IBrowserContext> _context = new();
     private readonly Mock<IPage> _page = new();
     private readonly Mock<ILocator> _body = new();
+    private readonly Mock<ILocator> _collapsedSections = new();
     private readonly Mock<IResponse> _response = new();
     private Func<IRoute, Task> _routeHandler = null!;
 
@@ -39,6 +40,10 @@ public class PrivacyPolicyFetcherBehaviorTests
         _page.Setup(x => x.TitleAsync()).ReturnsAsync("Privacy policy");
         _page.Setup(x => x.Locator("body", It.IsAny<PageLocatorOptions>()))
             .Returns(_body.Object);
+        _page.Setup(x => x.Locator("div.env-collapse", It.IsAny<PageLocatorOptions>()))
+            .Returns(_collapsedSections.Object);
+        _collapsedSections.Setup(x => x.EvaluateAllAsync<string[]>(It.IsAny<string>(), It.IsAny<object>()))
+            .ReturnsAsync(Array.Empty<string>());
         var links = new Mock<ILocator>();
         _page.Setup(x => x.Locator("a[href]", It.IsAny<PageLocatorOptions>())).Returns(links.Object);
         links.Setup(x => x.EvaluateAllAsync<string[]>(It.IsAny<string>(), It.IsAny<object>())).ReturnsAsync(Array.Empty<string>());
@@ -64,6 +69,35 @@ public class PrivacyPolicyFetcherBehaviorTests
         Assert.Equal("Privacy policy", result.PageTitle);
         Assert.Equal("Our privacy policy text.", result.Text);
         Assert.InRange(result.RetrievedAtUtc, before, DateTimeOffset.UtcNow);
+        VerifyDisposed();
+    }
+
+    [Fact]
+    public async Task Fetch_IncludesVisibleTextAndCollapsedPolicySections()
+    {
+        _body.Setup(x => x.InnerTextAsync(It.IsAny<LocatorInnerTextOptions>()))
+            .ReturnsAsync("Visible policy information.");
+        _collapsedSections.Setup(x => x.EvaluateAllAsync<string[]>(It.IsAny<string>(), It.IsAny<object>()))
+            .ReturnsAsync(new[] { "Your rights.", "Our legal basis." });
+
+        var result = await CreateFetcher().FetchAsync(Guid.NewGuid(), Url);
+
+        Assert.Equal(string.Join(Environment.NewLine,
+            "Visible policy information.", "Your rights.", "Our legal basis."), result.Text);
+        VerifyDisposed();
+    }
+
+    [Fact]
+    public async Task Fetch_ReturnsCollapsedPolicyText_WhenVisibleTextIsEmpty()
+    {
+        _body.Setup(x => x.InnerTextAsync(It.IsAny<LocatorInnerTextOptions>()))
+            .ReturnsAsync("   ");
+        _collapsedSections.Setup(x => x.EvaluateAllAsync<string[]>(It.IsAny<string>(), It.IsAny<object>()))
+            .ReturnsAsync(new[] { "Policy information inside a collapsed section." });
+
+        var result = await CreateFetcher().FetchAsync(Guid.NewGuid(), Url);
+
+        Assert.Equal("Policy information inside a collapsed section.", result.Text);
         VerifyDisposed();
     }
 
@@ -94,10 +128,15 @@ public class PrivacyPolicyFetcherBehaviorTests
         VerifyDisposed();
     }
 
-    [Fact]
-    public async Task Fetch_RejectsEmptyText()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Fetch_RejectsEmptyText(bool hasEmptyCollapsedSections)
     {
         _body.Setup(x => x.InnerTextAsync(It.IsAny<LocatorInnerTextOptions>())).ReturnsAsync("   ");
+        if (hasEmptyCollapsedSections)
+            _collapsedSections.Setup(x => x.EvaluateAllAsync<string[]>(It.IsAny<string>(), It.IsAny<object>()))
+                .ReturnsAsync(new[] { "", "   " });
         await Assert.ThrowsAsync<HttpRequestException>(() => CreateFetcher().FetchAsync(Guid.NewGuid(), Url));
         VerifyDisposed();
     }

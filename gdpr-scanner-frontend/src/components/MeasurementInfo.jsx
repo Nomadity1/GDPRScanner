@@ -1,6 +1,7 @@
-import { useId, useRef } from "react";
+import { Fragment, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import VisitorChoiceText from "./VisitorChoiceText";
 
 export default function MeasurementInfo({ variant = "network", inline = false }) {
   const { t } = useTranslation();
@@ -29,9 +30,28 @@ export default function MeasurementInfo({ variant = "network", inline = false })
         </header>
         {variant === "cookieComparison" ? <>
           <p>{t("comparison.cookies.explanation")}</p>
-          {["added", "removed", "remaining", "exclusive"].map(column => <p key={column}>
-            <strong>{t(`comparison.cookies.column.${column}`)}:</strong>{" "}{t(`comparison.cookies.explain.${column}`)}
-          </p>)}
+          {["added", "removed", "remaining", "exclusive"].map(column => <Fragment key={column}>
+            <p>
+              <strong>{t(`comparison.cookies.column.${column}`)}:</strong>{" "}
+              <VisitorChoiceText text={t(`comparison.cookies.explain.${column}`)} states={["Rejected", "Accepted"]} />
+            </p>
+            {column === "exclusive" && <>
+              <p><VisitorChoiceText text={t("comparison.cookies.exclusive.example")} states={["Rejected", "Accepted"]} /></p>
+              <p>{t("comparison.cookies.exclusive.requirements")}</p>
+              <ul>
+                <li><strong>0</strong> = {t("comparison.cookies.exclusive.zero")}</li>
+                <li><strong>–</strong> = {t("comparison.cookies.exclusive.missing")}</li>
+              </ul>
+              <ul>
+                {["added", "exclusive"].map(basis => <li key={basis}>
+                  <strong>{t(`comparison.cookies.column.${basis}`)}</strong>{" "}
+                  {t(`comparison.cookies.basis.${basis}`)}
+                </li>)}
+              </ul>
+            </>}
+          </Fragment>)}
+          <h4>{t("comparison.cookies.method.title")}</h4>
+          <p>{t("comparison.cookies.method.identity")}</p>
         </> : <>
           <p>{t("measurement.scope")}</p>
           <p><strong>0</strong> {t("measurement.zero")}{" "}<strong>–</strong> {t("measurement.missing")}</p>

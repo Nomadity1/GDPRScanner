@@ -61,6 +61,7 @@ export default function FormObservations({ observations = [], findings = [], ext
   const items = ["forms", "fields", "standalone", "externalServices"].map(key => ({
     key, label: t("forms.cards." + key), count: counts[key],
     accessibleLabel: t("forms.cards.show", { view: t("forms.cards." + key), count: counts[key] }),
+    description: t("forms.cards.help." + key),
   }));
   const hiddenCount = standaloneEntries.filter(({ field }) => field.fieldType?.toLowerCase() === "hidden").length;
   const searchCount = standaloneEntries.filter(({ field }) => field.fieldType?.toLowerCase() === "search").length;

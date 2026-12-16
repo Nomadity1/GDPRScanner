@@ -12,7 +12,6 @@ GDPR scanner is a web application developed as company-specific training in the 
 
 ##### Backend
 
-- SQL Server
 - C# /.NET
 - ASP.NET Core Web API
 
@@ -43,7 +42,6 @@ GDPRScanner/
 │ └── GDPRScanner.Api/  
 │  
 ├── tests/  
-│ ├── GDPRScanner.Domain.Tests/  
 │ ├── GDPRScanner.Application.Tests/  
 │ ├── GDPRScanner.Infrastructure.Tests/  
 │ └── GDPRScanner.Api.Tests/  
@@ -57,11 +55,11 @@ The solution does not contain any database and no persistent storage. This means
 
 Dependencies through project references point inwards throughout the solution:
 
-UI -> Application, Shared
-API -> Application, Shared
-Infrastructure -> Application, Domain, Shared
+UI -> No project references
+API -> Application, Infrastructure, Shared
+Infrastructure -> Application, Domain
 Application -> Domain, Shared
-Domain -> No project references
+Domain -> Shared
 Shared -> No project references
 
 #### SCAN TIME LIMIT
@@ -209,3 +207,37 @@ SettingsUnsupported describes a detected banner whose settings cannot be handled
 InteractionFailed describes a failed supported interaction. Only completed
 measurements are compared with BeforeConsent. An unsuccessful measurement can
 still preserve the method of a rejection action already performed.
+
+##### Accept through cookie consent
+
+The Accept scenario detects and executes a supported consent acceptance control. It records the acceptance method and captures cookies and network requests observed after the interaction. The collected observations are compared with the initial BeforeConsent baseline. Only completed measurements are used for comparison. An unsuccessful measurement does not produce a completed comparison result. The scenario records technical observations associated with accepting consent. It does not determine whether the observed cookies or requests are legally justified.
+
+##### Consent comparison
+
+The Consent Comparison scenario combines the completed Accept and Reject measurements with the BeforeConsent baseline to identify changes in cookies and network requests across consent states. The comparison uses cookie identity based on cookie name, normalized domain and path. Network requests are compared using their full URL and resource type. The analysis identifies cookies and requests added or observed after acceptance, as well as cookies and requests that remain after rejection. Comparisons are produced only when the corresponding scenario has completed successfully. The resulting observations are evaluated by consent analysis rules and may generate findings such as Observed, PotentialIssue or ManualReviewRequired. These findings describe technical behaviour and do not, by themselves, establish legal non-compliance.
+
+##### Form scanning
+
+Form scanning uses Playwright to inspect rendered pages and detect HTML forms and their input fields. It collects available form information, including action URL and HTTP method, together with field attributes such as name, ID, type, label, placeholder, autocomplete and required status. Detected fields are classified into supported categories: Name, Email, Phone, Address, FreeText or Unknown. Classification is based on available field attributes and textual indicators. Fields that cannot be classified reliably remain Unknown. The scanner can inspect forms across multiple pages within the same website, subject to configured page and scanning limits. It records observations without submitting forms or transmitting user-provided data. The collected observations are evaluated by form analysis rules. These can identify detected forms, forms without identified privacy information and cases where the association with privacy information is unclear. Findings may require manual review.
+
+##### Privacy policy scanning
+
+Privacy policy scanning identifies links to privacy policies and retrieves readable policy content from HTML pages or supported PDF documents. For HTML pages, the scanner extracts visible text and text contained in collapsed sections that are present in the page's DOM. It also records policy metadata, including the final URL, page title and retrieval time. The PrivacyPolicyAnalyzer examines the retrieved text using predefined patterns for the following categories:
+
+Date or version
+
+Data subject rights
+
+Legal bases
+
+Retention periods
+
+Third parties and recipients
+
+International transfers
+
+Cookies, analytics and advertising
+
+Contact information and data protection officers
+
+When relevant text is identified, the analyzer stores the matching text as evidence together with its position in the retrieved content. Each category receives an analysis status indicating whether information was found, not found or requires manual review. The analysis identifies relevant information in the retrieved text. It does not assess whether the information is complete, accurate or legally sufficient. A missing match does not establish that the information is absent from the website or that the organisation is non-compliant.  

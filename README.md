@@ -224,20 +224,13 @@ Form scanning uses Playwright to inspect rendered pages and detect HTML forms an
 
 Privacy policy scanning identifies links to privacy policies and retrieves readable policy content from HTML pages or supported PDF documents. For HTML pages, the scanner extracts visible text and text contained in collapsed sections that are present in the page's DOM. It also records policy metadata, including the final URL, page title and retrieval time. The PrivacyPolicyAnalyzer examines the retrieved text using predefined patterns for the following categories:
 
-Date or version
-
-Data subject rights
-
-Legal bases
-
-Retention periods
-
-Third parties and recipients
-
-International transfers
-
-Cookies, analytics and advertising
-
-Contact information and data protection officers
+- Date or version  
+- Data subject rights  
+- Legal bases  
+- Retention periods  
+- Third parties and recipients  
+- International transfers  
+- Cookies, analytics and advertising   
+- Contact information and data protection officers   
 
 When relevant text is identified, the analyzer stores the matching text as evidence together with its position in the retrieved content. Each category receives an analysis status indicating whether information was found, not found or requires manual review. The analysis identifies relevant information in the retrieved text. It does not assess whether the information is complete, accurate or legally sufficient. A missing match does not establish that the information is absent from the website or that the organisation is non-compliant.  
